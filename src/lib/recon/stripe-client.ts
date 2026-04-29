@@ -89,9 +89,11 @@ export class StripeClient {
     );
   }
 
-  // Per-customer subs lookup for D5 severity gate. limit=10 covers the typical
-  // case (a customer rarely has more than ~10 subs); classifyGhostStatus
-  // short-circuits as soon as it sees an active-tier status.
+  // Per-customer subs lookup for D5 severity gate. limit=10 covers the
+  // typical case (a customer rarely has more than ~10 subs). The
+  // orchestrator collects every status into an array, then
+  // classifyGhostStatus inspects them all to pick the most-severe label
+  // (no early-out at the page-iteration level).
   listSubscriptionsForCustomer(
     customerId: string,
   ): AsyncGenerator<StripeSubscription> {
