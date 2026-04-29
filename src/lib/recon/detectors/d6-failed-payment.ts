@@ -1,0 +1,83 @@
+// src/lib/recon/detectors/d6-failed-payment.ts
+//
+// D6 — Failed-payment / dunning drift (§7.4). Stripe sub is past_due or
+// unpaid while the app DB still says active and has not flagged the
+// row as is_payment_failed. The user is keeping access while billing
+// fails — revenue leak. Mirrors D3's "phantom" framing.
+
+import type { AuditRunId, WorkspaceId } from "@/lib/types/brand";
+import type { IndexedCsv } from "../csv-index";
+import {
+  buildDedupeKey,
+  expandedCustomer,
+  type Finding,
+  type StripeSubscription,
+} from "../types";
+
+const FAILED_SUB_STATUSES: ReadonlySet<StripeSubscription["status"]> = new Set([
+  "past_due",
+  "unpaid",
+]);
+
+// Spec heuristic: probability a past_due subscription churns by attempt 3.
+// V1 hardcoded; revisit when we have enough data to fit per-cohort.
+const CHURN_PROB_AT_PAST_DUE = 0.65;
+
+export interface D6Input {
+  workspaceId: WorkspaceId;
+  auditRunId: AuditRunId;
+  subscriptions: readonly StripeSubscription[];
+  indexedCsv: IndexedCsv;
+}
+
+export interface D6Output {
+  findings: Finding[];
+}
+
+export function detectD6(input: D6Input): D6Output {
+  const findings: Finding[] = [];
+
+  for (const sub of input.subscriptions) {
+    if (!FAILED_SUB_STATUSES.has(sub.status)) continue;
+
+    const customer = expandedCustomer(sub.customer);
+    if (!customer) continue;
+
+    const csvRow = input.indexedCsv.findCustomer(customer.id, customer.email);
+    if (!csvRow) continue;
+
+    if (csvRow.status !== "active") continue;
+    // App already knows; suppress per §7.4 D6 trigger.
+    if (csvRow.isPaymentFailed === true) continue;
+
+    const mrrCents = csvRow.mrrCents ?? 0;
+    const dollarImpactCents = Math.round(mrrCents * CHURN_PROB_AT_PAST_DUE);
+
+    findings.push({
+      workspaceId: input.workspaceId,
+      auditRunId: input.auditRunId,
+      category: "D6",
+      severity: "high",
+      stripeObjectType: "subscription",
+      stripeObjectId: sub.id,
+      csvRowExternalId: csvRow.externalCustomerId,
+      stripeValue: { status: sub.status, customerId: customer.id },
+      csvValue: {
+        status: csvRow.status,
+        externalCustomerId: csvRow.externalCustomerId,
+        mrrCents: csvRow.mrrCents ?? null,
+        isPaymentFailed: csvRow.isPaymentFailed ?? null,
+      },
+      dollarImpactCents,
+      explanation: `Stripe subscription ${sub.id} is ${sub.status} but your app DB has user ${csvRow.externalCustomerId} marked "active" with no payment-failed flag. Dunning drift — user retains access while billing fails. Estimated churn-weighted impact: ${(dollarImpactCents / 100).toFixed(2)} USD/mo.`,
+      dedupeKey: buildDedupeKey({
+        category: "D6",
+        stripeObjectId: sub.id,
+        csvRowExternalId: csvRow.externalCustomerId,
+        normalizedValuePair: `stripe=${sub.status}|csv=${csvRow.status}|mrrCents=${mrrCents}`,
+      }),
+    });
+  }
+
+  return { findings };
+}
