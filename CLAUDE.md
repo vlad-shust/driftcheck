@@ -537,6 +537,54 @@ PII regression (1), misc (1).
 
 **Next:** D6 (carries forward; design checks now resolved).
 
+### Iteration 6 — D6 failed-payment / dunning drift detector
+
+**Drive pointers:** part-3a §7.4 D6 (algorithm + trigger). Plan agent's
+spec verification recorded in `.claude/plans/continue-development-according-to-linear-hartmanis.md`.
+
+**Added:**
+- `src/lib/csv/parser.ts` — `is_payment_failed` added to `OPTIONAL_FIELDS`;
+  `ParsedRow.isPaymentFailed?: boolean`. Boolean parsed via existing
+  `parseBool` helper (mirrors `is_trial`). Soft warning on malformed
+  values; missing/blank → undefined; column absent → undefined.
+  Fixture `tests/fixtures/sample-app-db.csv` extended: ~5% of rows
+  populated with `true`, rest blank. Commit `a6bb925`.
+- `src/lib/recon/detectors/d6-failed-payment.ts` — pure D6 detector.
+  Filters Stripe subs to `status ∈ {past_due, unpaid}`, joins CSV via
+  `IndexedCsv.findCustomer`, fires `high` when CSV `status === "active"`
+  and `!isPaymentFailed`. Suppresses when app already knows. Dollar
+  impact: `Math.round((csv.mrrCents ?? 0) * 0.65)` per spec heuristic
+  `CHURN_PROB_AT_PAST_DUE`. Commit `4f6b7fa`.
+- `src/lib/recon/run-scan.ts` — D6 splices after D3 inside the
+  `if (indexedCsv && invoices && subscriptions)` gate. Reuses the
+  `listSubscriptionsCreatedSince(t-90d)` result already pulled for D3
+  — no new Stripe paginator. Commit `acf72b5`.
+
+**Decisions locked (user-confirmed via AskUserQuestion before plan):**
+1. **Subscription window:** reuse 90d pull, accept misses on long-tenured
+   past_due subs (cron will catch). No new `listSubscriptionsByStatus`
+   paginator.
+2. **CSV trigger:** `is_payment_failed` is the suppress signal. When the
+   column is missing on the row (or column not in the CSV at all), D6
+   treats it as "not flagged" and fires.
+3. **Dollar impact formula:** `mrrCents × 0.65`, hardcoded constant.
+   `mrrCents` missing → impact 0, finding still emitted (severity carries
+   the urgency).
+4. **Severity:** single `high` tier. Mirrors D3 phantom-paying-user.
+
+**Test count:** 142 (was 129). New: parser is_payment_failed (4),
+D6 detector (7), runScan D6 cases (2).
+
+**End state:** D2 + D5 + D3 + **D6** wired end-to-end. A submitted audit
+with a CSV now produces D2 + D5 + D3 + D6 findings. `total_leakage_cents`
+rolls D6's `high` impacts into the same aggregator as D5's critical
+ghosts and D3's leaked-service rows.
+
+**Next:** D7 — trial / period-end drift. Drive: §7.4 D7. Detector triggers
+when CSV `current_period_end` disagrees with Stripe sub
+`current_period_end` beyond a tolerance (TBD per spec). Reuses existing
+`listSubscriptionsCreatedSince` pull — no new Stripe paginator likely.
+
 <!-- Future iterations append below this comment. -->
 
 ## Tracked CVEs
