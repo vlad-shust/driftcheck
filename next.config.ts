@@ -1,7 +1,38 @@
 import type { NextConfig } from "next";
 
+// S5: defense-in-depth security headers. CSP allows `'unsafe-inline'`
+// for scripts/styles until we audit Tailwind v4 + Next 16 inline output;
+// connect-src whitelists Stripe for the probe call. Future tightening
+// (nonces, frame-src for Stripe Checkout) deferred to V1.5.
+const SECURITY_HEADERS = [
+  {
+    key: "Content-Security-Policy",
+    value:
+      "default-src 'self'; " +
+      "script-src 'self' 'unsafe-inline'; " +
+      "style-src 'self' 'unsafe-inline'; " +
+      "img-src 'self' data:; " +
+      "connect-src 'self' https://api.stripe.com; " +
+      "frame-ancestors 'none'",
+  },
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
+  },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: "camera=(), microphone=(), geolocation=()",
+  },
+];
+
 const nextConfig: NextConfig = {
   serverExternalPackages: ["libsodium-wrappers"],
+  async headers() {
+    return [{ source: "/:path*", headers: SECURITY_HEADERS }];
+  },
 };
 
 export default nextConfig;
