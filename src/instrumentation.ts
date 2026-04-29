@@ -12,4 +12,12 @@ export async function register(): Promise<void> {
   // ephemeral disk across cold starts.
   const { requireSupabaseInProd } = await import("@/lib/storage/csv");
   requireSupabaseInProd();
+
+  // S4: Inngest already throws per-request when signing key is missing
+  // (cloud mode default). This assertion converts a 100% delivery
+  // failure into a fail-to-boot signal so misconfigured deploys
+  // surface immediately.
+  if (!process.env["INNGEST_SIGNING_KEY"]) {
+    throw new Error("INNGEST_SIGNING_KEY required in production");
+  }
 }
