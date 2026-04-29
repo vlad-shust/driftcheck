@@ -202,4 +202,39 @@ describe("processAuditIntake", () => {
     expect(out.kind).toBe("internal");
     expect(out.status).toBe(500);
   });
+
+  it("R5: re-submission with same email + stripe account is idempotent at the persist boundary", async () => {
+    // The unique-index + onConflictDoUpdate live in route.ts's `persist`
+    // implementation. From the orchestrator's POV, the contract is:
+    // calling `persist` twice with the same (email, stripeAccountId) must
+    // return the same workspaceId. This test pins that contract on the
+    // mock and verifies the flow returns the same id both times.
+    const persist = vi.fn().mockResolvedValue({
+      workspaceId: WorkspaceId("ws_same"),
+      auditId: AuditId("aud_x"),
+      auditRunId: AuditRunId("run_x"),
+    });
+    const deps = makeDeps({ persist });
+    const a = await processAuditIntake(
+      { email: "v@x.io", stripeKey: "rk_test_x", ipAddress: "1.2.3.4", csv: undefined },
+      deps,
+    );
+    // Bucket reset between calls so the rate limiter doesn't 429 us.
+    const deps2 = makeDeps({ persist });
+    const b = await processAuditIntake(
+      { email: "v@x.io", stripeKey: "rk_test_x", ipAddress: "1.2.3.4", csv: undefined },
+      deps2,
+    );
+    expect(a.kind).toBe("ok");
+    expect(b.kind).toBe("ok");
+    if (a.kind !== "ok" || b.kind !== "ok") return;
+    expect(a.workspaceId).toBe(b.workspaceId);
+    expect(persist).toHaveBeenCalledTimes(2);
+    // Both calls saw the same email + same probed stripeAccountId (the
+    // probe mock returns acct_123 every time).
+    const firstArgs = persist.mock.calls[0]?.[0];
+    const secondArgs = persist.mock.calls[1]?.[0];
+    expect(firstArgs?.email).toBe(secondArgs?.email);
+    expect(firstArgs?.stripeAccountId).toBe(secondArgs?.stripeAccountId);
+  });
 });

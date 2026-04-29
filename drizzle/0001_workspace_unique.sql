@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "workspaces_owner_acct_idx" ON "workspaces" USING btree ("owner_user_id","stripe_account_id");

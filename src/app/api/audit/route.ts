@@ -103,6 +103,11 @@ export async function POST(req: NextRequest): Promise<Response> {
             .returning({ id: users.id })
         )[0];
         if (!userRow) throw new Error("user upsert returned no row");
+        // R5: idempotent intake. On conflict over the new
+        // (owner_user_id, stripe_account_id) unique index, refresh the
+        // encrypted key (treat re-submission as a key rotation; default
+        // per FIX-PLAN Step 9). Refresh / double-click / Inngest retry
+        // no longer creates orphan workspace rows.
         const wsRow = (
           await db
             .insert(workspaces)
@@ -113,9 +118,13 @@ export async function POST(req: NextRequest): Promise<Response> {
               plan: "free_audit",
               displayName: null,
             })
+            .onConflictDoUpdate({
+              target: [workspaces.ownerUserId, workspaces.stripeAccountId],
+              set: { stripeKeyEncrypted: args.encryptedKey },
+            })
             .returning({ id: workspaces.id })
         )[0];
-        if (!wsRow) throw new Error("workspace insert returned no row");
+        if (!wsRow) throw new Error("workspace upsert returned no row");
         const auditRow = (
           await db
             .insert(audits)

@@ -113,6 +113,10 @@ export const workspaces = pgTable(
   (t) => [
     index("workspaces_owner_idx").on(t.ownerUserId),
     index("workspaces_deleted_idx").on(t.deletedAt),
+    // R5: idempotent intake — refresh / double-click / Inngest retry must
+    // not create duplicate workspace rows for the same (user, stripe acct)
+    // pair. Migration is a single CREATE UNIQUE INDEX.
+    uniqueIndex("workspaces_owner_acct_idx").on(t.ownerUserId, t.stripeAccountId),
   ],
 );
 
