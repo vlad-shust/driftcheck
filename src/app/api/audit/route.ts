@@ -3,7 +3,7 @@
 import { NextRequest } from "next/server";
 import { eq } from "drizzle-orm";
 import { encryptBytes, encryptString } from "@/lib/crypto/sealed-box";
-import { parseCsv } from "@/lib/csv/parser";
+import { MAX_CSV_BYTES, parseCsv } from "@/lib/csv/parser";
 import { uploadEncryptedCsv } from "@/lib/storage/csv";
 import { probeRestrictedKey } from "@/lib/stripe/probe";
 import { inngest } from "@/lib/jobs/inngest";
@@ -41,6 +41,19 @@ export async function POST(req: NextRequest): Promise<Response> {
   const csvFile = form.get("csv");
   let csv: Uint8Array | undefined;
   if (csvFile instanceof File && csvFile.size > 0) {
+    // Boundary guard: reject before allocating the body. parser.ts:143
+    // re-checks post-decode for defense-in-depth.
+    if (csvFile.size > MAX_CSV_BYTES) {
+      return Response.json(
+        {
+          error: {
+            code: "csv_too_large",
+            detail: `CSV exceeds ${MAX_CSV_BYTES} bytes (got ${csvFile.size}).`,
+          },
+        },
+        { status: 413 },
+      );
+    }
     csv = new Uint8Array(await csvFile.arrayBuffer());
   }
 
