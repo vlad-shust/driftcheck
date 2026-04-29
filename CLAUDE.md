@@ -487,6 +487,56 @@ and `IndexedCsv.findCustomer`. ⚠️ Design check at iteration start: D3's
 `created[gte]=t-90d` window may miss long-tenured `past_due` subs — pull
 window may need to widen for D6.
 
+### Iteration 5 — audit fixes (`/gstack-cso` + `/gstack-review` sweep)
+
+**Drive pointers:** none — driven by local audits, not the spec.
+
+**Audited:** `/gstack-cso` daily mode + `/gstack-review` against
+`b50c8e5..428c4de`. Outputs: `docs/audits/cso-2026-04-29.md` (6
+findings), `docs/audits/review-2026-04-29.md` (8 findings),
+`docs/audits/ISSUES.md` (consolidated, 0 overlap), `FIX-PLAN.md`
+(14 atomic steps).
+
+**Fixed (commits `7d915f5..dd766d8`):**
+- R1 (CRIT) — `webhook_endpoints_observed` insert now `onConflictDoNothing`;
+  Inngest retries no longer deadlock the audit forever.
+- R2 (CRIT) — CSV parser warnings stripped of raw input echoes;
+  intake failure logs project to structural fields only. PII stops at
+  the response body, never reaches stdout.
+- S1 (HIGH) — `getClientIp()` (new `src/lib/http/client-ip.ts`) reads
+  `x-vercel-forwarded-for` in prod, never trusts spoofable
+  `x-forwarded-for`. Per-IP rate limit now enforces.
+- R3 (HIGH) — `fetchWithBackoff` retries 5xx + network errors,
+  honors `Retry-After` (clamped 30s).
+- S2/S3/S4/S5 (MED) — `MAX_CSV_BYTES` enforced at trust boundary;
+  Supabase env required in prod (`src/instrumentation.ts`);
+  `INNGEST_SIGNING_KEY` asserted at startup; CSP/HSTS/etc. headers in
+  `next.config.ts`.
+- R5 (MED) — `workspaces` unique on `(owner_user_id, stripe_account_id)`;
+  intake upserts (silent-key-rotation default per FIX-PLAN). Migration
+  `drizzle/0001_workspace_unique.sql` (not yet applied to dev DB).
+- R6 (MED) — `IntakeDeps.persist` split into `upsertWorkspace` +
+  `createAuditRun`; CSV upload now precedes `audit_run` row creation,
+  so failed uploads no longer leave orphan pending runs.
+- R4 (MED) — `runScan` phase 1a/1b split: D2 inputs `Promise.all`
+  (required), CSV+invoices+subs `Promise.allSettled` (degraded).
+  D2 produces findings even when CSV decrypt or sub list fails.
+  New optional `RunScanResult.partialErrors` for V1.5 dashboard surface.
+- R7 (LOW) — `paginate<T>` capped at 1000 pages with labeled error.
+- R8 (LOW) — misleading short-circuit comment on subs lookup corrected.
+- S6 (LOW) — postcss CVE tracked (no exploit path; see Tracked CVEs).
+
+**Test count:** 129 (was 109). New: db-adapters idempotency (2),
+csv-parser PII regression (1), client-ip (4), stripe-client retries (3),
+storage prod-assert (2), workspace upsert (1), intake post-upload-create (1),
+runScan graceful degradation (3), paginate runaway guard (1), log/safe
+PII regression (1), misc (1).
+
+**End state:** Audit pipeline clean. Working tree green. Migration
+`drizzle/0001_*.sql` queued for dev push. 14 fix commits not yet pushed.
+
+**Next:** D6 (carries forward; design checks now resolved).
+
 <!-- Future iterations append below this comment. -->
 
 ## Tracked CVEs
