@@ -178,6 +178,29 @@ describe("StripeClient.paginate", () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   }, 10000);
 
+  it("throws after 1000 pages of has_more: true (R7 runaway guard)", async () => {
+    // Always return has_more=true with one row; paginator must abort
+    // after 1000 pages instead of spinning forever.
+    let pageNum = 0;
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementation(async () => {
+        pageNum++;
+        return jsonResp({
+          object: "list",
+          has_more: true,
+          data: [{ id: `row_${pageNum}` }],
+        });
+      });
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    const it = client.paginate<{ id: string }>("/webhook_endpoints");
+    await expect(async () => {
+      for await (const _ of it) void _;
+    }).rejects.toThrow(/exceeded 1000 pages/);
+    // Capped at 1000 pages even though the mock would happily continue.
+    expect(fetchFn).toHaveBeenCalledTimes(1000);
+  }, 30000);
+
   it("honors Retry-After header on 429 (clamped to 30s ceiling)", async () => {
     // Spy on the global setTimeout so we can inspect the requested delay.
     const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");

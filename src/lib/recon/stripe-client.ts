@@ -12,6 +12,7 @@ import type {
 } from "./types";
 
 const STRIPE_BASE = "https://api.stripe.com/v1";
+const MAX_PAGES = 1000;
 
 export interface StripeClientDeps {
   fetch: typeof globalThis.fetch;
@@ -46,23 +47,28 @@ export class StripeClient {
     pathAndQuery: string,
   ): AsyncGenerator<T> {
     let cursor: string | null = null;
-    while (true) {
+    // 1000 pages × 100 rows = 100k rows. Guards against an infinite-cursor
+    // bug that would otherwise spin until rate limit or process kill.
+    for (let page = 0; page < MAX_PAGES; page++) {
       const url = new URL(`${STRIPE_BASE}${pathAndQuery}`);
       if (!url.searchParams.has("limit")) {
         url.searchParams.set("limit", "100");
       }
       if (cursor) url.searchParams.set("starting_after", cursor);
 
-      const page = await this.limiter.schedule(() =>
+      const pageData = await this.limiter.schedule(() =>
         fetchWithBackoff<StripeListPage<T>>(this.deps.fetch, url.toString(), this.headers),
       );
 
-      for (const row of page.data) yield row;
-      if (!page.has_more || page.data.length === 0) return;
-      const last = page.data[page.data.length - 1];
+      for (const row of pageData.data) yield row;
+      if (!pageData.has_more || pageData.data.length === 0) return;
+      const last = pageData.data[pageData.data.length - 1];
       if (!last) return;
       cursor = last.id;
     }
+    throw new Error(
+      `Stripe paginator exceeded ${MAX_PAGES} pages on ${pathAndQuery}; aborting to avoid runaway fetch loop`,
+    );
   }
 
   listWebhookEndpoints(): AsyncGenerator<StripeWebhookEndpoint> {
