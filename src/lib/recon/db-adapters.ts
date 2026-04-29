@@ -139,18 +139,27 @@ export async function persistFindings(args: {
     }
 
     if (args.observedEndpoints.length > 0) {
-      await tx.insert(webhookEndpointsObserved).values(
-        args.observedEndpoints.map((o) => ({
-          workspaceId: args.workspaceId,
-          auditRunId: args.auditRunId,
-          stripeEndpointId: toWebhookEndpointId(o.endpoint.id),
-          url: o.endpoint.url,
-          enabledEvents: o.endpoint.enabled_events,
-          successRatio30d: o.successRatio30d.toFixed(4),
-          lastFailureAt: o.lastFailureAt,
-          isActive: o.endpoint.status === "enabled",
-        })),
-      );
+      await tx
+        .insert(webhookEndpointsObserved)
+        .values(
+          args.observedEndpoints.map((o) => ({
+            workspaceId: args.workspaceId,
+            auditRunId: args.auditRunId,
+            stripeEndpointId: toWebhookEndpointId(o.endpoint.id),
+            url: o.endpoint.url,
+            enabledEvents: o.endpoint.enabled_events,
+            successRatio30d: o.successRatio30d.toFixed(4),
+            lastFailureAt: o.lastFailureAt,
+            isActive: o.endpoint.status === "enabled",
+          })),
+        )
+        .onConflictDoNothing({
+          target: [
+            webhookEndpointsObserved.workspaceId,
+            webhookEndpointsObserved.stripeEndpointId,
+            webhookEndpointsObserved.auditRunId,
+          ],
+        });
     }
   });
 }
