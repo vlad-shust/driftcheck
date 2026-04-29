@@ -52,25 +52,35 @@ export interface IntakeDeps {
     cipher: Uint8Array,
   ) => Promise<{ path: string; local: boolean }>;
   encryptCsv: (buf: Uint8Array) => Promise<Uint8Array>;
-  persist: (args: {
+  /**
+   * R5/R6: workspace upsert is the first persist step. It must be
+   * idempotent on (email + stripeAccountId) — see route.ts onConflict.
+   */
+  upsertWorkspace: (args: {
     email: string;
     stripeAccountId: string;
     encryptedKey: string;
+  }) => Promise<{ workspaceId: WorkspaceId }>;
+  /**
+   * R6: creates the audits row (with csvBlobRef already populated, if a
+   * CSV was uploaded) and the matching audit_runs row in `pending`.
+   * Runs *after* CSV encrypt + upload so an upload failure cannot leave
+   * a permanent pending audit_run with no fired event.
+   */
+  createAuditRun: (args: {
+    workspaceId: WorkspaceId;
+    auditId: AuditId;
     csvBlobRef: string | null;
     csvRowCount: number | null;
     source: string | null;
-  }) => Promise<{
-    workspaceId: WorkspaceId;
-    auditId: AuditId;
-    auditRunId: AuditRunId;
-  }>;
+  }) => Promise<{ auditId: AuditId; auditRunId: AuditRunId }>;
+  /** Generates a fresh UUID-shaped AuditId. Injected for tests. */
+  newAuditId: () => AuditId;
   fireAuditRequested: (args: {
     workspaceId: WorkspaceId;
     auditId: AuditId;
     auditRunId: AuditRunId;
   }) => Promise<void>;
-  /** Updates audits.csv_blob_ref after a successful encrypted upload. */
-  setAuditCsvBlobRef: (auditId: AuditId, blobRef: string) => Promise<void>;
   rateLimitAudit: TokenBucket;
   rateLimitSignup: TokenBucket;
 }
@@ -153,41 +163,36 @@ export async function processAuditIntake(
     csvRowCount = parsedCsv.totalRows;
   }
 
-  let persisted: {
-    workspaceId: WorkspaceId;
-    auditId: AuditId;
-    auditRunId: AuditRunId;
-  };
+  // R5: workspace upsert is idempotent over (email, stripeAccountId).
+  let workspaceId: WorkspaceId;
   try {
-    persisted = await deps.persist({
+    const upserted = await deps.upsertWorkspace({
       email,
       stripeAccountId: probe.accountId,
       encryptedKey,
-      csvBlobRef,
-      csvRowCount,
-      source,
     });
+    workspaceId = upserted.workspaceId;
   } catch (err) {
     return {
       kind: "internal",
       status: 500,
-      detail: `persist failed: ${describeError(err)}`,
+      detail: `workspace upsert failed: ${describeError(err)}`,
     };
   }
 
-  // CSV encrypt + upload happens after persist (we need workspaceId/auditId
-  // for the storage path). The path is then written back to audits.csv_blob_ref
-  // — without this UPDATE the column would stay null forever.
+  // R6: pre-generate the auditId so we can build the storage path and
+  // upload the encrypted CSV *before* the audit_runs row exists. If
+  // upload fails, no pending audit_run is left behind.
+  const auditId = deps.newAuditId();
   if (input.csv !== undefined && input.csv.byteLength > 0) {
     try {
       const cipher = await deps.encryptCsv(input.csv);
       const upload = await deps.uploadEncryptedCsv(
-        persisted.workspaceId,
-        persisted.auditId,
+        workspaceId,
+        auditId,
         cipher,
       );
       csvBlobRef = upload.path;
-      await deps.setAuditCsvBlobRef(persisted.auditId, upload.path);
     } catch (err) {
       return {
         kind: "internal",
@@ -197,13 +202,31 @@ export async function processAuditIntake(
     }
   }
 
+  // Now that the CSV (if any) is durably stored, create the audit_run.
+  let runIds: { auditId: AuditId; auditRunId: AuditRunId };
+  try {
+    runIds = await deps.createAuditRun({
+      workspaceId,
+      auditId,
+      csvBlobRef,
+      csvRowCount,
+      source,
+    });
+  } catch (err) {
+    return {
+      kind: "internal",
+      status: 500,
+      detail: `createAuditRun failed: ${describeError(err)}`,
+    };
+  }
+
   // Best-effort: don't fail the response on event-bus issues; the run can be
   // re-queued from the dashboard.
   try {
     await deps.fireAuditRequested({
-      workspaceId: persisted.workspaceId,
-      auditId: persisted.auditId,
-      auditRunId: persisted.auditRunId,
+      workspaceId,
+      auditId: runIds.auditId,
+      auditRunId: runIds.auditRunId,
     });
   } catch (err) {
     // eslint-disable-next-line no-console
@@ -213,9 +236,9 @@ export async function processAuditIntake(
   return {
     kind: "ok",
     status: 202,
-    workspaceId: persisted.workspaceId,
-    auditId: persisted.auditId,
-    auditRunId: persisted.auditRunId,
+    workspaceId,
+    auditId: runIds.auditId,
+    auditRunId: runIds.auditRunId,
     csvRowCount,
   };
 }

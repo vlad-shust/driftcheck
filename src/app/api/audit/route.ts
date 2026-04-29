@@ -1,7 +1,6 @@
 // src/app/api/audit/route.ts
 
 import { NextRequest } from "next/server";
-import { eq } from "drizzle-orm";
 import { encryptBytes, encryptString } from "@/lib/crypto/sealed-box";
 import { MAX_CSV_BYTES, parseCsv } from "@/lib/csv/parser";
 import { uploadEncryptedCsv } from "@/lib/storage/csv";
@@ -90,7 +89,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       parseCsv: (b) => parseCsv(b),
       encryptCsv: (b) => encryptBytes(b, publicKey),
       uploadEncryptedCsv: (ws, a, c) => uploadEncryptedCsv(ws, a, c),
-      persist: async (args) => {
+      newAuditId: () => toAuditId(crypto.randomUUID()),
+      upsertWorkspace: async (args) => {
         const db = getDb();
         const userRow = (
           await db
@@ -103,11 +103,9 @@ export async function POST(req: NextRequest): Promise<Response> {
             .returning({ id: users.id })
         )[0];
         if (!userRow) throw new Error("user upsert returned no row");
-        // R5: idempotent intake. On conflict over the new
-        // (owner_user_id, stripe_account_id) unique index, refresh the
-        // encrypted key (treat re-submission as a key rotation; default
-        // per FIX-PLAN Step 9). Refresh / double-click / Inngest retry
-        // no longer creates orphan workspace rows.
+        // R5: idempotent on (owner_user_id, stripe_account_id) — bumps
+        // the encrypted key on conflict (treat re-submission as a key
+        // rotation; default per FIX-PLAN Step 9).
         const wsRow = (
           await db
             .insert(workspaces)
@@ -125,11 +123,19 @@ export async function POST(req: NextRequest): Promise<Response> {
             .returning({ id: workspaces.id })
         )[0];
         if (!wsRow) throw new Error("workspace upsert returned no row");
+        return { workspaceId: toWorkspaceId(wsRow.id) };
+      },
+      createAuditRun: async (args) => {
+        // R6: audits.csv_blob_ref is populated at insert time so an
+        // upload failure (above) never leaves a pending audit_run with
+        // a null blob ref.
+        const db = getDb();
         const auditRow = (
           await db
             .insert(audits)
             .values({
-              workspaceId: wsRow.id,
+              id: args.auditId,
+              workspaceId: args.workspaceId,
               csvBlobRef: args.csvBlobRef,
             })
             .returning({ id: audits.id })
@@ -147,7 +153,6 @@ export async function POST(req: NextRequest): Promise<Response> {
         )[0];
         if (!runRow) throw new Error("audit_run insert returned no row");
         return {
-          workspaceId: toWorkspaceId(wsRow.id),
           auditId: toAuditId(auditRow.id),
           auditRunId: toAuditRunId(runRow.id),
         };
@@ -157,13 +162,6 @@ export async function POST(req: NextRequest): Promise<Response> {
           name: "audit.run.requested",
           data: { workspaceId, auditId, auditRunId },
         });
-      },
-      setAuditCsvBlobRef: async (auditId, blobRef) => {
-        const db = getDb();
-        await db
-          .update(audits)
-          .set({ csvBlobRef: blobRef })
-          .where(eq(audits.id, auditId));
       },
       rateLimitAudit: AUDIT_BUCKET,
       rateLimitSignup: SIGNUP_BUCKET,

@@ -31,13 +31,15 @@ function makeDeps(overrides: Partial<IntakeDeps> = {}): IntakeDeps {
     uploadEncryptedCsv: vi
       .fn()
       .mockResolvedValue({ path: "csv-uploads/ws/run.csv.enc", local: true }),
-    persist: vi.fn().mockResolvedValue({
+    upsertWorkspace: vi.fn().mockResolvedValue({
       workspaceId: WorkspaceId("ws_1"),
-      auditId: AuditId("aud_1"),
-      auditRunId: AuditRunId("run_1"),
     }),
+    createAuditRun: vi.fn().mockImplementation(async (args: { auditId: AuditId }) => ({
+      auditId: args.auditId,
+      auditRunId: AuditRunId("run_1"),
+    })),
+    newAuditId: vi.fn().mockReturnValue(AuditId("aud_1")),
     fireAuditRequested: vi.fn().mockResolvedValue(undefined),
-    setAuditCsvBlobRef: vi.fn().mockResolvedValue(undefined),
     rateLimitAudit: createBucket({ capacity: 5, refillPerSec: 0 }),
     rateLimitSignup: createBucket({ capacity: 3, refillPerSec: 0 }),
     ...overrides,
@@ -68,14 +70,15 @@ describe("processAuditIntake", () => {
     expect(deps.probe).toHaveBeenCalledWith("rk_test_abc");
     expect(deps.encryptKey).toHaveBeenCalledWith("rk_test_abc");
     expect(deps.parseCsv).not.toHaveBeenCalled();
-    expect(deps.persist).toHaveBeenCalledTimes(1);
-    expect(deps.persist).toHaveBeenCalledWith(
+    expect(deps.upsertWorkspace).toHaveBeenCalledTimes(1);
+    expect(deps.upsertWorkspace).toHaveBeenCalledWith(
       expect.objectContaining({ email: "vlad@example.com" }),
     );
+    expect(deps.createAuditRun).toHaveBeenCalledTimes(1);
     expect(deps.fireAuditRequested).toHaveBeenCalledTimes(1);
   });
 
-  it("happy path with CSV: parses, encrypts, uploads, returns row count", async () => {
+  it("happy path with CSV: parses, encrypts, uploads, returns row count, csvBlobRef set on createAuditRun", async () => {
     const deps = makeDeps();
     const csv = new TextEncoder().encode(
       "external_customer_id,email,plan_code,status\ncust_1,a@b.c,pro,active\n",
@@ -89,10 +92,36 @@ describe("processAuditIntake", () => {
     expect(out.csvRowCount).toBe(200);
     expect(deps.encryptCsv).toHaveBeenCalledTimes(1);
     expect(deps.uploadEncryptedCsv).toHaveBeenCalledTimes(1);
-    expect(deps.setAuditCsvBlobRef).toHaveBeenCalledWith(
-      "aud_1",
-      "csv-uploads/ws/run.csv.enc",
+    // R6: createAuditRun receives the populated csvBlobRef. There's no
+    // separate setAuditCsvBlobRef step.
+    expect(deps.createAuditRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        csvBlobRef: "csv-uploads/ws/run.csv.enc",
+        csvRowCount: 200,
+      }),
     );
+  });
+
+  it("R6: upload failure aborts before createAuditRun (no pending audit_run row)", async () => {
+    const createAuditRun = vi.fn().mockImplementation(async (args: { auditId: AuditId }) => ({
+      auditId: args.auditId,
+      auditRunId: AuditRunId("run_1"),
+    }));
+    const deps = makeDeps({
+      uploadEncryptedCsv: vi.fn().mockRejectedValue(new Error("supabase down")),
+      createAuditRun,
+    });
+    const csv = new TextEncoder().encode(
+      "external_customer_id,email,plan_code,status\ncust_1,a@b.c,pro,active\n",
+    );
+    const out = await processAuditIntake(
+      { email: "v@x.io", stripeKey: "rk_test_abc", ipAddress: "1.2.3.4", csv },
+      deps,
+    );
+    expect(out.kind).toBe("internal");
+    expect(out.status).toBe(500);
+    expect(createAuditRun).not.toHaveBeenCalled();
+    expect(deps.fireAuditRequested).not.toHaveBeenCalled();
   });
 
   it("422 on bad email", async () => {
@@ -137,7 +166,8 @@ describe("processAuditIntake", () => {
     expect(out.kind).toBe("probe_failed");
     if (out.kind !== "probe_failed") return;
     expect(out.reason).toBe("unauthorized");
-    expect(deps.persist).not.toHaveBeenCalled();
+    expect(deps.upsertWorkspace).not.toHaveBeenCalled();
+    expect(deps.createAuditRun).not.toHaveBeenCalled();
   });
 
   it("502 on stripe_error / network_error", async () => {
@@ -191,9 +221,9 @@ describe("processAuditIntake", () => {
     expect(out.kind).toBe("ok");
   });
 
-  it("500 on internal failure during persist", async () => {
+  it("500 on internal failure during upsertWorkspace", async () => {
     const deps = makeDeps({
-      persist: vi.fn().mockRejectedValue(new Error("DB down")),
+      upsertWorkspace: vi.fn().mockRejectedValue(new Error("DB down")),
     });
     const out = await processAuditIntake(
       { email: "v@x.io", stripeKey: "rk_test_x", ipAddress: "1.2.3.4", csv: undefined },
@@ -203,24 +233,33 @@ describe("processAuditIntake", () => {
     expect(out.status).toBe(500);
   });
 
-  it("R5: re-submission with same email + stripe account is idempotent at the persist boundary", async () => {
-    // The unique-index + onConflictDoUpdate live in route.ts's `persist`
-    // implementation. From the orchestrator's POV, the contract is:
-    // calling `persist` twice with the same (email, stripeAccountId) must
-    // return the same workspaceId. This test pins that contract on the
-    // mock and verifies the flow returns the same id both times.
-    const persist = vi.fn().mockResolvedValue({
-      workspaceId: WorkspaceId("ws_same"),
-      auditId: AuditId("aud_x"),
-      auditRunId: AuditRunId("run_x"),
+  it("500 on internal failure during createAuditRun", async () => {
+    const deps = makeDeps({
+      createAuditRun: vi.fn().mockRejectedValue(new Error("DB down")),
     });
-    const deps = makeDeps({ persist });
+    const out = await processAuditIntake(
+      { email: "v@x.io", stripeKey: "rk_test_x", ipAddress: "1.2.3.4", csv: undefined },
+      deps,
+    );
+    expect(out.kind).toBe("internal");
+    expect(out.status).toBe(500);
+    expect(deps.fireAuditRequested).not.toHaveBeenCalled();
+  });
+
+  it("R5: re-submission with same email + stripe account is idempotent at the upsertWorkspace boundary", async () => {
+    // The unique-index + onConflictDoUpdate live in route.ts's
+    // upsertWorkspace impl. From the orchestrator's POV, the contract
+    // is: calling upsertWorkspace twice with same (email, stripeAccountId)
+    // must return the same workspaceId.
+    const upsertWorkspace = vi.fn().mockResolvedValue({
+      workspaceId: WorkspaceId("ws_same"),
+    });
+    const deps = makeDeps({ upsertWorkspace });
     const a = await processAuditIntake(
       { email: "v@x.io", stripeKey: "rk_test_x", ipAddress: "1.2.3.4", csv: undefined },
       deps,
     );
-    // Bucket reset between calls so the rate limiter doesn't 429 us.
-    const deps2 = makeDeps({ persist });
+    const deps2 = makeDeps({ upsertWorkspace });
     const b = await processAuditIntake(
       { email: "v@x.io", stripeKey: "rk_test_x", ipAddress: "1.2.3.4", csv: undefined },
       deps2,
@@ -229,11 +268,9 @@ describe("processAuditIntake", () => {
     expect(b.kind).toBe("ok");
     if (a.kind !== "ok" || b.kind !== "ok") return;
     expect(a.workspaceId).toBe(b.workspaceId);
-    expect(persist).toHaveBeenCalledTimes(2);
-    // Both calls saw the same email + same probed stripeAccountId (the
-    // probe mock returns acct_123 every time).
-    const firstArgs = persist.mock.calls[0]?.[0];
-    const secondArgs = persist.mock.calls[1]?.[0];
+    expect(upsertWorkspace).toHaveBeenCalledTimes(2);
+    const firstArgs = upsertWorkspace.mock.calls[0]?.[0];
+    const secondArgs = upsertWorkspace.mock.calls[1]?.[0];
     expect(firstArgs?.email).toBe(secondArgs?.email);
     expect(firstArgs?.stripeAccountId).toBe(secondArgs?.stripeAccountId);
   });
