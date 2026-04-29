@@ -426,4 +426,77 @@ describe("runScan", () => {
     expect(d3.severity).toBe("high");
     expect(d3.csvRowExternalId).toBe("user_internal_99");
   });
+
+  // ── R4 partial-failure cases ─────────────────────────────────────────────
+
+  it("R4: CSV loadCsv rejects → D2 still produces findings, D5/D3 skip", async () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const events: StripeEvent[] = [
+      event({ id: "evt_x", type: "customer.subscription.deleted", ageHours: 48, pending: 1, scanAt }),
+    ];
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      scanAt,
+      events,
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      loadCsv: vi.fn().mockRejectedValue(new Error("csv decrypt failed")),
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    expect(out.findingsCount).toBe(1);
+    expect(out.partialErrors).toBeDefined();
+    expect(out.partialErrors?.some((m) => m.startsWith("loadCsv:"))).toBe(true);
+    const findings = persist.mock.calls[0]?.[0].findings;
+    expect(findings.every((f: { category: string }) => f.category === "D2")).toBe(true);
+  });
+
+  it("R4: listPaidInvoicesSince rejects → D5 skipped, D2 runs", async () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const persist = vi.fn().mockResolvedValue(undefined);
+    async function* throwInvoices(): AsyncGenerator<StripeInvoice> {
+      throw new Error("Stripe 503 invoices");
+    }
+    const deps = makeDeps({
+      scanAt,
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [row({ email: "in-csv@example.com" })],
+      buildStripeClient: vi.fn().mockReturnValue(
+        buildMockStripeClient({
+          listWebhookEndpoints: () => iterate([endpoint("we_1")]),
+          listEventsSince: () => iterate<StripeEvent>([]),
+          listPaidInvoicesSince: () => throwInvoices(),
+          listSubscriptionsCreatedSince: () => iterate<StripeSubscription>([]),
+        }),
+      ),
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    expect(out.partialErrors?.some((m) => m.startsWith("listPaidInvoicesSince:"))).toBe(
+      true,
+    );
+    // D5 must not have produced findings (its inputs failed)
+    const findings = persist.mock.calls[0]?.[0].findings;
+    expect(findings.every((f: { category: string }) => f.category !== "D5")).toBe(true);
+  });
+
+  it("R4: endpoints/events Stripe failure still aborts the audit (phase 1a is required)", async () => {
+    const failed = vi.fn().mockResolvedValue(undefined);
+    const completed = vi.fn();
+    async function* throwingEndpoints(): AsyncGenerator<StripeWebhookEndpoint> {
+      throw new Error("Stripe 503 endpoints");
+    }
+    const deps = makeDeps({
+      buildStripeClient: vi.fn().mockReturnValue(
+        buildMockStripeClient({ listWebhookEndpoints: () => throwingEndpoints() }),
+      ),
+      markFailed: failed,
+      markCompleted: completed,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(false);
+    expect(failed).toHaveBeenCalled();
+    expect(completed).not.toHaveBeenCalled();
+  });
 });

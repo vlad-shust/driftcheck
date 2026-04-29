@@ -20,6 +20,7 @@ import {
 } from "./detectors/d5-customer-existence";
 import { detectD3 } from "./detectors/d3-subscription-state";
 import { describeError } from "@/lib/errors/describe";
+import { loggerSafe } from "@/lib/log/safe";
 
 const NINETY_DAYS_SECONDS = 90 * 24 * 60 * 60;
 
@@ -68,6 +69,13 @@ export interface RunScanResult {
   findingsCount: number;
   totalLeakageCents: number;
   errorMessage?: string;
+  /**
+   * R4: per-detector-input failures that did NOT abort the whole audit.
+   * D2 always runs even if these populate; CSV-dependent detectors
+   * (D5/D3) skip silently when their inputs failed. V1 is log-only;
+   * V1.5 dashboard will surface this list to the user.
+   */
+  partialErrors?: string[];
 }
 
 export async function runScan(
@@ -98,32 +106,66 @@ export async function runScan(
     const sinceEpoch =
       Math.floor(scanAt.getTime() / 1000) - NINETY_DAYS_SECONDS;
 
-    // Subs pull is conditional on CSV — D3 needs a CSV row to compare against.
-    const [endpoints, events, invoices, indexedCsv, subscriptions] =
-      await Promise.all([
-        collect(client.listWebhookEndpoints()),
-        collect(client.listEventsSince(sinceEpoch)),
-        collect(client.listPaidInvoicesSince(sinceEpoch)),
-        csvBlobRef !== null
-          ? deps.loadCsv(csvBlobRef)
-          : Promise.resolve(null),
-        csvBlobRef !== null
-          ? collect(client.listSubscriptionsCreatedSince(sinceEpoch))
-          : Promise.resolve<StripeSubscription[]>([]),
-      ]);
+    // Phase 1a: D2 inputs are required. If endpoints OR events fail,
+    // the audit fails (D2 is the only Stripe-only detector and the
+    // baseline of every audit).
+    const [endpoints, events] = await Promise.all([
+      collect(client.listWebhookEndpoints()),
+      collect(client.listEventsSince(sinceEpoch)),
+    ]);
+
+    // Phase 1b: CSV-dependent inputs. Failure here is degraded-mode,
+    // not fatal — D2 still runs. Errors are logged via loggerSafe and
+    // surfaced through RunScanResult.partialErrors.
+    const partialErrors: string[] = [];
+    const settle = await Promise.allSettled([
+      csvBlobRef !== null
+        ? deps.loadCsv(csvBlobRef)
+        : Promise.resolve<IndexedCsv | null>(null),
+      collect(client.listPaidInvoicesSince(sinceEpoch)),
+      csvBlobRef !== null
+        ? collect(client.listSubscriptionsCreatedSince(sinceEpoch))
+        : Promise.resolve<StripeSubscription[]>([]),
+    ]);
+    const [csvSettled, invoicesSettled, subsSettled] = settle;
+    const indexedCsv =
+      csvSettled.status === "fulfilled" ? csvSettled.value : null;
+    const invoices: StripeInvoice[] =
+      invoicesSettled.status === "fulfilled" ? invoicesSettled.value : [];
+    const subscriptions: StripeSubscription[] =
+      subsSettled.status === "fulfilled" ? subsSettled.value : [];
+
+    for (const [label, s] of [
+      ["loadCsv", csvSettled],
+      ["listPaidInvoicesSince", invoicesSettled],
+      ["listSubscriptionsCreatedSince", subsSettled],
+    ] as const) {
+      if (s.status === "rejected") {
+        const msg = `${label}: ${describeError(s.reason)}`;
+        partialErrors.push(msg);
+        // eslint-disable-next-line no-console
+        console.warn(
+          "[runScan] partial failure",
+          loggerSafe({ auditRunId, label, error: msg }),
+        );
+      }
+    }
 
     const d2 = detectD2({ workspaceId, auditRunId, endpoints, events, scanAt });
     const findings: Finding[] = [...d2.findings];
 
-    if (indexedCsv !== null) {
-      // Single aggregation pass shared with detectD5 — keeps "what is a
-      // ghost?" defined in the detector, not duplicated here.
+    // D5/D3 require CSV + invoices/subs respectively. Skip silently on
+    // partial failure — D2 still produces findings, audit still completes.
+    if (
+      indexedCsv !== null &&
+      invoicesSettled.status === "fulfilled" &&
+      subsSettled.status === "fulfilled"
+    ) {
       const aggregates = aggregatePaidByCustomer(invoices);
       const ghostIds: string[] = [];
       for (const agg of aggregates.values()) {
         if (!indexedCsv.byEmail.has(agg.email)) ghostIds.push(agg.customerId);
       }
-      // N+1 sub lookups by design (N typically <100; one Stripe call per ghost).
       const ghostSubStatus = await fetchSubStatusForCustomers(client, ghostIds);
       const d5 = detectD5({
         workspaceId,
@@ -160,7 +202,12 @@ export async function runScan(
       totalLeakageCents,
     });
 
-    return { ok: true, findingsCount: findings.length, totalLeakageCents };
+    return {
+      ok: true,
+      findingsCount: findings.length,
+      totalLeakageCents,
+      ...(partialErrors.length > 0 ? { partialErrors } : {}),
+    };
   } catch (err) {
     const msg = describeError(err);
     await safeMark(deps.markFailed, auditRunId, msg);
