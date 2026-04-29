@@ -9,6 +9,7 @@ import { probeRestrictedKey } from "@/lib/stripe/probe";
 import { inngest } from "@/lib/jobs/inngest";
 import { AUDIT_BUCKET, SIGNUP_BUCKET } from "@/lib/rate-limit/token-bucket";
 import { processAuditIntake } from "./intake";
+import { getClientIp } from "@/lib/http/client-ip";
 import { loggerSafe } from "@/lib/log/safe";
 import { getDb } from "@/lib/db/client";
 import { audits, auditRuns, users, workspaces } from "@/lib/db/schema";
@@ -21,12 +22,6 @@ import {
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-function clientIp(req: NextRequest): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0]?.trim() ?? "unknown";
-  return req.headers.get("x-real-ip") ?? "unknown";
-}
 
 export async function POST(req: NextRequest): Promise<Response> {
   let form: FormData;
@@ -69,7 +64,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       email,
       stripeKey,
       ...(source === undefined ? {} : { source }),
-      ipAddress: clientIp(req),
+      ipAddress: getClientIp(req),
       csv,
     },
     {
