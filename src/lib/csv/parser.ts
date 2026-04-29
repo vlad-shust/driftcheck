@@ -41,6 +41,7 @@ const OPTIONAL_FIELDS = [
   "is_trial",
   "mrr_cents",
   "cancellation_reason",
+  "is_payment_failed",
 ] as const;
 
 const KNOWN_FIELDS: ReadonlySet<string> = new Set([
@@ -59,6 +60,7 @@ export interface ParsedRow {
   isTrial?: boolean;
   mrrCents?: number;
   cancellationReason?: string;
+  isPaymentFailed?: boolean;
 }
 
 export interface ParseWarning {
@@ -324,6 +326,19 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
 
     const cancellationReason = r["cancellation_reason"]?.trim();
 
+    let isPaymentFailed: boolean | undefined;
+    const ipfRaw = r["is_payment_failed"];
+    if (ipfRaw !== undefined && ipfRaw.trim() !== "") {
+      isPaymentFailed = parseBool(ipfRaw);
+      if (isPaymentFailed === undefined) {
+        rowWarnings.push({
+          row: rowNum,
+          field: "is_payment_failed",
+          message: "not a boolean",
+        });
+      }
+    }
+
     // A row is "malformed" if any required field failed validation.
     const requiredFieldErrors = rowWarnings.filter(
       (w) =>
@@ -353,6 +368,7 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
       ...(cancellationReason !== undefined && cancellationReason !== ""
         ? { cancellationReason }
         : {}),
+      ...(isPaymentFailed !== undefined ? { isPaymentFailed } : {}),
     });
   }
 

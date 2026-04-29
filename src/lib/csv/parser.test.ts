@@ -140,6 +140,56 @@ describe("parseCsv — value normalization", () => {
   });
 });
 
+describe("parseCsv — is_payment_failed boolean column (D6)", () => {
+  const HEADER_WITH_IPF =
+    "external_customer_id,email,plan_code,status,is_payment_failed\n";
+
+  it("parses true/false values into isPaymentFailed", () => {
+    const csv = buf(
+      HEADER_WITH_IPF +
+        "cust_1,a@b.c,pro,active,true\n" +
+        "cust_2,b@b.c,pro,active,false\n",
+    );
+    const out = parseCsv(csv);
+    expect(out.rows).toHaveLength(2);
+    expect(out.rows[0]?.isPaymentFailed).toBe(true);
+    expect(out.rows[1]?.isPaymentFailed).toBe(false);
+    expect(out.warnings.filter((w) => w.field === "is_payment_failed")).toHaveLength(0);
+  });
+
+  it("treats missing/blank values as undefined (column omitted)", () => {
+    const csv = buf(
+      HEADER_WITH_IPF +
+        "cust_1,a@b.c,pro,active,\n" +
+        "cust_2,b@b.c,pro,active,   \n",
+    );
+    const out = parseCsv(csv);
+    expect(out.rows).toHaveLength(2);
+    expect(out.rows[0]?.isPaymentFailed).toBeUndefined();
+    expect(out.rows[1]?.isPaymentFailed).toBeUndefined();
+  });
+
+  it("emits a soft warning on malformed boolean and leaves field undefined", () => {
+    const csv = buf(HEADER_WITH_IPF + "cust_1,a@b.c,pro,active,maybe\n");
+    const out = parseCsv(csv);
+    expect(out.rows).toHaveLength(1);
+    expect(out.rows[0]?.isPaymentFailed).toBeUndefined();
+    expect(
+      out.warnings.find((w) => w.field === "is_payment_failed")?.message,
+    ).toBe("not a boolean");
+    // Soft: not counted as malformed (status/email still valid)
+    expect(out.malformedRows).toBe(0);
+  });
+
+  it("is absent from rows when the column is missing entirely", () => {
+    // Use the original required-only header — no is_payment_failed at all.
+    const csv = buf(HEADER + "cust_1,a@b.c,pro,active,,\n");
+    const out = parseCsv(csv);
+    expect(out.rows).toHaveLength(1);
+    expect(out.rows[0]?.isPaymentFailed).toBeUndefined();
+  });
+});
+
 describe("parseCsv — PII scrub on warnings (R2 regression)", () => {
   it("never echoes raw user-supplied values inside ParseWarning.message", () => {
     // Each row exercises a different validation path that previously
