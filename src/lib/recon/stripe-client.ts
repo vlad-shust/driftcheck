@@ -137,6 +137,18 @@ function listPath(
   return qs ? `${resource}?${qs}` : resource;
 }
 
+const MAX_RETRIES = 3;
+const RETRY_AFTER_CEILING_MS = 30_000;
+
+/** Parse a `Retry-After` header value as integer seconds. */
+export function parseRetryAfter(value: string | null): number | null {
+  if (value === null) return null;
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  if (!/^\d+$/.test(trimmed)) return null;
+  return Number(trimmed);
+}
+
 async function fetchWithBackoff<T>(
   fetchFn: typeof globalThis.fetch,
   url: string,
@@ -144,9 +156,30 @@ async function fetchWithBackoff<T>(
 ): Promise<T> {
   let attempt = 0;
   while (true) {
-    const resp = await fetchFn(url, { method: "GET", headers });
-    if (resp.status === 429 && attempt < 3) {
-      const delay = 500 * 2 ** attempt;
+    let resp: Response;
+    try {
+      resp = await fetchFn(url, { method: "GET", headers });
+    } catch (err) {
+      // Network errors: ECONNRESET, ETIMEDOUT, ENOTFOUND, etc.
+      if (attempt < MAX_RETRIES) {
+        await sleep(500 * 2 ** attempt);
+        attempt++;
+        continue;
+      }
+      throw new Error(
+        `Stripe network error on ${url} after ${MAX_RETRIES + 1} attempts: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      );
+    }
+
+    const retryable = resp.status === 429 || (resp.status >= 500 && resp.status < 600);
+    if (retryable && attempt < MAX_RETRIES) {
+      const ra = parseRetryAfter(resp.headers.get("retry-after"));
+      const delay =
+        ra !== null
+          ? Math.min(ra * 1000, RETRY_AFTER_CEILING_MS)
+          : 500 * 2 ** attempt;
       await sleep(delay);
       attempt++;
       continue;

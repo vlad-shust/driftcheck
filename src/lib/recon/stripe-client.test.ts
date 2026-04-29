@@ -145,4 +145,64 @@ describe("StripeClient.paginate", () => {
     expect(url).toMatch(/created%5Bgte%5D=1735689600/);
     expect(url).toMatch(/expand%5B%5D=data.customer/);
   });
+
+  it("retries on 503 then succeeds", async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(jsonResp({ error: "outage" }, 503))
+      .mockResolvedValueOnce(
+        jsonResp({ object: "list", has_more: false, data: [{ id: "we_x" }] }),
+      );
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    const rows: Array<{ id: string }> = [];
+    for await (const r of client.paginate<{ id: string }>("/webhook_endpoints")) {
+      rows.push(r);
+    }
+    expect(rows).toHaveLength(1);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  }, 10000);
+
+  it("retries on a thrown network error then succeeds", async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockRejectedValueOnce(Object.assign(new Error("ECONNRESET"), { code: "ECONNRESET" }))
+      .mockResolvedValueOnce(
+        jsonResp({ object: "list", has_more: false, data: [{ id: "we_y" }] }),
+      );
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    const rows: Array<{ id: string }> = [];
+    for await (const r of client.paginate<{ id: string }>("/webhook_endpoints")) {
+      rows.push(r);
+    }
+    expect(rows).toHaveLength(1);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  }, 10000);
+
+  it("honors Retry-After header on 429 (clamped to 30s ceiling)", async () => {
+    // Spy on the global setTimeout so we can inspect the requested delay.
+    const setTimeoutSpy = vi.spyOn(globalThis, "setTimeout");
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        new Response("{}", {
+          status: 429,
+          headers: { "content-type": "application/json", "retry-after": "1" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResp({ object: "list", has_more: false, data: [{ id: "we_z" }] }),
+      );
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    const rows: Array<{ id: string }> = [];
+    for await (const r of client.paginate<{ id: string }>("/webhook_endpoints")) {
+      rows.push(r);
+    }
+    expect(rows).toHaveLength(1);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    // The retry-after-driven sleep should be 1000 ms (1 second).
+    const calls = setTimeoutSpy.mock.calls;
+    const sawRetryAfterDelay = calls.some(([, delay]) => delay === 1000);
+    expect(sawRetryAfterDelay).toBe(true);
+    setTimeoutSpy.mockRestore();
+  }, 10000);
 });
