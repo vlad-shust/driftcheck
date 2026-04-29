@@ -240,7 +240,7 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
       rowWarnings.push({
         row: rowNum,
         field: "email",
-        message: `not a valid email shape: "${rawEmail}"`,
+        message: "not a valid email shape",
       });
     }
     if (planCode === "") {
@@ -262,7 +262,7 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
       rowWarnings.push({
         row: rowNum,
         field: "status",
-        message: `unknown status "${rawStatus}", treating as "active" for join`,
+        message: 'unknown status, treating as "active" for join',
       });
       status = "active";
     }
@@ -276,7 +276,7 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
         rowWarnings.push({
           row: rowNum,
           field: "current_period_end",
-          message: `not a parseable ISO/epoch date: "${cpeRaw}"`,
+          message: "not a parseable ISO/epoch date",
         });
       }
     }
@@ -289,7 +289,7 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
         rowWarnings.push({
           row: rowNum,
           field: "created_at",
-          message: `not a parseable ISO/epoch date: "${caRaw}"`,
+          message: "not a parseable ISO/epoch date",
         });
       }
     }
@@ -302,7 +302,7 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
         rowWarnings.push({
           row: rowNum,
           field: "is_trial",
-          message: `not a boolean: "${itRaw}"`,
+          message: "not a boolean",
         });
       }
     }
@@ -317,7 +317,7 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
         rowWarnings.push({
           row: rowNum,
           field: "mrr_cents",
-          message: `not an integer: "${mcRaw}"`,
+          message: "not an integer",
         });
       }
     }

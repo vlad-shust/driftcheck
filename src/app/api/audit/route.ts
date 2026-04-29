@@ -177,9 +177,25 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Failure
+  // Failure: log only structural fields (kind/status + counts). The
+  // outcome.detail / outcome.errors paths can carry user-supplied values
+  // (e.g. raw row data echoed by the parser) — they flow into the response
+  // body for the user but must never be logged. loggerSafe stays as outer
+  // wrapper for defense in depth.
+  const errorCount =
+    outcome.kind === "csv_malformed" && Array.isArray(outcome.errors)
+      ? outcome.errors.length
+      : undefined;
   // eslint-disable-next-line no-console
-  console.warn("[intake] failed", loggerSafe({ email, outcome }));
+  console.warn(
+    "[intake] failed",
+    loggerSafe({
+      email,
+      kind: outcome.kind,
+      status: outcome.status,
+      ...(errorCount !== undefined ? { errorCount } : {}),
+    }),
+  );
   const body: Record<string, unknown> = {
     error: { code: outcome.kind, detail: "detail" in outcome ? outcome.detail : undefined },
   };

@@ -139,3 +139,38 @@ describe("parseCsv — value normalization", () => {
     expect(() => parseCsv(big)).toThrow(CsvParseError);
   });
 });
+
+describe("parseCsv — PII scrub on warnings (R2 regression)", () => {
+  it("never echoes raw user-supplied values inside ParseWarning.message", () => {
+    // Each row exercises a different validation path that previously
+    // interpolated the raw value into the message string.
+    const csv = buf(
+      "external_customer_id,email,plan_code,status,current_period_end,created_at,is_trial,mrr_cents\n" +
+        // row 1: bad email shape (rare-but-known PII shape we must NOT log)
+        "cust_a,evil@x.io-not-valid-shape,pro,active,,,\n" +
+        // row 2: unknown status
+        "cust_b,b@x.io,pro,zombie_status,,,\n" +
+        // row 3: bad current_period_end
+        "cust_c,c@x.io,pro,active,not-a-date,,\n" +
+        // row 4: bad created_at
+        "cust_d,d@x.io,pro,active,,not-a-date-either,,\n" +
+        // row 5: bad is_trial
+        "cust_e,e@x.io,pro,active,,,maybe,\n" +
+        // row 6: bad mrr_cents
+        "cust_f,f@x.io,pro,active,,,,123.45-not-int\n",
+    );
+    const out = parseCsv(csv);
+    const allMessages = out.warnings.map((w) => w.message).join("\n");
+    // Each raw value below was previously interpolated into messages.
+    for (const raw of [
+      "evil@x.io-not-valid-shape",
+      "zombie_status",
+      "not-a-date",
+      "not-a-date-either",
+      "maybe",
+      "123.45-not-int",
+    ]) {
+      expect(allMessages).not.toContain(raw);
+    }
+  });
+});
