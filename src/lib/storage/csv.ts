@@ -29,6 +29,22 @@ function getSupabase(): SupabaseClient | null {
   return cachedClient;
 }
 
+/**
+ * Throws at startup if NODE_ENV=production and Supabase env vars are
+ * missing. Wired into instrumentation.ts so a misconfigured deploy
+ * fails to boot rather than silently falling back to ephemeral
+ * .local-storage/ on Vercel (where that disk evaporates on cold start).
+ */
+export function requireSupabaseInProd(): void {
+  if (process.env["NODE_ENV"] !== "production") return;
+  if (getSupabase() === null) {
+    throw new Error(
+      "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be set in production. " +
+        "The .local-storage/ fallback is dev-only and would lose encrypted CSVs across cold starts.",
+    );
+  }
+}
+
 export interface UploadResult {
   /** Full storage path written: `csv-uploads/{ws}/{auditId}.csv.enc` */
   path: string;
