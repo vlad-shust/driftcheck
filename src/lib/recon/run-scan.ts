@@ -19,6 +19,7 @@ import {
   type GhostSubStatus,
 } from "./detectors/d5-customer-existence";
 import { detectD3 } from "./detectors/d3-subscription-state";
+import { detectD6 } from "./detectors/d6-failed-payment";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe } from "@/lib/log/safe";
 
@@ -183,6 +184,14 @@ export async function runScan(
         indexedCsv,
       });
       findings.push(...d3.findings);
+
+      const d6 = detectD6({
+        workspaceId,
+        auditRunId,
+        subscriptions,
+        indexedCsv,
+      });
+      findings.push(...d6.findings);
     }
 
     const totalLeakageCents = findings

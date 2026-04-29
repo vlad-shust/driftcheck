@@ -427,6 +427,70 @@ describe("runScan", () => {
     expect(d3.csvRowExternalId).toBe("user_internal_99");
   });
 
+  it("runs D6 end-to-end: past_due Stripe sub + active CSV + no flag → high finding", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({
+          externalCustomerId: "cus_dunning",
+          email: "dunning@x.io",
+          status: "active",
+          mrrCents: 2900,
+        }),
+      ],
+      subscriptionsCreated: [
+        {
+          id: "sub_d6",
+          status: "past_due",
+          customer: { id: "cus_dunning", email: "dunning@x.io" },
+          created: 1735689600,
+        },
+      ],
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    const findings = persist.mock.calls[0]?.[0].findings;
+    const d6 = findings.find((f: { category: string }) => f.category === "D6");
+    expect(d6).toBeDefined();
+    expect(d6.severity).toBe("high");
+    expect(d6.stripeObjectId).toBe("sub_d6");
+    // 2900 * 0.65 = 1885
+    expect(d6.dollarImpactCents).toBe(1885);
+  });
+
+  it("D6 suppresses when CSV is_payment_failed=true (app already knows)", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({
+          externalCustomerId: "cus_known",
+          email: "known@x.io",
+          status: "active",
+          mrrCents: 2900,
+          isPaymentFailed: true,
+        }),
+      ],
+      subscriptionsCreated: [
+        {
+          id: "sub_known",
+          status: "past_due",
+          customer: { id: "cus_known", email: "known@x.io" },
+          created: 1735689600,
+        },
+      ],
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    const findings = persist.mock.calls[0]?.[0].findings;
+    expect(findings.every((f: { category: string }) => f.category !== "D6")).toBe(
+      true,
+    );
+  });
+
   // ── R4 partial-failure cases ─────────────────────────────────────────────
 
   it("R4: CSV loadCsv rejects → D2 still produces findings, D5/D3 skip", async () => {
