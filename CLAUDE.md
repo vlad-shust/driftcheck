@@ -488,3 +488,11 @@ and `IndexedCsv.findCustomer`. ⚠️ Design check at iteration start: D3's
 window may need to widen for D6.
 
 <!-- Future iterations append below this comment. -->
+
+## Tracked CVEs
+
+- **CVE-2023-44270** (postcss < 8.4.31, transitive via `next@16.2.4`).
+  Moderate severity. No exploit path in this codebase (we don't parse
+  attacker-controlled CSS at runtime; postcss runs at build time on our
+  own sources). Track upstream for the Next.js bump that pulls a fixed
+  postcss; revisit if Next stays pinned past V1.5 launch.
