@@ -1,1 +1,490 @@
-@AGENTS.md
+# CLAUDE.md — stripe-truth
+
+> Read this file first when picking up this project. It's a living log: each
+> iteration appends to the **Iteration log** section so context is never lost.
+
+## Project pointer
+
+Stripe-truth — a $29/mo continuous Stripe-vs-app-DB drift detector for solo
+SaaS founders. Free **Stripe Leak Audit** PDF as the lead magnet, $29/mo
+monitor as the conversion. Wedge: **detection only**, never retry / dun /
+predict churn (that's SaveMRR / Churnkey / Stunning lane). Soft-launch in a
+deliberate one-week window from 2026-04-25; we are not religiously dividing
+work by day numbers — we are pursuing the goal in iterations.
+
+## Source of truth (always read INDEX first)
+
+| Doc | Drive id | When to read |
+|---|---|---|
+| `INDEX.md` (always-open-first entry point) | `1JWf242kE1TDrl6NWUuYN4lX1yK3xfzXy` | Always read first |
+| `MASTER-BUILD-PLAN-…-part-1-of-4.md` (orientation) | `1sjXS2X1QvkgkVTgbHjO6hyLISTdbzFuZ` | Once at project pickup |
+| `MASTER-BUILD-PLAN-…-part-2a-of-4.md` (D1–D4 playbook) | `1r-jM8ceTOiMliSeWogHYJvFoKNHYcznQ` | Daily / per iteration |
+| `MASTER-BUILD-PLAN-…-part-2b-of-4.md` (D5–D8 playbook) | `18G461YGqxYs5mjTIo1sBNzEloDdCzDvw` | After detectors land |
+| `MASTER-BUILD-PLAN-…-part-3a-of-4.md` (architecture §7) | `1ajT11p17i_t8LhmGRFsU4ziWaBckveY7` | Keep open while coding |
+| `MASTER-BUILD-PLAN-…-part-3b-of-4.md` (launch playbook §8) | `1k8dLaRG69sZGBw0UtjvwmBF-M-H6irdM` | Before launch |
+| `MASTER-BUILD-PLAN-…-part-4-of-4.md` (risks, forks, kill rules §9–13) | `1kRceKdF3UGjiV2DOLSxDeQIlfDiw6y-q` | When something breaks |
+
+Folder: <https://drive.google.com/drive/folders/14YWPwtaht0a-VMGOHJw6UzuRAxs4WEMO>.
+
+Persistent agent memory at
+`~/.claude/projects/-Users-vladshusterman-Documents-pet-stripe-truth/memory/`
+(MEMORY.md indexes the per-topic files).
+
+## Locked stack
+
+Next.js 16 (App Router) + TypeScript 5.5 strict, branded types per ts-hero ·
+Drizzle ORM over `postgres-js` against Supabase Postgres (transaction-mode
+pooler, port 6543, `prepare:false`) · Tailwind v4 + shadcn/ui (`base-nova`
+preset; `Button` uses `render` not `asChild`) · libsodium-wrappers
+sealed_box (base64 `ORIGINAL` variant) for at-rest encryption · Resend for
+email · Inngest cloud free tier for jobs (v4 API: `createFunction({id,
+triggers}, handler)`) · Playwright on Railway worker for PDF · Stripe
+Checkout for our own billing.
+
+`npm` is the package manager — locked by §6 D1 hard-exit "`npm run dev`
+boots". `serverExternalPackages: ['libsodium-wrappers']` is required in
+`next.config.ts` (Next 16 will otherwise bundle the WASM and crash).
+
+## Run
+
+```
+npm run dev          # Next.js + Turbopack on :3000
+npm test             # vitest run
+npm run typecheck    # tsc --noEmit
+npm run gen-keypair  # libsodium keypair → paste into .env.local
+npm run db:generate  # diff schema → drizzle/<n>_*.sql
+npm run db:push      # apply schema to Supabase (D1 mode)
+npm run seed         # insert one fake workspace row for end-to-end tests
+```
+
+## Conventions
+
+- **Branded IDs** (`WorkspaceId`, `StripeAccountId`, etc.) at trust
+  boundaries (DB read, API parse). Constructors live in
+  `src/lib/types/brand.ts`.
+- **`loggerSafe()`** before logging anything user-derived. Redacts
+  `/key|token|secret|email|password/i` field names and
+  `/^(sk|rk|pk)_(live|test)_/` value shapes.
+- **Dependency injection at function boundaries** — route handlers stay
+  thin; orchestration logic lives in pure functions you can unit-test.
+- **Vitest tests colocate** next to source (`foo.ts` + `foo.test.ts`).
+- **No commits unless the user explicitly asks.** Per the user's global
+  CLAUDE.md.
+- **Detector run order is pinned** (§7.4): `D2 → D5 → D3 → D6 → D7 → D4 → D1`.
+
+## Detector taxonomy (§7.4 / part-3a)
+
+| Code | Name | Needs CSV? |
+|---|---|---|
+| D1 | Webhook silent failure | yes (or partial-confidence without) |
+| D2 | Webhook delivery failure | no (Stripe-only) |
+| D3 | Subscription state mismatch | yes |
+| D4 | Plan / price drift | yes (+ plan_code→price_id map) |
+| D5 | Customer-existence drift | yes |
+| D6 | Failed-payment / dunning drift | yes |
+| D7 | Trial / period-end drift | yes |
+
+`D8 metered-usage drift` deferred to V1.5.
+
+## Iteration log
+
+### Iteration 1 — Intake plumbing (the form posts a request, we store it)
+
+**Drive pointers:** part-2a §6 D1; part-3a §7.1, §7.3, §7.5, §7.6, §7.9.
+
+**Added:** Next 16 + TS strict + branded types + libsodium externalized in
+`next.config.ts`; `loggerSafe()` redactor; Vitest config; sealed_box
+encrypt/decrypt + `gen-keypair` script; Drizzle 10-table schema +
+migration in `drizzle/0000_initial.sql`; CSV parser (fixed schema,
+RFC 5322 email, BOM, Latin-1 fallback, 10 MB cap, `<5%` warn-and-continue
+/ `≥5%` reject); Stripe restricted-key probe (3-call); in-memory token
+bucket rate limiter (audit 5/hr/IP, signup 3/hr/email); landing v0 with
+locked tagline + 4 dollar anchors + intake form; `POST /api/audit` +
+`GET /api/healthz`; Inngest stub `audit.run.requested`; Supabase Storage
+adapter with `.local-storage/` fallback; `.env.example`, `dev-seed`,
+README.
+
+**Fixed:** Vitest pinned to v3 (v4 needs Node 20.12+; you're on 20.10);
+libsodium uses base64 `ORIGINAL` variant (interop with Buffer/standard
+base64); `bigint` columns use `mode: "number"` (drizzle-kit can't
+serialize BigInt literals, and JS Number safely covers up to 9 × 10¹⁵
+cents); `users.email` is a `UNIQUE` constraint not a functional index on
+`lower(email)` so Drizzle's `onConflictDoUpdate` accepts it (callers
+lowercase before insert per §7.6); Inngest v4
+`createFunction({id, triggers: [{event}]}, handler)` (2-arg signature);
+shadcn modern Button uses `render={<a/>}` not `asChild`.
+
+**Test count:** 54 (logger 13, sealed-box 5, csv 11, probe 10, rate-limit
+5, intake 10).
+
+**End state:** Form `/` → `POST /api/audit`. Probe runs, key encrypted,
+CSV uploaded, DB rows inserted, `audit.run.requested` event fired. The
+event handler is a no-op, so no audit actually runs yet.
+
+**Next:** `runScan(workspaceId, auditRunId)` orchestrator + the D2
+detector (webhook delivery failure) — chosen first because it's
+Stripe-only (no CSV dependency), so we can prove the engine end-to-end
+before pulling in CSV-coupled detectors. (Drive: part-3a §7.4 D2,
+§7.5 Stripe API access pattern; part-2a §6 D2 morning block).
+
+### Iteration 2 — `runScan` orchestrator + D2 detector (engine, first heartbeat)
+
+**Drive pointers:** part-3a §7.4 D2 (algorithm), §7.5 (Stripe API access:
+50 req/s token bucket, 90-day backfill, exponential backoff on 429,
+`limit=100` cursor pagination); part-2a §6 D2 morning block
+(orchestrator + dedupe key shape).
+
+**Added:**
+- `src/lib/recon/types.ts` — `Finding`, `StripeEvent`,
+  `StripeWebhookEndpoint` shapes, and `buildDedupeKey()` per the spec's
+  `hash(category, stripe_object_id, csv_row_external_id, normalized_value_pair)`.
+- `src/lib/recon/stripe-client.ts` — `StripeClient` with `bottleneck`
+  reservoir (50 req/s, refill 1s), `paginate<T>()` async generator,
+  exponential-backoff retry on 429 (max 3, base 500 ms), URL-encoded
+  `created[gte]` filter for `/events`.
+- `src/lib/recon/detectors/d2-webhook-delivery.ts` — pure D2 detector.
+  Computes a single workspace-wide `successRatio30d` (Master R2 caveat:
+  Stripe `events` API doesn't expose per-endpoint delivery; PDF
+  methodology footer documents this) and emits one finding per endpoint
+  flagged. Severity: `high` when ≥1 high-severity event type didn't
+  drain in ≥24h, otherwise `medium` when ratio < 0.95.
+- `src/lib/recon/run-scan.ts` — orchestrator. Loads context → marks
+  running → paginates endpoints + events → runs detectors →
+  `persistFindings` → marks completed; on any throw, marks failed.
+  Detector run order is in place; D5/D3/D6/D7/D4/D1 plug into the
+  `findings: Finding[] = [...d2.findings]` line in subsequent iterations.
+- `src/lib/recon/db-adapters.ts` — concrete Drizzle implementations of
+  `loadContext`, `markRunning`, `markCompleted`, `markFailed`,
+  `persistFindings` (writes both `drift_findings` and
+  `webhook_endpoints_observed`).
+- `src/lib/jobs/inngest.ts` — replaced the no-op handler. The
+  `audit.run.requested` Inngest function now calls `runScan` with the
+  real adapters + `decryptString` for the stored Stripe key.
+
+**Fixed:** none — iteration 1 left a clean slate.
+
+**Test count:** 70 (was 54). New: D2 detector (6), StripeClient
+paginator (5), runScan (5).
+
+**End state:** A submitted audit now actually *runs*. Inngest fires
+`audit.run.requested` → handler decrypts key → paginates Stripe webhook
+endpoints + last 90 days of events → D2 produces findings → rows land in
+`drift_findings` and `webhook_endpoints_observed` → audit_run flips to
+`completed`. **Only D2 is wired in**; D5/D3/D6/D7/D4/D1 are still TODO,
+so a real audit only finds webhook-delivery issues today.
+
+**Next:** D5 detector (customer-existence drift — first detector that
+actually reads the CSV) per §7.4 D5. The detector is small but pulls in
+two pieces of plumbing we don't have yet: (a) a `parseCsvFromStorage`
+helper that downloads the encrypted CSV blob from Supabase Storage,
+sealed-box-decrypts, and runs `parseCsv` (Drive: §7.6 + iteration 1
+storage adapter); (b) an `IndexedCsv` data structure keyed by
+lowercased email (§7.4 D5 algorithm). After that, D3 (subscription
+state mismatch — needs `subscriptions?status=all`).
+
+### Iteration 2.5 — `/simplify` pass (review + cleanup)
+
+**Drive pointers:** none (purely internal; no spec changes).
+
+**Added:** `src/lib/validation/patterns.ts` (shared `SIMPLE_EMAIL_RE`,
+`RESTRICTED_KEY_RE`); `src/lib/errors/describe.ts` (shared `describeError`);
+`audit_runs.error_message text` column.
+
+**Fixed:**
+- 4× `as never` casts removed: `drift_findings.{stripeValue,csvValue}` now
+  `$type<unknown>()` on the schema; `workspaces.stripe_account_id` brand
+  applied via constructor; `audit_runs.errorMessage` is a real column (no
+  longer stuffed into `stripe_cursor`).
+- **`csv_blob_ref` permanent-null bug** — intake adds
+  `setAuditCsvBlobRef(auditId, path)` which the route wires to a one-shot
+  `UPDATE audits SET csv_blob_ref = $1 WHERE id = $2` after upload. Test
+  asserts the call.
+- **Sequential Stripe pagination** in `runScan` → `Promise.all` over
+  `listWebhookEndpoints` + `listEventsSince`. Free latency win, ~1 RTT
+  saved per scan.
+- **Two INSERTs without a transaction** in `persistFindings` →
+  `db.transaction(...)`. Drift findings now also use
+  `.onConflictDoNothing({ target: [auditRunId, dedupeKey] })` so Inngest
+  retries don't duplicate rows.
+- Duplicated regex patterns + `describe(err)` consolidated.
+- Comment cull: deleted WHAT-narration in `intake.ts` (numbered step
+  comments), `run-scan.ts` (header spec quote, TODO narration),
+  `d2-webhook-delivery.ts` (algorithm restatement, self-describing
+  JSDoc), `stripe-client.ts` (header + JSDoc), `csv/parser.ts` (header
+  spec narration, library-behavior comment), `log/safe.ts` (header
+  spec narration), `db/schema.ts` (header spec narration), `route.ts`
+  (stale "drizzle-orm helpers" comment). Kept WHY (denormalisation
+  rationale, retry-in-flight, master R2 caveat, severity rubric source,
+  unique-constraint reason).
+- Dead `void toAuditRunId` import in `db-adapters.ts` removed.
+
+**Deferred (will revisit when load justifies):** zod-validated `env.ts`
+(consistency, not correctness); `RunScanDeps` collapse to two interfaces
+(abstraction earns its keep for tests); token-bucket Map eviction
+(months of headroom); CSV streaming (10 MB cap); Inngest step splitting
+(idempotent insert is enough until cron lands D5); DB pool bump.
+
+**Test count:** 70 (unchanged — no behavior changes; only one new
+assertion added inline to the CSV happy-path intake test).
+
+**End state:** Same as iteration 2 (D2 detector wired end-to-end), with
+correctness, idempotency, and parallelism patched.
+
+**Next:** D5 detector — customer-existence drift. Plumbing required:
+`parseCsvFromStorage(blobRef)` (download from Supabase Storage →
+sealed-box decrypt → `parseCsv`) + `IndexedCsv` keyed on lowercased
+email + `external_customer_id`. (Drive: §7.4 D5, §7.6 CSV schema, §7.5
+Stripe `/v1/invoices?status=paid` for the "paid in last 90d" filter.)
+
+### Iteration 3 — D5 customer-existence drift (engine reads the CSV)
+
+**Drive pointers:** part-3a §7.4 D5 (algorithm), §7.5 (Stripe `/v1/invoices`
++ `/v1/subscriptions` access pattern), §7.6 (CSV schema). Plan agent review
+captured in `Decisions locked` of the iteration plan.
+
+**Added:**
+- `src/lib/storage/csv.ts` — `downloadEncryptedCsv(blobRef)` mirroring the
+  upload's Supabase + local-fs fallback (accepts both full
+  `csv-uploads/...` and relative `{ws}/{audit}.csv.enc` shapes).
+- `src/lib/csv/from-storage.ts` — `loadCsvFromStorage(blobRef, deps)` pure
+  orchestration over injected `download` / `decryptBytes` / `parse`.
+- `src/lib/recon/csv-index.ts` — `IndexedCsv` with `byEmail` (lowercased)
+  and `byExternalCustomerId` maps + `totalRows`. Last-write-wins on dup
+  keys.
+- `src/lib/recon/types.ts` — `StripeCustomer`, `StripeInvoice`,
+  `StripeSubscription` shapes + `expandedCustomer()` helper for the
+  `expand[]=data.customer` arrival path.
+- `src/lib/recon/stripe-client.ts` — `listPaidInvoicesSince(epoch)`
+  (`/invoices?status=paid&created[gte]=…&expand[]=data.customer`) and
+  `listSubscriptionsForCustomer(id)`
+  (`/subscriptions?customer=…&status=all&limit=10`).
+- `src/lib/recon/detectors/d5-customer-existence.ts` — pure `detectD5`
+  detector. Aggregates paid 90d cents per Stripe customer, joins on
+  lowercased email, emits `critical` for ghosts with active sub
+  (`active`/`trialing`/`past_due`) and `high` for one-time-only ghosts.
+  `dollarImpactCents = sum(paid 90d)` (no annualisation; severity bit
+  encodes ongoing-vs-one-time, PDF cover projects later). Skips silently
+  when Stripe customer has no email (can't join). `classifyGhostStatus`
+  exported for the orchestrator's per-ghost lookup.
+- `runScan` restructured into phases: phase 1 parallel
+  `[endpoints, events, invoices, csv]`; phase 2 compute ghost set
+  (paid customer ∉ csv.byEmail); phase 3 N+1 `?customer={id}` sub
+  lookups for ghosts only (concurrent via `Promise.all`). D2 always
+  runs; D5 only runs if `csvBlobRef !== null`.
+- `db-adapters.ts` — `loadContext` now returns `csvBlobRef`; new
+  `buildLoadCsv(decryptBytes)` factory that returns a `loadCsv` adapter
+  bound to the inngest handler's keys.
+- `inngest.ts` — wires the new deps (`loadCsv`, the two new Stripe
+  paginators) into `runScan`.
+
+**Fixed:** none — clean build on top of iteration 2.5.
+
+**Test count:** 91 (was 70). New: storage round-trip (2), from-storage
+(1), csv-index (4), D5 detector (9, including `classifyGhostStatus`
+table-tests), StripeClient additions (2), runScan D5 cases (3).
+
+**Decisions locked (from Plan agent review):**
+1. Dollar impact = 90d-paid sum (no `×4` annualisation).
+2. Per-ghost subs lookup, not bulk (N+1 with N small; bulk
+   `subscriptions?created[gte]=t-90d` would miss long-tenured subs —
+   the modal ghost case).
+3. Dedupe key includes `paidUsd` bucket (`Math.floor(cents/100)`) so
+   re-payments crossing $1 boundaries create new findings instead of
+   colliding via `onConflictDoNothing`.
+4. `loadCsv` adapter takes injected `decryptBytes`; env reads stay in
+   the inngest handler.
+
+**End state:** A submitted audit *with a CSV* now finds both webhook
+delivery problems (D2) and customer-existence drift (D5). Inngest fires
+`audit.run.requested` → handler decrypts key → 4-way parallel pull
+(endpoints, events, paid invoices, encrypted CSV) → ghost set computed →
+per-ghost sub lookup → D2+D5 findings inserted (transactional, idempotent
+on retry via `dedupe_key`). For audits without a CSV, D5 is skipped
+silently and only D2 runs.
+
+**Next:** D3 — subscription state mismatch. Drive: §7.4 D3. Reuse
+`IndexedCsv.byExternalCustomerId` (added now for this reason) +
+`StripeClient.paginate` for `/subscriptions?status=all&created[gte]=…`.
+Same orchestrator splice point. The detector keys on
+`external_customer_id` first, falls back to lowercased email
+(§7.4 D3 verbatim). Severity is direction-dependent: Stripe-active +
+CSV-canceled = `critical` (leaked service); Stripe-canceled +
+CSV-active = `high` (phantom paying user).
+
+### Iteration 3.5 — `/simplify` pass (review + cleanup)
+
+**Drive pointers:** none — pure cleanup.
+
+**Fixed:**
+- **Ghost-set duplication** — `run-scan.ts` was re-walking `invoices` to
+  compute the ghost set, duplicating `aggregatePaidByCustomer` from the
+  D5 detector. The duplicate path was missing the `customer.deleted`
+  filter (silent bug risk). Fix: exported `aggregatePaidByCustomer` +
+  `AggregatedCustomer` from the detector; orchestrator now does a single
+  aggregation pass and passes `aggregates` into `detectD5`. The detector
+  signature changed from `{invoices, ...}` → `{aggregates, ...}`. Tests
+  call `aggregatePaidByCustomer(invoices)` first.
+- **Inline `expandedCustomer` re-derivation** in `run-scan.ts:173-177`
+  vanished as part of the fusion above.
+- **`csv-index.ts` double-lowercase** — `parseCsv` already lowercases
+  `email`; the index trusted that invariant defensively. Dropped the
+  redundant `.toLowerCase()`; documented the invariant on
+  `ParsedRow.email`.
+- **`ACTIVE_SUB_STATUSES`** typed `ReadonlySet<StripeSubscription["status"]>`
+  (was `ReadonlySet<string>`) so a typo would now fail to compile.
+  `classifyGhostStatus` arg type tightened the same way.
+- Comment cull: WHAT-narration in `run-scan.ts` phase header,
+  `fetchGhostSubStatus` JSDoc (function renamed +
+  shrunk), `buildLoadCsv` JSDoc trimmed to one line, `aggregatePaidByCustomer`
+  inline comment now cites §7.4.
+- Obsolete "case-insensitive" csv-index test deleted (the contract is
+  now "parser pre-lowercases", which `csv/parser.test.ts` already
+  enforces).
+
+**Deferred (revisit when load justifies):**
+- `RunScanDeps` regroup into `{ db, csv, stripe, crypto }` — touches
+  every test + the inngest wiring; defer until D3/D6 add more deps.
+- Inngest single `step.run` block — bigger refactor; revisit when cron
+  schedules land (D5+ in the build plan).
+- `?status=active&limit=1` micro-optimisation — current `?status=all&limit=10`
+  is one call covering the typical case; the multi-call alternative
+  trades bytes for round-trips. Keep current.
+- `makeDeps` test bag split into `FixtureKnobs` + `Partial<RunScanDeps>` —
+  defensible either way; keep flat for now.
+
+**Refuted:** Promise.all-over-Bottleneck pattern is correct; customer-id
+keying in `aggregatePaidByCustomer` is correct (CSV ghost check uses
+`agg.email`); `expandedCustomer` is not a hot-path concern; 30 MB CSV
+peak heap is fine on Node serverless; `node:path` doesn't apply to
+bucket-prefix stripping.
+
+**Test count:** 91 (was 91). Net: −1 obsolete test, +1 aggregator-skips-deleted test.
+
+**End state:** same as iteration 3 — D2 + D5 wired end-to-end — with
+duplicated ghost-walking removed and one silent `deleted=true` bug
+risk eliminated.
+
+**Next:** D3 (subscription state mismatch). Reuses the new
+`IndexedCsv.byExternalCustomerId` (added in iteration 3 for this).
+Drive: §7.4 D3.
+
+### Iteration 4 — D3 subscription state mismatch
+
+**Drive pointers:** part-3a §7.4 D3 (algorithm + direction-locked severity
+rubric); §7.5 (`/v1/subscriptions?status=all&created[gte]=…&expand[]=data.customer`).
+
+**Added:**
+- `src/lib/recon/stripe-client.ts` — `listSubscriptionsCreatedSince(epoch)`
+  paginator (status=all, customer expanded so the email-fallback lookup
+  in D3 doesn't need a follow-up call per row).
+- `src/lib/recon/detectors/d3-subscription-state.ts` — pure detector. CSV
+  lookup tries `byExternalCustomerId` first (works when the founder uses
+  Stripe's customer id as their internal id) then falls back to lowercased
+  `byEmail`. Two direction-locked findings per §7.4:
+    - Stripe `active` + CSV `canceled` → `critical` (leaked service:
+      paying customer locked out of the app — refund liability)
+    - Stripe `canceled` + CSV `active` → `high` (phantom paying user:
+      ongoing access without billing — revenue leak)
+  All other status combos (trialing/past_due/paused/incomplete) defer to
+  V1.5; the D6 detector covers the dunning-specific direction.
+- `runScan` phase 1: subs pull added to the parallel fan-out, conditional
+  on `csvBlobRef !== null` (D3 only emits when there's a CSV row to
+  compare). 5-way `Promise.all` now: endpoints, events, invoices, csv,
+  subs. D3 splices into the `findings` array after D5.
+- `inngest.ts` wires `listSubscriptionsCreatedSince` through
+  `buildStripeClient`.
+
+**Decisions locked:**
+1. **D3 dollar impact = 0 in V1.** §7.4 leaves the formula unspecified;
+   severity bit alone carries the urgency. PDF cover headline excludes
+   D3 from the leakage total but lists D3 findings under "data integrity"
+   later.
+2. **V1 only handles `active`↔`canceled`.** Other combos generate noise
+   without clear remediation; revisit when the dashboard ships ack/dismiss
+   in V1.5.
+3. **Subs pull is conditional on CSV.** D3 (and D6/D7/D4 later) all need
+   CSV to do anything; pulling subs without one would burn Stripe budget
+   for no findings.
+4. **Lookup order: external_customer_id → email.** Spec verbatim. The
+   email fallback handles the common case where founders use their own
+   internal user id (not Stripe's customer id) for `external_customer_id`.
+
+**Test count:** 105 (was 91). New: D3 detector (10), Stripe paginator
+URL filter (1), runScan D3 cases (3).
+
+**End state:** A real audit with a CSV now produces D2 + D5 + D3
+findings. The orchestrator's findings array is `[...d2, ...d5, ...d3]`
+and `audit_runs.total_leakage_cents` accumulates `critical` + `high`
+dollar impacts (D3 contributes 0 in V1; D2 contributes 0;
+D5 contributes the 90d-paid sum per ghost).
+
+**Next:** D6 — failed-payment / dunning drift. Drive: §7.4 D6. Reuses
+the subscriptions list from D3's pull (filter to
+`status ∈ {past_due, unpaid}`); detector fires when CSV `status=active`
+without a `is_payment_failed` flag. Dollar impact:
+`monthly_amount × p_churn_at_3_failed_attempts (heuristic 0.65)` per the
+spec. The subs created window may need to widen (past_due subs are often
+older than 90d) — flag for design review at the start of the iteration.
+
+### Iteration 4.5 — `/simplify` pass (review + cleanup)
+
+**Drive pointers:** none — pure cleanup.
+
+**Fixed:**
+- **`IndexedCsv.findCustomer(customerId, email)`** — id-first, email-fallback
+  join used by D3 (and D6/D7 when they land). D5 keeps `byEmail` direct
+  because §7.4 specifies email-only matching for that detector. Replaced
+  D3's private `lookupCsvRow` helper with the shared method.
+- **`URLSearchParams` in `stripe-client.ts`** — extracted a private
+  `listPath(resource, params)` helper. Replaced 4 endpoints' hand-rolled
+  `%5Bgte%5D`/`%5B%5D` literals with structured params; `URLSearchParams`
+  encodes brackets identically so all existing URL-substring tests pass
+  unchanged.
+- **`buildMockStripeClient(overrides?)` test helper** — hoisted in
+  `run-scan.test.ts`. Replaced 3 ad-hoc 5-method mocks with override-only
+  calls. D6/D7 won't compound the duplication.
+- **Comment cull**: `d3-subscription-state.ts` header trimmed to
+  "leaked-service / phantom" framing + spec ref; dollar-block comment
+  shrunk to one line; `Direction` type alias inlined into `compareStatus`'s
+  return type. `run-scan.ts` Phase 1 narration trimmed to the WHY (CSV
+  gating). `d3-subscription-state.test.ts` and `run-scan.test.ts`
+  narrative comments deleted.
+- **`stripe-client.ts:listSubscriptionsForCustomer` comment drift** —
+  comment said "limit=1" but path used `limit=10`; updated comment to
+  reflect the actual code (covers the typical multi-sub case;
+  `classifyGhostStatus` short-circuits on first active-tier status).
+
+**Deferred:**
+- Phase 1 fan-out throttling (50 req/s reservoir starvation by events
+  list) — defer to 1K-audit load.
+- Memory streaming on subs/invoices/events arrays (~70 MB worst case
+  at 10K subs) — defer; converting detectors to AsyncIterable input is a
+  one-line change when needed.
+- `csvDependent<T>(fn, fallback)` helper for the conditional-on-CSV
+  ternary — defer until D6/D7 add more sites.
+
+**Refuted:**
+- D3/D5 customer-set "overlap" — disjoint by detector contract (D3 fires
+  only when csvRow exists; D5 only when it doesn't).
+- `byExternalCustomerId.get` wasted on internal-id workspaces — 50ns;
+  fine forever.
+- Per-finding `stripeValue`/`csvValue` jsonb allocation — gated by strict
+  `active`↔`canceled` mismatch (<1% of subs).
+- Stripe URL `%5Bgte%5D` literal-encoding — Stripe accepts both forms;
+  URL constructor normalises identically.
+- `buildFinding` shared helper across D2/D3/D5 — would save ~3 lines per
+  call; per-detector payloads diverge enough to keep inline.
+
+**Test count:** 109 (was 105). New: `findCustomer` (4 cases on `IndexedCsv`).
+
+**End state:** same as iteration 4 — D2 + D5 + D3 wired end-to-end —
+with the join helper consolidated, URL building unified, and test mocks
+de-duplicated.
+
+**Next:** D6 (failed-payment / dunning drift). Drive: §7.4 D6. Reuses
+`subscriptions` from D3's pull (filter to `status ∈ {past_due, unpaid}`)
+and `IndexedCsv.findCustomer`. ⚠️ Design check at iteration start: D3's
+`created[gte]=t-90d` window may miss long-tenured `past_due` subs — pull
+window may need to widen for D6.
+
+<!-- Future iterations append below this comment. -->

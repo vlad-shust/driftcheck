@@ -1,0 +1,367 @@
+// src/lib/csv/parser.ts
+
+import { parse as parseSync } from "csv-parse/sync";
+import dayjs from "dayjs";
+import customParseFormat from "dayjs/plugin/customParseFormat";
+import utc from "dayjs/plugin/utc";
+import { SIMPLE_EMAIL_RE } from "@/lib/validation/patterns";
+
+dayjs.extend(utc);
+dayjs.extend(customParseFormat);
+
+export const MAX_CSV_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MALFORMED_HARD_FAIL_THRESHOLD = 0.05; // 5%
+
+export const APP_DB_STATUSES = [
+  "active",
+  "past_due",
+  "canceled",
+  "paused",
+  "trialing",
+  "none",
+  "unpaid",
+  "incomplete",
+  "incomplete_expired",
+] as const satisfies readonly string[];
+
+export type AppDbStatus = (typeof APP_DB_STATUSES)[number];
+
+const STATUS_SET: ReadonlySet<string> = new Set(APP_DB_STATUSES);
+
+const REQUIRED_FIELDS = [
+  "external_customer_id",
+  "email",
+  "plan_code",
+  "status",
+] as const;
+
+const OPTIONAL_FIELDS = [
+  "current_period_end",
+  "created_at",
+  "is_trial",
+  "mrr_cents",
+  "cancellation_reason",
+] as const;
+
+const KNOWN_FIELDS: ReadonlySet<string> = new Set([
+  ...REQUIRED_FIELDS,
+  ...OPTIONAL_FIELDS,
+]);
+
+export interface ParsedRow {
+  externalCustomerId: string;
+  /** Always lowercased — invariant relied on by `buildIndexedCsv`. */
+  email: string;
+  planCode: string;
+  status: AppDbStatus;
+  currentPeriodEnd?: Date;
+  createdAt?: Date;
+  isTrial?: boolean;
+  mrrCents?: number;
+  cancellationReason?: string;
+}
+
+export interface ParseWarning {
+  row: number; // 1-indexed (excluding header). 0 means file-level.
+  field?: string;
+  message: string;
+}
+
+export interface ParseResult {
+  rows: ParsedRow[];
+  warnings: ParseWarning[];
+  totalRows: number;
+  malformedRows: number;
+  malformedPct: number;
+}
+
+export class CsvParseError extends Error {
+  public readonly errors: readonly ParseWarning[];
+  public readonly malformedPct: number;
+  public readonly totalRows: number;
+  constructor(
+    errors: readonly ParseWarning[],
+    malformedPct: number,
+    totalRows: number,
+    messageOverride?: string,
+  ) {
+    super(
+      messageOverride ??
+        `CSV malformed: ${(malformedPct * 100).toFixed(1)}% of ${totalRows} rows had errors (>=${(MALFORMED_HARD_FAIL_THRESHOLD * 100).toFixed(0)}% threshold)`,
+    );
+    this.name = "CsvParseError";
+    this.errors = errors;
+    this.malformedPct = malformedPct;
+    this.totalRows = totalRows;
+  }
+}
+
+// ─── Decode helper ────────────────────────────────────────────────────────
+
+/** UTF-8 with Latin-1 fallback (and a warning if we fall back). */
+function decode(buffer: Uint8Array): { text: string; warning?: ParseWarning } {
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    return { text };
+  } catch {
+    const text = new TextDecoder("latin1").decode(buffer);
+    return {
+      text,
+      warning: {
+        row: 0,
+        message:
+          "File is not valid UTF-8; decoded as Latin-1. Some characters may render incorrectly.",
+      },
+    };
+  }
+}
+
+// ─── Date parsing ─────────────────────────────────────────────────────────
+
+function parseDate(raw: string): Date | undefined {
+  const trimmed = raw.trim();
+  if (trimmed === "") return undefined;
+  // Epoch seconds (10 digits) or millis (13 digits)
+  if (/^\d{10}$/.test(trimmed)) return new Date(Number(trimmed) * 1000);
+  if (/^\d{13}$/.test(trimmed)) return new Date(Number(trimmed));
+  const d = dayjs.utc(trimmed, undefined, true);
+  return d.isValid() ? d.toDate() : undefined;
+}
+
+function parseBool(raw: string): boolean | undefined {
+  const v = raw.trim().toLowerCase();
+  if (v === "true" || v === "1" || v === "yes") return true;
+  if (v === "false" || v === "0" || v === "no") return false;
+  return undefined;
+}
+
+// ─── Main entry ───────────────────────────────────────────────────────────
+
+export function parseCsv(input: Uint8Array | Buffer): ParseResult {
+  const buf = input instanceof Uint8Array ? input : Uint8Array.from(input);
+
+  if (buf.byteLength > MAX_CSV_BYTES) {
+    throw new CsvParseError(
+      [
+        {
+          row: 0,
+          message: `File exceeds ${MAX_CSV_BYTES} bytes (got ${buf.byteLength}). Contact us about the deeper-audit upsell for larger files.`,
+        },
+      ],
+      1,
+      0,
+    );
+  }
+
+  const warnings: ParseWarning[] = [];
+  const decoded = decode(buf);
+  if (decoded.warning) warnings.push(decoded.warning);
+
+  let records: Array<Record<string, string>>;
+  try {
+    records = parseSync(decoded.text, {
+      columns: (header: string[]) => header.map((h) => h.trim().toLowerCase()),
+      bom: true,
+      skip_empty_lines: true,
+      trim: true,
+      relax_column_count: true,
+    }) as Array<Record<string, string>>;
+  } catch (err) {
+    throw new CsvParseError(
+      [
+        {
+          row: 0,
+          message: `csv-parse failure: ${err instanceof Error ? err.message : String(err)}`,
+        },
+      ],
+      1,
+      0,
+    );
+  }
+
+  // Verify required headers are present (sample first record).
+  if (records.length === 0) {
+    throw new CsvParseError(
+      [{ row: 0, message: "CSV has no data rows." }],
+      1,
+      0,
+    );
+  }
+  const firstRecord = records[0];
+  if (firstRecord === undefined) {
+    throw new CsvParseError(
+      [{ row: 0, message: "CSV has no data rows." }],
+      1,
+      0,
+    );
+  }
+  const presentHeaders = new Set(Object.keys(firstRecord));
+  const missing = REQUIRED_FIELDS.filter((f) => !presentHeaders.has(f));
+  if (missing.length > 0) {
+    const msg = `Missing required headers: ${missing.join(", ")}`;
+    throw new CsvParseError([{ row: 0, message: msg }], 1, 0, msg);
+  }
+  // Warn on unknown headers (kept ignored, not fatal).
+  for (const h of presentHeaders) {
+    if (!KNOWN_FIELDS.has(h)) {
+      warnings.push({
+        row: 0,
+        field: h,
+        message: `Unknown column "${h}" — ignored.`,
+      });
+    }
+  }
+
+  const rows: ParsedRow[] = [];
+  let malformedRows = 0;
+
+  for (let i = 0; i < records.length; i++) {
+    const r = records[i];
+    if (r === undefined) continue;
+    const rowNum = i + 1;
+    const rowWarnings: ParseWarning[] = [];
+
+    const externalCustomerId = (r["external_customer_id"] ?? "").trim();
+    const rawEmail = (r["email"] ?? "").trim();
+    const planCode = (r["plan_code"] ?? "").trim();
+    const rawStatus = (r["status"] ?? "").trim().toLowerCase();
+
+    // Hard requirements
+    if (externalCustomerId === "") {
+      rowWarnings.push({
+        row: rowNum,
+        field: "external_customer_id",
+        message: "missing or blank",
+      });
+    }
+    if (rawEmail === "") {
+      rowWarnings.push({ row: rowNum, field: "email", message: "missing or blank" });
+    } else if (!SIMPLE_EMAIL_RE.test(rawEmail)) {
+      rowWarnings.push({
+        row: rowNum,
+        field: "email",
+        message: `not a valid email shape: "${rawEmail}"`,
+      });
+    }
+    if (planCode === "") {
+      rowWarnings.push({
+        row: rowNum,
+        field: "plan_code",
+        message: "missing or blank",
+      });
+    }
+
+    // Status: normalise; if unknown, warn and fall back to 'active' for the JOIN.
+    let status: AppDbStatus;
+    if (rawStatus === "") {
+      rowWarnings.push({ row: rowNum, field: "status", message: "missing or blank" });
+      status = "active";
+    } else if (STATUS_SET.has(rawStatus)) {
+      status = rawStatus as AppDbStatus;
+    } else {
+      rowWarnings.push({
+        row: rowNum,
+        field: "status",
+        message: `unknown status "${rawStatus}", treating as "active" for join`,
+      });
+      status = "active";
+    }
+
+    // Optional fields
+    let currentPeriodEnd: Date | undefined;
+    const cpeRaw = r["current_period_end"];
+    if (cpeRaw !== undefined && cpeRaw.trim() !== "") {
+      currentPeriodEnd = parseDate(cpeRaw);
+      if (currentPeriodEnd === undefined) {
+        rowWarnings.push({
+          row: rowNum,
+          field: "current_period_end",
+          message: `not a parseable ISO/epoch date: "${cpeRaw}"`,
+        });
+      }
+    }
+
+    let createdAt: Date | undefined;
+    const caRaw = r["created_at"];
+    if (caRaw !== undefined && caRaw.trim() !== "") {
+      createdAt = parseDate(caRaw);
+      if (createdAt === undefined) {
+        rowWarnings.push({
+          row: rowNum,
+          field: "created_at",
+          message: `not a parseable ISO/epoch date: "${caRaw}"`,
+        });
+      }
+    }
+
+    let isTrial: boolean | undefined;
+    const itRaw = r["is_trial"];
+    if (itRaw !== undefined && itRaw.trim() !== "") {
+      isTrial = parseBool(itRaw);
+      if (isTrial === undefined) {
+        rowWarnings.push({
+          row: rowNum,
+          field: "is_trial",
+          message: `not a boolean: "${itRaw}"`,
+        });
+      }
+    }
+
+    let mrrCents: number | undefined;
+    const mcRaw = r["mrr_cents"];
+    if (mcRaw !== undefined && mcRaw.trim() !== "") {
+      const n = Number(mcRaw.trim());
+      if (Number.isFinite(n) && Number.isInteger(n)) {
+        mrrCents = n;
+      } else {
+        rowWarnings.push({
+          row: rowNum,
+          field: "mrr_cents",
+          message: `not an integer: "${mcRaw}"`,
+        });
+      }
+    }
+
+    const cancellationReason = r["cancellation_reason"]?.trim();
+
+    // A row is "malformed" if any required field failed validation.
+    const requiredFieldErrors = rowWarnings.filter(
+      (w) =>
+        w.field === "external_customer_id" ||
+        w.field === "email" ||
+        w.field === "plan_code",
+    );
+    const isMalformed = requiredFieldErrors.length > 0;
+    if (isMalformed) {
+      malformedRows++;
+      warnings.push(...rowWarnings);
+      continue;
+    }
+
+    // Soft warnings (status fallback, optional field issues) carried forward.
+    warnings.push(...rowWarnings);
+
+    rows.push({
+      externalCustomerId,
+      email: rawEmail.toLowerCase(),
+      planCode,
+      status,
+      ...(currentPeriodEnd !== undefined ? { currentPeriodEnd } : {}),
+      ...(createdAt !== undefined ? { createdAt } : {}),
+      ...(isTrial !== undefined ? { isTrial } : {}),
+      ...(mrrCents !== undefined ? { mrrCents } : {}),
+      ...(cancellationReason !== undefined && cancellationReason !== ""
+        ? { cancellationReason }
+        : {}),
+    });
+  }
+
+  const totalRows = records.length;
+  const malformedPct = totalRows > 0 ? malformedRows / totalRows : 0;
+
+  if (malformedPct >= MALFORMED_HARD_FAIL_THRESHOLD) {
+    throw new CsvParseError(warnings, malformedPct, totalRows);
+  }
+
+  return { rows, warnings, totalRows, malformedRows, malformedPct };
+}

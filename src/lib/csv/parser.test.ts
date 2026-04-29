@@ -1,0 +1,141 @@
+// src/lib/csv/parser.test.ts
+import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { CsvParseError, parseCsv } from "./parser";
+
+function buf(s: string): Uint8Array {
+  return new TextEncoder().encode(s);
+}
+
+const HEADER =
+  "external_customer_id,email,plan_code,status,current_period_end,created_at\n";
+
+describe("parseCsv — happy path", () => {
+  it("parses the 200-row fixture without errors", () => {
+    const file = readFileSync(
+      resolve(__dirname, "../../../tests/fixtures/sample-app-db.csv"),
+    );
+    const out = parseCsv(file);
+    expect(out.totalRows).toBe(200);
+    expect(out.malformedRows).toBe(0);
+    expect(out.malformedPct).toBe(0);
+    expect(out.rows).toHaveLength(200);
+    expect(out.rows[0]?.externalCustomerId).toBe("cust_internal_0001");
+    // email is lowercased
+    expect(out.rows[0]?.email).toBe("user0001@example-01.com");
+  });
+
+  it("accepts case-insensitive, order-insensitive headers", () => {
+    const csv = buf(
+      "Email,Status,Plan_Code,External_Customer_ID\nA@B.C,Active,pro,cust_1\n",
+    );
+    const out = parseCsv(csv);
+    expect(out.rows).toHaveLength(1);
+    expect(out.rows[0]?.email).toBe("a@b.c");
+    expect(out.rows[0]?.status).toBe("active");
+  });
+
+  it("strips a UTF-8 BOM from the header", () => {
+    const csv = new Uint8Array([
+      0xef, 0xbb, 0xbf,
+      ...new TextEncoder().encode(
+        HEADER + "cust_1,a@b.c,pro,active,,\n",
+      ),
+    ]);
+    const out = parseCsv(csv);
+    expect(out.rows).toHaveLength(1);
+    expect(out.rows[0]?.externalCustomerId).toBe("cust_1");
+  });
+});
+
+describe("parseCsv — malformed gate", () => {
+  it("throws CsvParseError when >=5% of rows are malformed", () => {
+    // 20 rows, 1 with bad email — that's 5% exactly → throws.
+    const lines = ["external_customer_id,email,plan_code,status"];
+    for (let i = 1; i <= 19; i++) {
+      lines.push(`cust_${i},user${i}@x.io,pro,active`);
+    }
+    lines.push("cust_20,not-an-email,pro,active");
+    const csv = buf(lines.join("\n") + "\n");
+    expect(() => parseCsv(csv)).toThrow(CsvParseError);
+  });
+
+  it("warns and continues when <5% of rows are malformed", () => {
+    // 100 rows, 1 with bad email = 1% → process.
+    const lines = ["external_customer_id,email,plan_code,status"];
+    for (let i = 1; i <= 99; i++) {
+      lines.push(`cust_${i},user${i}@x.io,pro,active`);
+    }
+    lines.push("cust_100,not-an-email,pro,active");
+    const csv = buf(lines.join("\n") + "\n");
+    const out = parseCsv(csv);
+    expect(out.totalRows).toBe(100);
+    expect(out.malformedRows).toBe(1);
+    expect(out.rows).toHaveLength(99);
+    expect(
+      out.warnings.some((w) => w.field === "email" && w.row === 100),
+    ).toBe(true);
+  });
+
+  it("throws on missing required headers", () => {
+    const csv = buf("email,plan_code,status\na@b.c,pro,active\n");
+    expect(() => parseCsv(csv)).toThrow(/Missing required headers/);
+  });
+
+  it("warns on unknown columns but does not fail", () => {
+    const csv = buf(
+      "external_customer_id,email,plan_code,status,foo_bar\ncust_1,a@b.c,pro,active,extra\n",
+    );
+    const out = parseCsv(csv);
+    expect(out.rows).toHaveLength(1);
+    expect(
+      out.warnings.some((w) => w.field === "foo_bar"),
+    ).toBe(true);
+  });
+});
+
+describe("parseCsv — value normalization", () => {
+  it("falls back unknown status to active and warns", () => {
+    const csv = buf(
+      "external_customer_id,email,plan_code,status\ncust_1,a@b.c,pro,zombie\n",
+    );
+    const out = parseCsv(csv);
+    expect(out.rows[0]?.status).toBe("active");
+    expect(
+      out.warnings.some((w) => w.field === "status" && w.row === 1),
+    ).toBe(true);
+  });
+
+  it("parses ISO and epoch dates", () => {
+    const csv = buf(
+      "external_customer_id,email,plan_code,status,current_period_end,created_at\n" +
+        "cust_1,a@b.c,pro,active,2026-05-15T00:00:00Z,1735689600\n",
+    );
+    const out = parseCsv(csv);
+    expect(out.rows[0]?.currentPeriodEnd?.toISOString()).toBe(
+      "2026-05-15T00:00:00.000Z",
+    );
+    expect(out.rows[0]?.createdAt?.toISOString()).toBe(
+      "2025-01-01T00:00:00.000Z",
+    );
+  });
+
+  it("warns on un-parseable date strings (non-required field)", () => {
+    const csv = buf(
+      "external_customer_id,email,plan_code,status,current_period_end\n" +
+        "cust_1,a@b.c,pro,active,not-a-date\n",
+    );
+    const out = parseCsv(csv);
+    expect(out.rows).toHaveLength(1); // not malformed (date is optional)
+    expect(out.malformedRows).toBe(0);
+    expect(
+      out.warnings.some((w) => w.field === "current_period_end"),
+    ).toBe(true);
+  });
+
+  it("rejects oversize files (>10MB)", () => {
+    const big = new Uint8Array(10 * 1024 * 1024 + 1);
+    expect(() => parseCsv(big)).toThrow(CsvParseError);
+  });
+});

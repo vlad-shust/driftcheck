@@ -1,0 +1,156 @@
+// src/lib/recon/db-adapters.ts
+
+import { eq } from "drizzle-orm";
+import { getDb } from "@/lib/db/client";
+import {
+  auditRuns,
+  audits,
+  driftFindings,
+  webhookEndpointsObserved,
+  workspaces,
+} from "@/lib/db/schema";
+import {
+  WorkspaceId as toWorkspaceId,
+  WebhookEndpointId as toWebhookEndpointId,
+} from "@/lib/types/brand";
+import type { AuditRunId } from "@/lib/types/brand";
+import type { Finding, StripeWebhookEndpoint } from "./types";
+import { buildIndexedCsv, type IndexedCsv } from "./csv-index";
+import { loadCsvFromStorage } from "@/lib/csv/from-storage";
+import { downloadEncryptedCsv } from "@/lib/storage/csv";
+import { parseCsv } from "@/lib/csv/parser";
+
+export async function loadContext(auditRunId: AuditRunId): Promise<{
+  workspaceId: ReturnType<typeof toWorkspaceId>;
+  encryptedStripeKey: string;
+  csvBlobRef: string | null;
+}> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      workspaceId: workspaces.id,
+      encryptedStripeKey: workspaces.stripeKeyEncrypted,
+      csvBlobRef: audits.csvBlobRef,
+    })
+    .from(auditRuns)
+    .innerJoin(audits, eq(audits.id, auditRuns.auditId))
+    .innerJoin(workspaces, eq(workspaces.id, audits.workspaceId))
+    .where(eq(auditRuns.id, auditRunId))
+    .limit(1);
+  const row = rows[0];
+  if (!row) throw new Error(`audit_run ${auditRunId} not found`);
+  if (!row.encryptedStripeKey) {
+    throw new Error("workspace has no encrypted Stripe key on file");
+  }
+  return {
+    workspaceId: toWorkspaceId(row.workspaceId),
+    encryptedStripeKey: row.encryptedStripeKey,
+    csvBlobRef: row.csvBlobRef,
+  };
+}
+
+/** Throws on download/decrypt/parse failure. */
+export function buildLoadCsv(decryptBytes: (cipher: Uint8Array) => Promise<Uint8Array>): (
+  blobRef: string,
+) => Promise<IndexedCsv> {
+  return async (blobRef) => {
+    const result = await loadCsvFromStorage(blobRef, {
+      download: downloadEncryptedCsv,
+      decryptBytes,
+      parse: parseCsv,
+    });
+    return buildIndexedCsv(result.rows);
+  };
+}
+
+export async function markRunning(auditRunId: AuditRunId): Promise<void> {
+  const db = getDb();
+  await db
+    .update(auditRuns)
+    .set({ status: "running" })
+    .where(eq(auditRuns.id, auditRunId));
+}
+
+export async function markCompleted(
+  auditRunId: AuditRunId,
+  counts: { findingsCount: number; totalLeakageCents: number },
+): Promise<void> {
+  const db = getDb();
+  await db
+    .update(auditRuns)
+    .set({
+      status: "completed",
+      findingsCount: counts.findingsCount,
+      totalLeakageCents: counts.totalLeakageCents,
+    })
+    .where(eq(auditRuns.id, auditRunId));
+}
+
+export async function markFailed(
+  auditRunId: AuditRunId,
+  errorMessage: string,
+): Promise<void> {
+  const db = getDb();
+  await db
+    .update(auditRuns)
+    .set({ status: "failed", errorMessage })
+    .where(eq(auditRuns.id, auditRunId));
+}
+
+export async function persistFindings(args: {
+  workspaceId: ReturnType<typeof toWorkspaceId>;
+  auditRunId: AuditRunId;
+  findings: Finding[];
+  observedEndpoints: Array<{
+    endpoint: StripeWebhookEndpoint;
+    successRatio30d: number;
+    lastFailureAt: Date | null;
+  }>;
+  totalLeakageCents: number;
+}): Promise<void> {
+  const db = getDb();
+  // Single transaction so a partial failure doesn't leave findings without
+  // matching endpoint observations (or vice versa). On Inngest retry the
+  // unique index on (audit_run_id, dedupe_key) makes the findings insert
+  // idempotent via onConflictDoNothing.
+  await db.transaction(async (tx) => {
+    if (args.findings.length > 0) {
+      await tx
+        .insert(driftFindings)
+        .values(
+          args.findings.map((f) => ({
+            workspaceId: f.workspaceId,
+            auditRunId: f.auditRunId,
+            category: f.category,
+            severity: f.severity,
+            stripeObjectType: f.stripeObjectType,
+            stripeObjectId: f.stripeObjectId,
+            csvRowExternalId: f.csvRowExternalId,
+            stripeValue: f.stripeValue,
+            csvValue: f.csvValue,
+            dollarImpactCents: f.dollarImpactCents,
+            explanation: f.explanation,
+            dedupeKey: f.dedupeKey,
+          })),
+        )
+        .onConflictDoNothing({
+          target: [driftFindings.auditRunId, driftFindings.dedupeKey],
+        });
+    }
+
+    if (args.observedEndpoints.length > 0) {
+      await tx.insert(webhookEndpointsObserved).values(
+        args.observedEndpoints.map((o) => ({
+          workspaceId: args.workspaceId,
+          auditRunId: args.auditRunId,
+          stripeEndpointId: toWebhookEndpointId(o.endpoint.id),
+          url: o.endpoint.url,
+          enabledEvents: o.endpoint.enabled_events,
+          successRatio30d: o.successRatio30d.toFixed(4),
+          lastFailureAt: o.lastFailureAt,
+          isActive: o.endpoint.status === "enabled",
+        })),
+      );
+    }
+  });
+}

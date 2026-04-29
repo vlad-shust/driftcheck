@@ -1,0 +1,429 @@
+// src/lib/recon/run-scan.test.ts
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { runScan, type RunScanDeps } from "./run-scan";
+import { AuditRunId, WorkspaceId } from "@/lib/types/brand";
+import type {
+  StripeEvent,
+  StripeInvoice,
+  StripeSubscription,
+  StripeWebhookEndpoint,
+} from "./types";
+import { buildIndexedCsv } from "./csv-index";
+import type { ParsedRow } from "@/lib/csv/parser";
+
+const RUN = AuditRunId("run_t");
+const WS = WorkspaceId("ws_t");
+
+function endpoint(id: string): StripeWebhookEndpoint {
+  return {
+    id,
+    url: `https://api.example.com/${id}`,
+    enabled_events: ["*"],
+    status: "enabled",
+    created: 1735689600,
+  };
+}
+
+function event(opts: {
+  id: string;
+  type: string;
+  ageHours: number;
+  pending: number;
+  scanAt: Date;
+}): StripeEvent {
+  return {
+    id: opts.id,
+    type: opts.type,
+    created: Math.floor((opts.scanAt.getTime() - opts.ageHours * 3600 * 1000) / 1000),
+    pending_webhooks: opts.pending,
+    request: null,
+    data: { object: { id: `obj_${opts.id}` } },
+  };
+}
+
+function invoice(opts: {
+  id: string;
+  customer: string;
+  email: string | null;
+  amount: number;
+}): StripeInvoice {
+  return {
+    id: opts.id,
+    status: "paid",
+    amount_paid: opts.amount,
+    created: Math.floor(Date.now() / 1000) - 30 * 24 * 60 * 60,
+    customer: { id: opts.customer, email: opts.email },
+  };
+}
+
+function row(overrides: Partial<ParsedRow> = {}): ParsedRow {
+  return {
+    externalCustomerId: "cust_app_1",
+    email: "in-csv@example.com",
+    planCode: "pro",
+    status: "active",
+    ...overrides,
+  };
+}
+
+async function* iterate<T>(items: readonly T[]): AsyncGenerator<T> {
+  for (const item of items) yield item;
+}
+
+type StripeMock = ReturnType<RunScanDeps["buildStripeClient"]>;
+
+function buildMockStripeClient(overrides: Partial<StripeMock> = {}): StripeMock {
+  return {
+    listWebhookEndpoints: () => iterate<StripeWebhookEndpoint>([]),
+    listEventsSince: () => iterate<StripeEvent>([]),
+    listPaidInvoicesSince: () => iterate<StripeInvoice>([]),
+    listSubscriptionsForCustomer: () => iterate<StripeSubscription>([]),
+    listSubscriptionsCreatedSince: () => iterate<StripeSubscription>([]),
+    ...overrides,
+  };
+}
+
+interface DepOverrides extends Partial<RunScanDeps> {
+  endpoints?: StripeWebhookEndpoint[];
+  events?: StripeEvent[];
+  invoices?: StripeInvoice[];
+  /** Map of customerId → list of subscription objects to return for that lookup. */
+  subsByCustomer?: Map<string, StripeSubscription[]>;
+  /** Subscriptions returned by listSubscriptionsCreatedSince() for D3. */
+  subscriptionsCreated?: StripeSubscription[];
+  scanAt?: Date;
+  csvBlobRef?: string | null;
+  csvRows?: ParsedRow[];
+}
+
+function makeDeps(overrides: DepOverrides = {}): RunScanDeps {
+  const scanAt = overrides.scanAt ?? new Date("2026-04-28T12:00:00Z");
+  const endpoints = overrides.endpoints ?? [endpoint("we_1")];
+  const events = overrides.events ?? [];
+  const invoices = overrides.invoices ?? [];
+  const subsByCustomer = overrides.subsByCustomer ?? new Map();
+  const subscriptionsCreated = overrides.subscriptionsCreated ?? [];
+
+  return {
+    loadContext:
+      overrides.loadContext ??
+      vi.fn().mockResolvedValue({
+        workspaceId: WS,
+        encryptedStripeKey: "ENCRYPTED",
+        csvBlobRef: overrides.csvBlobRef ?? null,
+      }),
+    decryptKey:
+      overrides.decryptKey ?? vi.fn().mockResolvedValue("rk_test_decrypted"),
+    loadCsv:
+      overrides.loadCsv ??
+      vi.fn().mockResolvedValue(buildIndexedCsv(overrides.csvRows ?? [])),
+    buildStripeClient:
+      overrides.buildStripeClient ??
+      vi.fn().mockReturnValue(
+        buildMockStripeClient({
+          listWebhookEndpoints: () => iterate(endpoints),
+          listEventsSince: () => iterate(events),
+          listPaidInvoicesSince: () => iterate(invoices),
+          listSubscriptionsForCustomer: (id: string) =>
+            iterate<StripeSubscription>(subsByCustomer.get(id) ?? []),
+          listSubscriptionsCreatedSince: () =>
+            iterate<StripeSubscription>(subscriptionsCreated),
+        }),
+      ),
+    markRunning: overrides.markRunning ?? vi.fn().mockResolvedValue(undefined),
+    persistFindings:
+      overrides.persistFindings ?? vi.fn().mockResolvedValue(undefined),
+    markCompleted:
+      overrides.markCompleted ?? vi.fn().mockResolvedValue(undefined),
+    markFailed: overrides.markFailed ?? vi.fn().mockResolvedValue(undefined),
+    now: () => scanAt,
+  };
+}
+
+describe("runScan", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("runs D2 end-to-end and writes a finding for an undrained high-sev event", async () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const events: StripeEvent[] = [
+      event({ id: "evt_1", type: "invoice.payment_succeeded", ageHours: 48, pending: 0, scanAt }),
+      event({ id: "evt_2", type: "customer.subscription.deleted", ageHours: 48, pending: 1, scanAt }),
+    ];
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const completed = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      events,
+      scanAt,
+      persistFindings: persist,
+      markCompleted: completed,
+    });
+
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    expect(out.findingsCount).toBe(1);
+    expect(deps.markRunning).toHaveBeenCalledOnce();
+    expect(persist).toHaveBeenCalledOnce();
+    expect(completed).toHaveBeenCalledWith(RUN, {
+      findingsCount: 1,
+      totalLeakageCents: 0,
+    });
+    const persistArg = persist.mock.calls[0]?.[0];
+    expect(persistArg.findings[0].category).toBe("D2");
+    expect(persistArg.findings[0].severity).toBe("high");
+  });
+
+  it("emits no findings on a clean account and still completes", async () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const events: StripeEvent[] = [
+      event({ id: "evt_1", type: "invoice.payment_succeeded", ageHours: 48, pending: 0, scanAt }),
+    ];
+    const completed = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({ events, scanAt, markCompleted: completed });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    expect(out.findingsCount).toBe(0);
+    expect(completed).toHaveBeenCalledWith(RUN, {
+      findingsCount: 0,
+      totalLeakageCents: 0,
+    });
+  });
+
+  it("marks the run as failed if loadContext throws (key never decrypts)", async () => {
+    const failed = vi.fn().mockResolvedValue(undefined);
+    const persist = vi.fn();
+    const completed = vi.fn();
+    const deps = makeDeps({
+      loadContext: vi.fn().mockRejectedValue(new Error("audit_run not found")),
+      markFailed: failed,
+      persistFindings: persist,
+      markCompleted: completed,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(false);
+    expect(out.errorMessage).toMatch(/not found/);
+    expect(failed).toHaveBeenCalledWith(RUN, expect.stringMatching(/not found/));
+    expect(persist).not.toHaveBeenCalled();
+    expect(completed).not.toHaveBeenCalled();
+  });
+
+  it("marks the run as failed if Stripe throws during pagination", async () => {
+    const failed = vi.fn().mockResolvedValue(undefined);
+    const completed = vi.fn();
+    async function* throwingIter(): AsyncGenerator<StripeWebhookEndpoint> {
+      throw new Error("Stripe 429");
+    }
+    const deps = makeDeps({
+      buildStripeClient: vi.fn().mockReturnValue(
+        buildMockStripeClient({ listWebhookEndpoints: () => throwingIter() }),
+      ),
+      markFailed: failed,
+      markCompleted: completed,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(false);
+    expect(failed).toHaveBeenCalledWith(RUN, expect.stringMatching(/Stripe 429/));
+    expect(completed).not.toHaveBeenCalled();
+  });
+
+  it("decrypts the stored Stripe key before instantiating the client", async () => {
+    const decrypt = vi.fn().mockResolvedValue("rk_test_real");
+    const buildClient = vi.fn().mockReturnValue(buildMockStripeClient());
+    const deps = makeDeps({ decryptKey: decrypt, buildStripeClient: buildClient });
+    await runScan(RUN, deps);
+    expect(decrypt).toHaveBeenCalledWith("ENCRYPTED");
+    expect(buildClient).toHaveBeenCalledWith("rk_test_real");
+  });
+
+  // ── D5-specific cases ────────────────────────────────────────────────────
+
+  it("runs D5 end-to-end: ghost customer with active sub → critical finding", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const completed = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws_t/run_t.csv.enc",
+      csvRows: [row({ email: "in-csv@example.com" })],
+      invoices: [
+        invoice({
+          id: "in_g",
+          customer: "cus_ghost",
+          email: "ghost@x.io",
+          amount: 4900,
+        }),
+      ],
+      subsByCustomer: new Map([
+        [
+          "cus_ghost",
+          [
+            {
+              id: "sub_g",
+              status: "active",
+              customer: "cus_ghost",
+              created: 1735689600,
+            },
+          ],
+        ],
+      ]),
+      persistFindings: persist,
+      markCompleted: completed,
+    });
+
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    expect(out.findingsCount).toBe(1);
+    expect(out.totalLeakageCents).toBe(4900);
+    const persisted = persist.mock.calls[0]?.[0];
+    expect(persisted.findings[0].category).toBe("D5");
+    expect(persisted.findings[0].severity).toBe("critical");
+  });
+
+  it("skips D5 entirely when csvBlobRef is null (D2 still runs)", async () => {
+    const subsLookup = vi.fn(() => iterate<StripeSubscription>([]));
+    const deps = makeDeps({
+      csvBlobRef: null,
+      invoices: [
+        invoice({
+          id: "in_g",
+          customer: "cus_x",
+          email: "ghost@x.io",
+          amount: 4900,
+        }),
+      ],
+      buildStripeClient: vi.fn().mockReturnValue(
+        buildMockStripeClient({
+          listWebhookEndpoints: () =>
+            iterate<StripeWebhookEndpoint>([endpoint("we_1")]),
+          listPaidInvoicesSince: () =>
+            iterate<StripeInvoice>([
+              invoice({
+                id: "in_g",
+                customer: "cus_x",
+                email: "ghost@x.io",
+                amount: 4900,
+              }),
+            ]),
+          listSubscriptionsForCustomer: subsLookup,
+        }),
+      ),
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    expect(out.findingsCount).toBe(0);
+    expect(deps.loadCsv).not.toHaveBeenCalled();
+    expect(subsLookup).not.toHaveBeenCalled();
+  });
+
+  it("ghost without active sub → high severity (one-time only)", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/x/y.csv.enc",
+      csvRows: [row({ email: "other@x.io" })],
+      invoices: [
+        invoice({
+          id: "in_g",
+          customer: "cus_onetime",
+          email: "g@x.io",
+          amount: 1900,
+        }),
+      ],
+      subsByCustomer: new Map([
+        [
+          "cus_onetime",
+          [
+            {
+              id: "sub_old",
+              status: "canceled",
+              customer: "cus_onetime",
+              created: 1735689600,
+            },
+          ],
+        ],
+      ]),
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.findingsCount).toBe(1);
+    const finding = persist.mock.calls[0]?.[0].findings[0];
+    expect(finding.severity).toBe("high");
+    expect(finding.dollarImpactCents).toBe(1900);
+  });
+
+  // ── D3-specific cases ────────────────────────────────────────────────────
+
+  it("runs D3 end-to-end: Stripe-active + CSV-canceled → critical finding", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({
+          externalCustomerId: "cus_match",
+          email: "match@x.io",
+          status: "canceled",
+        }),
+      ],
+      subscriptionsCreated: [
+        {
+          id: "sub_d3",
+          status: "active",
+          customer: { id: "cus_match", email: "match@x.io" },
+          created: 1735689600,
+        },
+      ],
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    const findings = persist.mock.calls[0]?.[0].findings;
+    const d3 = findings.find((f: { category: string }) => f.category === "D3");
+    expect(d3).toBeDefined();
+    expect(d3.severity).toBe("critical");
+    expect(d3.stripeObjectId).toBe("sub_d3");
+  });
+
+  it("skips D3 entirely when csvBlobRef is null (D2 still runs; subs paginator not called)", async () => {
+    const subsCreated = vi.fn(() => iterate<StripeSubscription>([]));
+    const deps = makeDeps({
+      csvBlobRef: null,
+      buildStripeClient: vi.fn().mockReturnValue({
+        listWebhookEndpoints: () => iterate<StripeWebhookEndpoint>([endpoint("we_1")]),
+        listEventsSince: () => iterate<StripeEvent>([]),
+        listPaidInvoicesSince: () => iterate<StripeInvoice>([]),
+        listSubscriptionsForCustomer: () => iterate<StripeSubscription>([]),
+        listSubscriptionsCreatedSince: subsCreated,
+      }),
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    expect(out.findingsCount).toBe(0);
+    expect(subsCreated).not.toHaveBeenCalled();
+  });
+
+  it("D3 falls back to email lookup when external_customer_id misses", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({
+          externalCustomerId: "user_internal_99",
+          email: "phantom@x.io",
+          status: "active",
+        }),
+      ],
+      subscriptionsCreated: [
+        {
+          id: "sub_d3_fallback",
+          status: "canceled",
+          customer: { id: "cus_no_match", email: "phantom@x.io" },
+          created: 1735689600,
+        },
+      ],
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    const d3 = persist.mock.calls[0]?.[0].findings.find(
+      (f: { category: string }) => f.category === "D3",
+    );
+    expect(d3).toBeDefined();
+    expect(d3.severity).toBe("high");
+    expect(d3.csvRowExternalId).toBe("user_internal_99");
+  });
+});

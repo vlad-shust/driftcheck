@@ -39,3 +39,14 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# tooling state (gstack, Claude Code)
+/.gstack/
+/.claude/
+
+# local dev artifacts
+/.local-storage/
+
+# editor
+.idea/
+.vscode/

@@ -1,0 +1,148 @@
+// src/lib/recon/stripe-client.test.ts
+import { describe, expect, it, vi } from "vitest";
+import { StripeClient } from "./stripe-client";
+
+function jsonResp(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+describe("StripeClient.paginate", () => {
+  it("yields all rows across pages and stops on has_more=false", async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        jsonResp({
+          object: "list",
+          has_more: true,
+          data: [{ id: "we_1" }, { id: "we_2" }],
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResp({
+          object: "list",
+          has_more: false,
+          data: [{ id: "we_3" }],
+        }),
+      );
+
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    const rows: Array<{ id: string }> = [];
+    for await (const r of client.paginate<{ id: string }>("/webhook_endpoints")) {
+      rows.push(r);
+    }
+    expect(rows.map((r) => r.id)).toEqual(["we_1", "we_2", "we_3"]);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    // Second call should include starting_after=we_2
+    const secondCall = fetchFn.mock.calls[1];
+    expect(secondCall?.[0]).toMatch(/starting_after=we_2/);
+  });
+
+  it("retries with backoff on 429 (up to 3 retries)", async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(jsonResp({}, 429))
+      .mockResolvedValueOnce(jsonResp({}, 429))
+      .mockResolvedValueOnce(
+        jsonResp({ object: "list", has_more: false, data: [{ id: "we_a" }] }),
+      );
+
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    const rows: Array<{ id: string }> = [];
+    for await (const r of client.paginate<{ id: string }>("/webhook_endpoints")) {
+      rows.push(r);
+    }
+    expect(rows).toHaveLength(1);
+    expect(fetchFn).toHaveBeenCalledTimes(3);
+  }, 10000);
+
+  it("throws on non-OK non-429 response", async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(jsonResp({ error: "bad" }, 401));
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    const it = client.paginate<{ id: string }>("/webhook_endpoints");
+    await expect(it.next()).rejects.toThrow(/Stripe 401/);
+  });
+
+  it("forwards Stripe-Version header when supplied", async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        jsonResp({ object: "list", has_more: false, data: [] }),
+      );
+    const client = new StripeClient({
+      fetch: fetchFn,
+      apiKey: "rk_test_x",
+      apiVersion: "2025-08-27.basil",
+    });
+    for await (const _ of client.paginate("/webhook_endpoints")) {
+      void _;
+    }
+    const init = fetchFn.mock.calls[0]?.[1] as { headers: Record<string, string> };
+    expect(init.headers["Stripe-Version"]).toBe("2025-08-27.basil");
+    expect(init.headers["Authorization"]).toBe("Bearer rk_test_x");
+  });
+
+  it("encodes the events filter with created[gte] correctly", async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        jsonResp({ object: "list", has_more: false, data: [] }),
+      );
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    for await (const _ of client.listEventsSince(1735689600)) {
+      void _;
+    }
+    expect(fetchFn.mock.calls[0]?.[0]).toMatch(/created%5Bgte%5D=1735689600/);
+  });
+
+  it("paid-invoices URL includes status=paid + customer expansion", async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        jsonResp({ object: "list", has_more: false, data: [] }),
+      );
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    for await (const _ of client.listPaidInvoicesSince(1735689600)) {
+      void _;
+    }
+    const url = fetchFn.mock.calls[0]?.[0] as string;
+    expect(url).toMatch(/status=paid/);
+    expect(url).toMatch(/created%5Bgte%5D=1735689600/);
+    expect(url).toMatch(/expand%5B%5D=data.customer/);
+  });
+
+  it("subscriptions-for-customer URL filters by customer + status=all", async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        jsonResp({ object: "list", has_more: false, data: [] }),
+      );
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    for await (const _ of client.listSubscriptionsForCustomer("cus_123")) {
+      void _;
+    }
+    const url = fetchFn.mock.calls[0]?.[0] as string;
+    expect(url).toMatch(/customer=cus_123/);
+    expect(url).toMatch(/status=all/);
+  });
+
+  it("subscriptions-created-since URL filters status=all + expands customer", async () => {
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(
+        jsonResp({ object: "list", has_more: false, data: [] }),
+      );
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    for await (const _ of client.listSubscriptionsCreatedSince(1735689600)) {
+      void _;
+    }
+    const url = fetchFn.mock.calls[0]?.[0] as string;
+    expect(url).toMatch(/status=all/);
+    expect(url).toMatch(/created%5Bgte%5D=1735689600/);
+    expect(url).toMatch(/expand%5B%5D=data.customer/);
+  });
+});

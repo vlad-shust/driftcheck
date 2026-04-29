@@ -1,0 +1,194 @@
+// src/app/api/audit/route.ts
+
+import { NextRequest } from "next/server";
+import { eq } from "drizzle-orm";
+import { encryptBytes, encryptString } from "@/lib/crypto/sealed-box";
+import { parseCsv } from "@/lib/csv/parser";
+import { uploadEncryptedCsv } from "@/lib/storage/csv";
+import { probeRestrictedKey } from "@/lib/stripe/probe";
+import { inngest } from "@/lib/jobs/inngest";
+import { AUDIT_BUCKET, SIGNUP_BUCKET } from "@/lib/rate-limit/token-bucket";
+import { processAuditIntake } from "./intake";
+import { loggerSafe } from "@/lib/log/safe";
+import { getDb } from "@/lib/db/client";
+import { audits, auditRuns, users, workspaces } from "@/lib/db/schema";
+import {
+  AuditId as toAuditId,
+  AuditRunId as toAuditRunId,
+  StripeAccountId as toStripeAccountId,
+  WorkspaceId as toWorkspaceId,
+} from "@/lib/types/brand";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+function clientIp(req: NextRequest): string {
+  const fwd = req.headers.get("x-forwarded-for");
+  if (fwd) return fwd.split(",")[0]?.trim() ?? "unknown";
+  return req.headers.get("x-real-ip") ?? "unknown";
+}
+
+export async function POST(req: NextRequest): Promise<Response> {
+  let form: FormData;
+  try {
+    form = await req.formData();
+  } catch (err) {
+    return Response.json(
+      { error: { code: "bad_form", detail: String(err) } },
+      { status: 400 },
+    );
+  }
+
+  const email = String(form.get("email") ?? "");
+  const stripeKey = String(form.get("stripeKey") ?? "");
+  const sourceField = form.get("source");
+  const source = sourceField === null ? undefined : String(sourceField);
+  const csvFile = form.get("csv");
+  let csv: Uint8Array | undefined;
+  if (csvFile instanceof File && csvFile.size > 0) {
+    csv = new Uint8Array(await csvFile.arrayBuffer());
+  }
+
+  const publicKey = process.env["LIBSODIUM_RECIPIENT_PUBLIC_KEY"];
+  if (!publicKey) {
+    return Response.json(
+      {
+        error: {
+          code: "not_configured",
+          detail:
+            "LIBSODIUM_RECIPIENT_PUBLIC_KEY is unset; run `npm run gen-keypair` and paste into .env.local",
+        },
+      },
+      { status: 503 },
+    );
+  }
+  const stripeApiVersion = process.env["STRIPE_API_VERSION"] ?? undefined;
+
+  const outcome = await processAuditIntake(
+    {
+      email,
+      stripeKey,
+      ...(source === undefined ? {} : { source }),
+      ipAddress: clientIp(req),
+      csv,
+    },
+    {
+      probe: (k) =>
+        probeRestrictedKey(k, {
+          fetch: globalThis.fetch,
+          ...(stripeApiVersion ? { stripeApiVersion } : {}),
+        }),
+      encryptKey: (k) => encryptString(k, publicKey),
+      parseCsv: (b) => parseCsv(b),
+      encryptCsv: (b) => encryptBytes(b, publicKey),
+      uploadEncryptedCsv: (ws, a, c) => uploadEncryptedCsv(ws, a, c),
+      persist: async (args) => {
+        const db = getDb();
+        const userRow = (
+          await db
+            .insert(users)
+            .values({ email: args.email })
+            .onConflictDoUpdate({
+              target: users.email,
+              set: { lastLoginAt: new Date() },
+            })
+            .returning({ id: users.id })
+        )[0];
+        if (!userRow) throw new Error("user upsert returned no row");
+        const wsRow = (
+          await db
+            .insert(workspaces)
+            .values({
+              ownerUserId: userRow.id,
+              stripeKeyEncrypted: args.encryptedKey,
+              stripeAccountId: toStripeAccountId(args.stripeAccountId),
+              plan: "free_audit",
+              displayName: null,
+            })
+            .returning({ id: workspaces.id })
+        )[0];
+        if (!wsRow) throw new Error("workspace insert returned no row");
+        const auditRow = (
+          await db
+            .insert(audits)
+            .values({
+              workspaceId: wsRow.id,
+              csvBlobRef: args.csvBlobRef,
+            })
+            .returning({ id: audits.id })
+        )[0];
+        if (!auditRow) throw new Error("audit insert returned no row");
+        const runRow = (
+          await db
+            .insert(auditRuns)
+            .values({
+              auditId: auditRow.id,
+              trigger: "manual",
+              status: "pending",
+            })
+            .returning({ id: auditRuns.id })
+        )[0];
+        if (!runRow) throw new Error("audit_run insert returned no row");
+        return {
+          workspaceId: toWorkspaceId(wsRow.id),
+          auditId: toAuditId(auditRow.id),
+          auditRunId: toAuditRunId(runRow.id),
+        };
+      },
+      fireAuditRequested: async ({ workspaceId, auditId, auditRunId }) => {
+        await inngest.send({
+          name: "audit.run.requested",
+          data: { workspaceId, auditId, auditRunId },
+        });
+      },
+      setAuditCsvBlobRef: async (auditId, blobRef) => {
+        const db = getDb();
+        await db
+          .update(audits)
+          .set({ csvBlobRef: blobRef })
+          .where(eq(audits.id, auditId));
+      },
+      rateLimitAudit: AUDIT_BUCKET,
+      rateLimitSignup: SIGNUP_BUCKET,
+    },
+  );
+
+  if (outcome.kind === "ok") {
+    // eslint-disable-next-line no-console
+    console.log(
+      "[intake] got both",
+      loggerSafe({
+        email,
+        workspaceId: outcome.workspaceId,
+        auditId: outcome.auditId,
+        auditRunId: outcome.auditRunId,
+        csvRowCount: outcome.csvRowCount,
+      }),
+    );
+    return Response.json(
+      {
+        ok: true,
+        workspaceId: outcome.workspaceId,
+        auditId: outcome.auditId,
+        auditRunId: outcome.auditRunId,
+        csvRowCount: outcome.csvRowCount,
+      },
+      { status: 202 },
+    );
+  }
+
+  // Failure
+  // eslint-disable-next-line no-console
+  console.warn("[intake] failed", loggerSafe({ email, outcome }));
+  const body: Record<string, unknown> = {
+    error: { code: outcome.kind, detail: "detail" in outcome ? outcome.detail : undefined },
+  };
+  if (outcome.kind === "probe_failed") {
+    body.error = { code: outcome.reason, detail: outcome.detail };
+  }
+  if (outcome.kind === "csv_malformed") {
+    body.error = { code: "csv_malformed", detail: outcome.detail, errors: outcome.errors };
+  }
+  return Response.json(body, { status: outcome.status });
+}
+

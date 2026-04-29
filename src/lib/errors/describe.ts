@@ -1,0 +1,6 @@
+// src/lib/errors/describe.ts
+
+export function describeError(err: unknown): string {
+  if (err instanceof Error) return err.message;
+  return String(err);
+}

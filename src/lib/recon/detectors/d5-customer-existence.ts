@@ -1,0 +1,124 @@
+// src/lib/recon/detectors/d5-customer-existence.ts
+//
+// D5 — Customer-existence drift (§7.4).
+// Stripe customer with ≥1 paid invoice in 90d AND no CSV row by lowercased
+// email = ghost. Severity: critical if active sub, else high. Inverse
+// direction is intentionally NOT a finding.
+
+import type { AuditRunId, WorkspaceId } from "@/lib/types/brand";
+import type { IndexedCsv } from "../csv-index";
+import {
+  buildDedupeKey,
+  expandedCustomer,
+  type Finding,
+  type StripeInvoice,
+  type StripeSubscription,
+} from "../types";
+
+const ACTIVE_SUB_STATUSES: ReadonlySet<StripeSubscription["status"]> = new Set([
+  "active",
+  "trialing",
+  "past_due",
+]);
+
+export type GhostSubStatus = "active" | "one_time_only";
+
+export interface AggregatedCustomer {
+  customerId: string;
+  email: string;
+  paidCents: number;
+}
+
+export interface D5Input {
+  workspaceId: WorkspaceId;
+  auditRunId: AuditRunId;
+  aggregates: ReadonlyMap<string, AggregatedCustomer>;
+  indexedCsv: IndexedCsv;
+  ghostSubStatus: ReadonlyMap<string, GhostSubStatus>;
+}
+
+export interface D5Output {
+  findings: Finding[];
+  ghostCustomerIds: string[];
+}
+
+export function detectD5(input: D5Input): D5Output {
+  const findings: Finding[] = [];
+  const ghostCustomerIds: string[] = [];
+
+  for (const agg of input.aggregates.values()) {
+    if (input.indexedCsv.byEmail.has(agg.email)) continue;
+
+    ghostCustomerIds.push(agg.customerId);
+
+    const status = input.ghostSubStatus.get(agg.customerId) ?? "one_time_only";
+    const severity = status === "active" ? "critical" : "high";
+
+    const explanation =
+      status === "active"
+        ? `Stripe customer ${agg.customerId} (${agg.email}) has an active subscription and ${(agg.paidCents / 100).toFixed(2)} USD of paid invoices in the last 90 days, but no row in your application's user CSV. Likely cause: signup webhook silently failed and the user was never created in your DB.`
+        : `Stripe customer ${agg.customerId} (${agg.email}) paid ${(agg.paidCents / 100).toFixed(2)} USD on one-time invoices in the last 90 days, but no row in your CSV. Either a guest checkout that never created an account, or a webhook drop on customer.created.`;
+
+    findings.push({
+      workspaceId: input.workspaceId,
+      auditRunId: input.auditRunId,
+      category: "D5",
+      severity,
+      stripeObjectType: "customer",
+      stripeObjectId: agg.customerId,
+      csvRowExternalId: null,
+      stripeValue: {
+        customerId: agg.customerId,
+        email: agg.email,
+        paidIn90dCents: agg.paidCents,
+        subStatus: status,
+      },
+      csvValue: null,
+      dollarImpactCents: agg.paidCents,
+      explanation,
+      // Bucket cents by dollar so re-payments under $1 don't churn dedupe.
+      dedupeKey: buildDedupeKey({
+        category: "D5",
+        stripeObjectId: agg.customerId,
+        csvRowExternalId: null,
+        normalizedValuePair: `email=${agg.email}|status=${status}|paidUsd=${Math.floor(agg.paidCents / 100)}`,
+      }),
+    });
+  }
+
+  return { findings, ghostCustomerIds };
+}
+
+export function aggregatePaidByCustomer(
+  invoices: readonly StripeInvoice[],
+): Map<string, AggregatedCustomer> {
+  const out = new Map<string, AggregatedCustomer>();
+  for (const inv of invoices) {
+    const customer = expandedCustomer(inv.customer);
+    if (!customer) continue;
+    if (customer.deleted === true) continue;
+    const email = customer.email?.toLowerCase().trim() ?? "";
+    // Can't join without email; skip silently per §7.4.
+    if (email === "") continue;
+
+    const existing = out.get(customer.id);
+    if (existing) {
+      existing.paidCents += inv.amount_paid;
+    } else {
+      out.set(customer.id, {
+        customerId: customer.id,
+        email,
+        paidCents: inv.amount_paid,
+      });
+    }
+  }
+  return out;
+}
+
+export function classifyGhostStatus(
+  subStatuses: readonly StripeSubscription["status"][],
+): GhostSubStatus {
+  return subStatuses.some((s) => ACTIVE_SUB_STATUSES.has(s))
+    ? "active"
+    : "one_time_only";
+}

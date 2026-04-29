@@ -1,0 +1,164 @@
+// src/lib/recon/stripe-client.ts
+//
+// Token-bucketed Stripe paginator. 50 req/s cap leaves headroom under
+// Stripe's 100/s live limit; fetch is injected so tests can stub.
+
+import Bottleneck from "bottleneck";
+import type {
+  StripeEvent,
+  StripeInvoice,
+  StripeSubscription,
+  StripeWebhookEndpoint,
+} from "./types";
+
+const STRIPE_BASE = "https://api.stripe.com/v1";
+
+export interface StripeClientDeps {
+  fetch: typeof globalThis.fetch;
+  apiKey: string;
+  apiVersion?: string;
+}
+
+interface StripeListPage<T> {
+  object: "list";
+  data: T[];
+  has_more: boolean;
+}
+
+export class StripeClient {
+  private readonly limiter: Bottleneck;
+  private readonly headers: Record<string, string>;
+
+  constructor(private readonly deps: StripeClientDeps) {
+    this.limiter = new Bottleneck({
+      reservoir: 50,
+      reservoirRefreshAmount: 50,
+      reservoirRefreshInterval: 1000,
+      maxConcurrent: 10,
+    });
+    this.headers = {
+      Authorization: `Bearer ${deps.apiKey}`,
+      ...(deps.apiVersion ? { "Stripe-Version": deps.apiVersion } : {}),
+    };
+  }
+
+  async *paginate<T extends { id: string }>(
+    pathAndQuery: string,
+  ): AsyncGenerator<T> {
+    let cursor: string | null = null;
+    while (true) {
+      const url = new URL(`${STRIPE_BASE}${pathAndQuery}`);
+      if (!url.searchParams.has("limit")) {
+        url.searchParams.set("limit", "100");
+      }
+      if (cursor) url.searchParams.set("starting_after", cursor);
+
+      const page = await this.limiter.schedule(() =>
+        fetchWithBackoff<StripeListPage<T>>(this.deps.fetch, url.toString(), this.headers),
+      );
+
+      for (const row of page.data) yield row;
+      if (!page.has_more || page.data.length === 0) return;
+      const last = page.data[page.data.length - 1];
+      if (!last) return;
+      cursor = last.id;
+    }
+  }
+
+  listWebhookEndpoints(): AsyncGenerator<StripeWebhookEndpoint> {
+    return this.paginate<StripeWebhookEndpoint>("/webhook_endpoints");
+  }
+
+  // §7.5: paid invoices in 90d, customer expanded so D5 can read email
+  // without a follow-up call per row.
+  listPaidInvoicesSince(
+    sinceEpochSeconds: number,
+  ): AsyncGenerator<StripeInvoice> {
+    return this.paginate<StripeInvoice>(
+      listPath("/invoices", {
+        status: "paid",
+        "created[gte]": sinceEpochSeconds,
+        "expand[]": ["data.customer"],
+      }),
+    );
+  }
+
+  // Per-customer subs lookup for D5 severity gate. limit=10 covers the typical
+  // case (a customer rarely has more than ~10 subs); classifyGhostStatus
+  // short-circuits as soon as it sees an active-tier status.
+  listSubscriptionsForCustomer(
+    customerId: string,
+  ): AsyncGenerator<StripeSubscription> {
+    return this.paginate<StripeSubscription>(
+      listPath("/subscriptions", {
+        customer: customerId,
+        status: "all",
+        limit: 10,
+      }),
+    );
+  }
+
+  // §7.4 D3: all subs created in the scan window with customer expanded so
+  // the detector can fall back to email when external_customer_id misses.
+  listSubscriptionsCreatedSince(
+    sinceEpochSeconds: number,
+  ): AsyncGenerator<StripeSubscription> {
+    return this.paginate<StripeSubscription>(
+      listPath("/subscriptions", {
+        status: "all",
+        "created[gte]": sinceEpochSeconds,
+        "expand[]": ["data.customer"],
+      }),
+    );
+  }
+
+  // Stripe's `events` API retains 30d by default; the spec promises 90d and
+  // the API delivers what it has.
+  listEventsSince(sinceEpochSeconds: number): AsyncGenerator<StripeEvent> {
+    return this.paginate<StripeEvent>(
+      listPath("/events", { "created[gte]": sinceEpochSeconds }),
+    );
+  }
+}
+
+function listPath(
+  resource: string,
+  params: Record<string, string | number | readonly string[]>,
+): string {
+  const sp = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) {
+      for (const v of value) sp.append(key, v);
+    } else {
+      sp.set(key, String(value));
+    }
+  }
+  const qs = sp.toString();
+  return qs ? `${resource}?${qs}` : resource;
+}
+
+async function fetchWithBackoff<T>(
+  fetchFn: typeof globalThis.fetch,
+  url: string,
+  headers: Record<string, string>,
+): Promise<T> {
+  let attempt = 0;
+  while (true) {
+    const resp = await fetchFn(url, { method: "GET", headers });
+    if (resp.status === 429 && attempt < 3) {
+      const delay = 500 * 2 ** attempt;
+      await sleep(delay);
+      attempt++;
+      continue;
+    }
+    if (!resp.ok) {
+      const body = await resp.text().catch(() => "");
+      throw new Error(`Stripe ${resp.status} on ${url}: ${body.slice(0, 200)}`);
+    }
+    return (await resp.json()) as T;
+  }
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((r) => setTimeout(r, ms));
+}
