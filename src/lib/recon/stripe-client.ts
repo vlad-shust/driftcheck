@@ -56,8 +56,15 @@ export class StripeClient {
       }
       if (cursor) url.searchParams.set("starting_after", cursor);
 
-      const pageData = await this.limiter.schedule(() =>
-        fetchWithBackoff<StripeListPage<T>>(this.deps.fetch, url.toString(), this.headers),
+      // Each retry attempt re-acquires a Bottleneck slot. Previously
+       // fetchWithBackoff held one slot for up to 4 internal HTTP attempts,
+       // which let sustained 5xx retries push real req/s past Stripe's 100/s
+       // live cap.
+      const pageData = await fetchWithBackoff<StripeListPage<T>>(
+        this.limiter,
+        this.deps.fetch,
+        url.toString(),
+        this.headers,
       );
 
       for (const row of pageData.data) yield row;
@@ -163,16 +170,26 @@ export function parseRetryAfter(value: string | null): number | null {
 }
 
 async function fetchWithBackoff<T>(
+  limiter: Bottleneck,
   fetchFn: typeof globalThis.fetch,
   url: string,
   headers: Record<string, string>,
 ): Promise<T> {
   let attempt = 0;
   while (true) {
-    let resp: Response;
+    // Each attempt acquires a fresh reservoir slot so retries count toward
+    // the 50 req/s cap. The retry sleeps happen OUTSIDE schedule().
+    let resp: Response | undefined;
+    let networkErr: unknown;
     try {
-      resp = await fetchFn(url, { method: "GET", headers });
+      resp = await limiter.schedule(() =>
+        fetchFn(url, { method: "GET", headers }),
+      );
     } catch (err) {
+      networkErr = err;
+    }
+
+    if (resp === undefined) {
       // Network errors: ECONNRESET, ETIMEDOUT, ENOTFOUND, etc.
       if (attempt < MAX_RETRIES) {
         await sleep(500 * 2 ** attempt);
@@ -181,7 +198,7 @@ async function fetchWithBackoff<T>(
       }
       throw new Error(
         `Stripe network error on ${url} after ${MAX_RETRIES + 1} attempts: ${
-          err instanceof Error ? err.message : String(err)
+          networkErr instanceof Error ? networkErr.message : String(networkErr)
         }`,
       );
     }

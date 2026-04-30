@@ -58,6 +58,33 @@ describe("StripeClient.paginate", () => {
     expect(fetchFn).toHaveBeenCalledTimes(3);
   }, 10000);
 
+  it("C9: retries re-acquire Bottleneck slots (one schedule call per attempt)", async () => {
+    // 4 sequential 429 responses force 3 retries → 4 attempts → 4 schedule calls.
+    // Before the C9 fix, retries happened inside one schedule() invocation,
+    // letting up to 4 actual fetches fire per Bottleneck slot.
+    const fetchFn = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(jsonResp({}, 429))
+      .mockResolvedValueOnce(jsonResp({}, 429))
+      .mockResolvedValueOnce(jsonResp({}, 429))
+      .mockResolvedValueOnce(jsonResp({}, 429));
+    // Bottleneck.prototype.schedule is what we want to count, but spying on
+    // an instance is cleaner and more local.
+    const client = new StripeClient({ fetch: fetchFn, apiKey: "rk_test_x" });
+    // Reach into the (private) limiter via cast — test-only.
+    const limiter = (client as unknown as { limiter: { schedule: (fn: () => unknown) => unknown } }).limiter;
+    const scheduleSpy = vi.spyOn(limiter, "schedule");
+    await expect(async () => {
+      for await (const _ of client.paginate<{ id: string }>("/webhook_endpoints")) {
+        void _;
+      }
+    }).rejects.toThrow(/Stripe 429/);
+    // 4 attempts (initial + 3 retries) ⇒ 4 limiter.schedule invocations,
+    // each consuming one reservoir slot.
+    expect(scheduleSpy).toHaveBeenCalledTimes(4);
+    expect(fetchFn).toHaveBeenCalledTimes(4);
+  }, 15000);
+
   it("throws on non-OK non-429 response", async () => {
     const fetchFn = vi
       .fn<typeof globalThis.fetch>()
