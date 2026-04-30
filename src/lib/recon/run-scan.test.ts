@@ -130,7 +130,7 @@ function makeDeps(overrides: DepOverrides = {}): RunScanDeps {
             iterate<StripeSubscription>(subscriptionsCreated),
         }),
       ),
-    markRunning: overrides.markRunning ?? vi.fn().mockResolvedValue(undefined),
+    markRunning: overrides.markRunning ?? vi.fn().mockResolvedValue(true),
     persistFindings:
       overrides.persistFindings ?? vi.fn().mockResolvedValue(undefined),
     markCompleted:
@@ -170,6 +170,28 @@ describe("runScan", () => {
     const persistArg = persist.mock.calls[0]?.[0];
     expect(persistArg.findings[0].category).toBe("D2");
     expect(persistArg.findings[0].severity).toBe("high");
+  });
+
+  it("short-circuits when markRunning returns false (Inngest retry on terminal state)", async () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const buildClient = vi.fn();
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const completed = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      scanAt,
+      buildStripeClient: buildClient,
+      markRunning: vi.fn().mockResolvedValue(false),
+      persistFindings: persist,
+      markCompleted: completed,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    expect(out.findingsCount).toBe(0);
+    expect(out.totalLeakageCents).toBe(0);
+    // Stripe client never built; no findings persisted; status not re-completed.
+    expect(buildClient).not.toHaveBeenCalled();
+    expect(persist).not.toHaveBeenCalled();
+    expect(completed).not.toHaveBeenCalled();
   });
 
   it("emits no findings on a clean account and still completes", async () => {

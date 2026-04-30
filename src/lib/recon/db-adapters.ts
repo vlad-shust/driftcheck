@@ -1,6 +1,6 @@
 // src/lib/recon/db-adapters.ts
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   auditRuns,
@@ -63,12 +63,21 @@ export function buildLoadCsv(decryptBytes: (cipher: Uint8Array) => Promise<Uint8
   };
 }
 
-export async function markRunning(auditRunId: AuditRunId): Promise<void> {
+/**
+ * Returns true if the row was transitioned (was `pending`); false if the
+ * row was already in a non-pending state. Inngest at-least-once delivery
+ * means we may receive `audit.run.requested` twice for the same run; the
+ * second invocation must be a no-op rather than corrupting findings_count
+ * and total_leakage_cents on the already-completed row.
+ */
+export async function markRunning(auditRunId: AuditRunId): Promise<boolean> {
   const db = getDb();
-  await db
+  const rows = await db
     .update(auditRuns)
     .set({ status: "running" })
-    .where(eq(auditRuns.id, auditRunId));
+    .where(and(eq(auditRuns.id, auditRunId), eq(auditRuns.status, "pending")))
+    .returning({ id: auditRuns.id });
+  return rows.length === 1;
 }
 
 export async function markCompleted(

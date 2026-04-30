@@ -46,7 +46,8 @@ export interface RunScanDeps {
       since: number,
     ) => AsyncIterable<StripeSubscription>;
   };
-  markRunning: (auditRunId: AuditRunId) => Promise<void>;
+  /** Returns true if the row was transitioned (`pending` → `running`); false if the row was already in a terminal state and we should short-circuit. */
+  markRunning: (auditRunId: AuditRunId) => Promise<boolean>;
   persistFindings: (args: {
     workspaceId: WorkspaceId;
     auditRunId: AuditRunId;
@@ -101,7 +102,18 @@ export async function runScan(
     return { ok: false, findingsCount: 0, totalLeakageCents: 0, errorMessage: msg };
   }
 
-  await deps.markRunning(auditRunId);
+  const transitioned = await deps.markRunning(auditRunId);
+  if (!transitioned) {
+    // Inngest re-delivered `audit.run.requested` for a run that already
+    // completed (or failed). Re-running would clobber findings_count and
+    // total_leakage_cents with values from a different 90-day window.
+    // eslint-disable-next-line no-console
+    console.warn(
+      "[runScan] retry on terminal-state audit_run — skipping",
+      loggerSafe({ auditRunId }),
+    );
+    return { ok: true, findingsCount: 0, totalLeakageCents: 0 };
+  }
 
   try {
     const client = deps.buildStripeClient(apiKey);

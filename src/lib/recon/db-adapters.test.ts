@@ -35,6 +35,50 @@ function makeInsertChain(table: unknown) {
   return chain;
 }
 
+type CapturedUpdate = {
+  table: unknown;
+  set?: Record<string, unknown>;
+  whereExpr?: unknown;
+  returningSelector?: unknown;
+};
+
+const updateState: {
+  next: { rows: Array<Record<string, unknown>> };
+  calls: CapturedUpdate[];
+} = { next: { rows: [] }, calls: [] };
+
+function makeUpdateChain(table: unknown) {
+  const rec: CapturedUpdate = { table };
+  updateState.calls.push(rec);
+  const chain: {
+    set(s: Record<string, unknown>): typeof chain;
+    where(expr: unknown): typeof chain;
+    returning(sel: unknown): Promise<Array<Record<string, unknown>>>;
+    then(
+      onFulfilled: (v: unknown) => unknown,
+      onRejected?: (e: unknown) => unknown,
+    ): Promise<unknown>;
+  } = {
+    set(s: Record<string, unknown>) {
+      rec.set = s;
+      return chain;
+    },
+    where(expr: unknown) {
+      rec.whereExpr = expr;
+      return chain;
+    },
+    returning(sel: unknown) {
+      rec.returningSelector = sel;
+      return Promise.resolve(updateState.next.rows);
+    },
+    then(onFulfilled, onRejected) {
+      // `await update().set().where()` (no .returning()) — resolve to undefined.
+      return Promise.resolve(undefined).then(onFulfilled, onRejected);
+    },
+  };
+  return chain;
+}
+
 vi.mock("@/lib/db/client", () => ({
   getDb: () => ({
     transaction: async (fn: (tx: unknown) => Promise<void>) => {
@@ -45,11 +89,14 @@ vi.mock("@/lib/db/client", () => ({
       };
       await fn(tx);
     },
+    update(table: unknown) {
+      return makeUpdateChain(table);
+    },
   }),
 }));
 
-import { persistFindings } from "./db-adapters";
-import { webhookEndpointsObserved, driftFindings } from "@/lib/db/schema";
+import { markRunning, persistFindings } from "./db-adapters";
+import { auditRuns, webhookEndpointsObserved, driftFindings } from "@/lib/db/schema";
 import { AuditRunId, WorkspaceId } from "@/lib/types/brand";
 import type { Finding, StripeWebhookEndpoint } from "./types";
 
@@ -148,5 +195,31 @@ describe("persistFindings", () => {
         totalLeakageCents: 0,
       }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("markRunning (idempotent pending → running)", () => {
+  beforeEach(() => {
+    updateState.calls = [];
+    updateState.next = { rows: [] };
+  });
+
+  it("returns true and updates audit_runs when row was pending", async () => {
+    updateState.next = { rows: [{ id: RUN }] };
+    const ok = await markRunning(RUN);
+    expect(ok).toBe(true);
+    const call = updateState.calls.find((c) => c.table === auditRuns);
+    expect(call).toBeDefined();
+    expect(call?.set).toEqual({ status: "running" });
+    // Where clause must filter on status='pending' to avoid clobbering
+    // already-completed runs on Inngest retry. The exact expression shape
+    // depends on drizzle's internal AST, so we just assert it's present.
+    expect(call?.whereExpr).toBeDefined();
+  });
+
+  it("returns false when row is in a terminal state (returning yields no rows)", async () => {
+    updateState.next = { rows: [] };
+    const ok = await markRunning(RUN);
+    expect(ok).toBe(false);
   });
 });
