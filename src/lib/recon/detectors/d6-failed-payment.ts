@@ -1,9 +1,4 @@
-// src/lib/recon/detectors/d6-failed-payment.ts
-//
-// D6 — Failed-payment / dunning drift (§7.4). Stripe sub is past_due or
-// unpaid while the app DB still says active and has not flagged the
-// row as is_payment_failed. The user is keeping access while billing
-// fails — revenue leak. Mirrors D3's "phantom" framing.
+// src/lib/recon/detectors/d6-failed-payment.ts — §7.4 D6 dunning drift.
 
 import type { AuditRunId, WorkspaceId } from "@/lib/types/brand";
 import type { IndexedCsv } from "../csv-index";
@@ -13,15 +8,12 @@ import {
   type Finding,
   type StripeSubscription,
 } from "../types";
+import { CHURN_PROBS } from "../heuristics";
 
 const FAILED_SUB_STATUSES: ReadonlySet<StripeSubscription["status"]> = new Set([
   "past_due",
   "unpaid",
 ]);
-
-// Spec heuristic: probability a past_due subscription churns by attempt 3.
-// V1 hardcoded; revisit when we have enough data to fit per-cohort.
-const CHURN_PROB_AT_PAST_DUE = 0.65;
 
 export interface D6Input {
   workspaceId: WorkspaceId;
@@ -51,8 +43,12 @@ export function detectD6(input: D6Input): D6Output {
       // App already knows; suppress per §7.4 D6 trigger.
       if (csvRow.isPaymentFailed === true) continue;
 
+      // H4: dedupe key uses (category, sub.id, csvRow.externalCustomerId).
+      // Dropped mrrCents from the normalized payload — it churns the dedupe
+      // identity when CSV pricing changes between scans, breaking ack flow.
+
       const mrrCents = csvRow.mrrCents ?? 0;
-      const dollarImpactCents = Math.round(mrrCents * CHURN_PROB_AT_PAST_DUE);
+      const dollarImpactCents = Math.round(mrrCents * CHURN_PROBS.pastDue);
 
       findings.push({
         workspaceId: input.workspaceId,
@@ -75,7 +71,7 @@ export function detectD6(input: D6Input): D6Output {
           category: "D6",
           stripeObjectId: sub.id,
           csvRowExternalId: csvRow.externalCustomerId,
-          normalizedValuePair: `stripe=${sub.status}|csv=${csvRow.status}|mrrCents=${mrrCents}`,
+          normalizedValuePair: `stripe=${sub.status}|csv=${csvRow.status}`,
         }),
       });
     }

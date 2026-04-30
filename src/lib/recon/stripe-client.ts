@@ -161,7 +161,7 @@ const MAX_RETRIES = 3;
 const RETRY_AFTER_CEILING_MS = 30_000;
 
 /** Parse a `Retry-After` header value as integer seconds. */
-export function parseRetryAfter(value: string | null): number | null {
+function parseRetryAfter(value: string | null): number | null {
   if (value === null) return null;
   const trimmed = value.trim();
   if (trimmed === "") return null;

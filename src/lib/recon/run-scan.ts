@@ -81,8 +81,8 @@ export interface RunScanResult {
   /**
    * R4: per-detector-input failures that did NOT abort the whole audit.
    * D2 always runs even if these populate; CSV-dependent detectors
-   * (D5/D3) skip silently when their inputs failed. V1 is log-only;
-   * V1.5 dashboard will surface this list to the user.
+   * (D5/D3/D6/D7) skip silently when their inputs failed. Persisted to
+   * `audit_runs.partial_errors` (C2); V1.5 dashboard will surface to user.
    */
   partialErrors?: string[];
 }
@@ -177,8 +177,8 @@ export async function runScan(
     const d2 = detectD2({ workspaceId, auditRunId, endpoints, events, scanAt });
     const findings: Finding[] = [...d2.findings];
 
-    // D5/D3 require CSV + invoices/subs respectively. Skip silently on
-    // partial failure — D2 still produces findings, audit still completes.
+    // D5/D3/D6/D7 require CSV + invoices/subs. Skip silently on partial
+    // failure — D2 still produces findings, audit still completes.
     if (
       indexedCsv !== null &&
       invoicesSettled.status === "fulfilled" &&

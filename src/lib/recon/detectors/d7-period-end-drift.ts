@@ -1,10 +1,4 @@
-// src/lib/recon/detectors/d7-period-end-drift.ts
-//
-// D7 — Trial / period-end drift (§7.4). Compares Stripe sub's renewal
-// boundary against the CSV's current_period_end. Catches both:
-//   - trialing subs (use trial_end as the reference)
-//   - non-trialing subs (use current_period_end)
-// Tolerance: 24h. Anything beyond → finding. Severity: high.
+// src/lib/recon/detectors/d7-period-end-drift.ts — §7.4 D7 period-end drift.
 
 import type { AuditRunId, WorkspaceId } from "@/lib/types/brand";
 import type { IndexedCsv } from "../csv-index";
@@ -14,10 +8,11 @@ import {
   type Finding,
   type StripeSubscription,
 } from "../types";
+import { CHURN_PROBS } from "../heuristics";
 
-const TOLERANCE_MS = 24 * 60 * 60 * 1000;
-// Spec heuristic: probability period-end drift converts to refund / churn / charge dispute.
-const CHURN_PROB_AT_PERIOD_DRIFT = 0.2;
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+const TOLERANCE_MS = DAY_MS;
 
 export interface D7Input {
   workspaceId: WorkspaceId;
@@ -55,7 +50,7 @@ export function detectD7(input: D7Input): D7Output {
           : "current_period_end";
 
       const mrrCents = csvRow.mrrCents ?? 0;
-      const dollarImpactCents = Math.round(mrrCents * CHURN_PROB_AT_PERIOD_DRIFT);
+      const dollarImpactCents = Math.round(mrrCents * CHURN_PROBS.periodDrift);
 
       findings.push({
         workspaceId: input.workspaceId,
@@ -76,13 +71,16 @@ export function detectD7(input: D7Input): D7Output {
           mrrCents: csvRow.mrrCents ?? null,
         },
         dollarImpactCents,
-        explanation: `Stripe subscription ${sub.id} ${refField} disagrees with your app DB current_period_end for user ${csvRow.externalCustomerId} by ${Math.round(deltaMs / 3600000)} hours (>${TOLERANCE_MS / 3600000}h tolerance). Wrong renewal date in the customer-facing UI — risks refund disputes and confused churn signals.`,
+        explanation: `Stripe subscription ${sub.id} ${refField} disagrees with your app DB current_period_end for user ${csvRow.externalCustomerId} by ${Math.round(deltaMs / HOUR_MS)} hours (>${TOLERANCE_MS / HOUR_MS}h tolerance). Wrong renewal date in the customer-facing UI — risks refund disputes and confused churn signals.`,
+        // H4: dedupe key uses (category, sub.id, csvRow.externalCustomerId).
+        // Dropped deltaDays bucket — drift magnitude churns the dedupe
+        // identity when retries land on different bucket boundaries,
+        // creating false-new findings on each scan.
         dedupeKey: buildDedupeKey({
           category: "D7",
           stripeObjectId: sub.id,
           csvRowExternalId: csvRow.externalCustomerId,
-          // Bucket by day so re-payments don't churn the dedupe row.
-          normalizedValuePair: `field=${refField}|deltaDays=${Math.floor(deltaMs / (24 * 3600 * 1000))}`,
+          normalizedValuePair: `field=${refField}`,
         }),
       });
     }
