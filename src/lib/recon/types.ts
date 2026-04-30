@@ -109,10 +109,21 @@ export interface StripeSubscription {
     | "paused";
   customer: string | StripeCustomer;
   created: number;
-  /** Epoch seconds; D7 compares against CSV current_period_end. */
+  /**
+   * Epoch seconds, top-level. Deprecated as of Stripe API version
+   * 2025-03-31 (Basil) — moved to `items.data[].current_period_end`.
+   * D7 reads `items` first, falls back to this for legacy versions.
+   */
   current_period_end?: number;
   /** Epoch seconds; D7 prefers this over current_period_end when status === "trialing". */
   trial_end?: number | null;
+  /**
+   * Subscription items. Stripe Basil 2025-03-31+ moves billing periods
+   * here. Only the fields D7 needs are modeled.
+   */
+  items?: {
+    data: Array<{ current_period_end?: number }>;
+  };
 }
 
 /** Resolve `expand`-able fields uniformly. */

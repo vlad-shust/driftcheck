@@ -34,6 +34,7 @@ function sub(opts: {
   email?: string | null;
   current_period_end?: number;
   trial_end?: number | null;
+  itemsCurrentPeriodEnd?: number;
 }): StripeSubscription {
   return {
     id: opts.id,
@@ -44,6 +45,13 @@ function sub(opts: {
       ? { current_period_end: opts.current_period_end }
       : {}),
     ...(opts.trial_end !== undefined ? { trial_end: opts.trial_end } : {}),
+    ...(opts.itemsCurrentPeriodEnd !== undefined
+      ? {
+          items: {
+            data: [{ current_period_end: opts.itemsCurrentPeriodEnd }],
+          },
+        }
+      : {}),
   };
 }
 
@@ -206,6 +214,51 @@ describe("D7 detector — trial / period-end drift", () => {
     expect((out.findings[0]?.stripeValue as { refField: string }).refField).toBe(
       "current_period_end",
     );
+  });
+
+  it("HIGH: Basil shape — reads sub.items.data[0].current_period_end when top-level absent", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_basil" })]);
+    const out = detectD7({
+      workspaceId: WS,
+      auditRunId: RUN,
+      subscriptions: [
+        sub({
+          id: "sub_basil",
+          status: "active",
+          customerId: "cus_basil",
+          email: "user@example.com",
+          // top-level current_period_end intentionally absent (Basil 2025-03-31+)
+          itemsCurrentPeriodEnd: ANCHOR_S + 7 * 24 * 3600,
+        }),
+      ],
+      indexedCsv: idx,
+    });
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]?.severity).toBe("high");
+    expect(out.findings[0]?.stripeObjectId).toBe("sub_basil");
+  });
+
+  it("HIGH: items[0].current_period_end takes precedence over top-level when both present", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_pref" })]);
+    const out = detectD7({
+      workspaceId: WS,
+      auditRunId: RUN,
+      subscriptions: [
+        sub({
+          id: "sub_pref",
+          status: "active",
+          customerId: "cus_pref",
+          email: "user@example.com",
+          // top-level says aligned (no drift); items says 7d drift.
+          // Detector must use items → finding fires.
+          current_period_end: ANCHOR_S,
+          itemsCurrentPeriodEnd: ANCHOR_S + 7 * 24 * 3600,
+        }),
+      ],
+      indexedCsv: idx,
+    });
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]?.severity).toBe("high");
   });
 
   it("HIGH: missing mrrCents → impact = 0, finding still emitted", () => {

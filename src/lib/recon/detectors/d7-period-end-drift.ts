@@ -94,8 +94,11 @@ function stripeReferenceMs(sub: StripeSubscription): number | null {
   if (sub.status === "trialing" && sub.trial_end != null) {
     return sub.trial_end * 1000;
   }
-  if (sub.current_period_end != null) {
-    return sub.current_period_end * 1000;
-  }
+  // Basil 2025-03-31+ moved current_period_end to items.data[]. Try the
+  // per-item field first, fall back to the deprecated top-level field
+  // for pre-Basil API versions.
+  const itemEnd = sub.items?.data[0]?.current_period_end;
+  if (itemEnd != null) return itemEnd * 1000;
+  if (sub.current_period_end != null) return sub.current_period_end * 1000;
   return null;
 }

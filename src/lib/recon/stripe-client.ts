@@ -102,6 +102,9 @@ export class StripeClient {
         customer: customerId,
         status: "all",
         limit: 10,
+        // Basil 2025-03-31+ moved billing periods to items; expand so D7
+        // can read sub.items.data[0].current_period_end.
+        "expand[]": ["data.items"],
       }),
     );
   }
@@ -115,7 +118,9 @@ export class StripeClient {
       listPath("/subscriptions", {
         status: "all",
         "created[gte]": sinceEpochSeconds,
-        "expand[]": ["data.customer"],
+        // data.items is required for D7 on Basil 2025-03-31+; data.customer
+        // for D3's email-fallback lookup.
+        "expand[]": ["data.customer", "data.items"],
       }),
     );
   }
