@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runScan, type RunScanDeps } from "./run-scan";
 import { AuditRunId, WorkspaceId } from "@/lib/types/brand";
 import type {
+  Finding,
   StripeEvent,
   StripeInvoice,
   StripeSubscription,
@@ -584,6 +585,53 @@ describe("runScan", () => {
     expect(findings.every((f: { category: string }) => f.category !== "D6")).toBe(
       true,
     );
+  });
+
+  it("C3: D6 + D7 fire on same sub → totalLeakageCents = max, not sum", async () => {
+    // Same past_due sub with drifted current_period_end. D6 (high, 0.65 churn)
+    // and D7 (high, 0.20 churn) both fire on sub.id. Per C3 fix, leakage rolls
+    // up via max-per-stripeObjectId so D6's 1885¢ wins over D7's 580¢.
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const completed = vi.fn().mockResolvedValue(undefined);
+    const cpeDriftEpoch = Math.floor(
+      new Date("2026-04-28T12:00:00Z").getTime() / 1000,
+    ) + 7 * 24 * 3600;
+    const deps = makeDeps({
+      scanAt: new Date("2026-04-28T12:00:00Z"),
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({
+          externalCustomerId: "cus_dual",
+          email: "dual@x.io",
+          status: "active",
+          mrrCents: 2900,
+          currentPeriodEnd: new Date("2026-04-28T12:00:00Z"),
+        }),
+      ],
+      subscriptionsCreated: [
+        {
+          id: "sub_dual",
+          status: "past_due",
+          customer: { id: "cus_dual", email: "dual@x.io" },
+          created: 1735689600,
+          current_period_end: cpeDriftEpoch,
+        },
+      ],
+      persistFindings: persist,
+      markCompleted: completed,
+    });
+    await runScan(RUN, deps);
+    const findings: Finding[] = persist.mock.calls[0]?.[0].findings;
+    const onSub = findings.filter((f) => f.stripeObjectId === "sub_dual");
+    // Both D6 and D7 fire.
+    expect(onSub.map((f) => f.category).sort()).toEqual(["D6", "D7"]);
+    const d6Impact = onSub.find((f) => f.category === "D6")!.dollarImpactCents;
+    const d7Impact = onSub.find((f) => f.category === "D7")!.dollarImpactCents;
+    expect(d6Impact).toBe(Math.round(2900 * 0.65)); // 1885
+    expect(d7Impact).toBe(Math.round(2900 * 0.2)); // 580
+    // Leakage rollup: max(1885, 580) === 1885, NOT 1885 + 580.
+    expect(persist.mock.calls[0]?.[0].totalLeakageCents).toBe(d6Impact);
+    expect(completed.mock.calls[0]?.[1].totalLeakageCents).toBe(d6Impact);
   });
 
   // ── R4 partial-failure cases ─────────────────────────────────────────────

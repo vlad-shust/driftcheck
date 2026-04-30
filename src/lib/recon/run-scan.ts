@@ -23,6 +23,7 @@ import { detectD6 } from "./detectors/d6-failed-payment";
 import { detectD7 } from "./detectors/d7-period-end-drift";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
+import { computeTotalLeakageCents } from "./leakage";
 
 const NINETY_DAYS_SECONDS = 90 * 24 * 60 * 60;
 
@@ -222,9 +223,7 @@ export async function runScan(
       findings.push(...d7.findings);
     }
 
-    const totalLeakageCents = findings
-      .filter((f) => f.severity === "critical" || f.severity === "high")
-      .reduce((acc, f) => acc + f.dollarImpactCents, 0);
+    const totalLeakageCents = computeTotalLeakageCents(findings);
 
     await deps.persistFindings({
       workspaceId,
