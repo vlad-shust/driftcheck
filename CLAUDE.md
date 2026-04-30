@@ -764,6 +764,90 @@ hardened. Migrations 0001 + 0002 still un-applied; `db:push` queued.
 comments, dead exports, magic-number consolidation, dedupe key cleanup,
 plus 16+ tests for previously-uncovered branches). 3 commits, ~2h.
 
+### Iteration 10 — informational sweep + test gap fill
+
+**Drive pointers:** none — review-driven cleanup (I1, I2, I3, I5, H4 +
+I7-I12 test gaps).
+
+**Fixed (commits `344da00..7f3aee5`):**
+- **I3 — heuristics consolidated.** New `src/lib/recon/heuristics.ts`
+  exports `CHURN_PROBS = { pastDue: 0.65, periodDrift: 0.20 }`. D6 + D7
+  import from it. Single source of truth for the PDF cover.
+- **I5 — D6/D7 header trims.** Removed WHAT-narration restating algorithm
+  visible in function bodies. One-line spec refs.
+- **I2 — `parseRetryAfter` no longer exported.** Used only inside
+  `stripe-client.ts`; not part of any public surface.
+- **I1 — stale comments updated.** `run-scan.ts` JSDoc + inline comments
+  now mention D5/D3/D6/D7 (was D5/D3-only).
+- **H4 — dedupe key stability.** D6 dropped `mrrCents` from the
+  normalizedValuePair; D7 dropped the `deltaDays` bucket. Identity is
+  now `(category, sub.id, csvRow.externalId)` + a static field marker —
+  stable across re-scans (CSV repricing, drift bucket-boundary crossings)
+  so V1.5 dashboard ack/dismiss state survives re-runs.
+- **I7 — D6 null-email + id-miss skip path** test added (regression
+  guard against `findCustomer` returning truthy on missing match).
+- **I8 — D7 negative-direction drift + 24h+1ms boundary** tests added
+  (regression guards for `Math.abs` and `<=` boundary).
+- **I12 — `instrumentation.register` test file** added covering NODE_ENV
+  no-op, S4 INNGEST_SIGNING_KEY assertion, H1 VERCEL=1 assertion.
+
+**Test count:** 193 (was 187). New: D6 null-email skip (1), D7 negative
+drift + boundary (2), instrumentation register (3).
+
+**End state:** All P0 + P1 + informational cleanup from the
+`/gstack-review` 2026-04-30 audit complete. 18 commits across iterations
+8/9/10 closing 23 of 28 findings. Five deferred items captured below
+under Tracked Risks; revisit pre-V1 launch (2026-06-25).
+
+**Next:** D4 — plan / price drift detector. Per `CLAUDE.md` taxonomy:
+needs `plan_code → price_id` map per workspace. New schema work
+(workspace-scoped JSONB column or separate config table) + intake-side
+ingestion flow. Likely the largest detector iteration so far; warrants a
+brief design pass before coding.
+
+## Tracked Risks (deferred from `/gstack-review` 2026-04-30 audit)
+
+Each item is a known limitation with a defined trigger for revisiting.
+None block V1 launch on their own; all are accepted trade-offs against
+shipping pressure.
+
+- **H3 — workspace upsert auth-rotation.** Conflict on
+  `(owner_user_id, stripe_account_id)` overwrites `stripe_key_encrypted`.
+  An attacker possessing ANY rk_ key for the victim's Stripe account can
+  replace the workspace's stored key. V1 is audit-only (no recurring
+  access) so blast radius is bounded. Mitigation: email verification
+  before mutating an existing workspace's encrypted key. **Trigger:**
+  V1.5 dashboard ships — must precede recurring monitor runs.
+- **I14 — `collect()` materializes paginators in memory.** Worst case
+  100k rows × 2-5KB each = several hundred MB peak heap on a busy
+  workspace. **Trigger:** real-customer heap pressure observed; convert
+  detectors to consume `AsyncIterable` directly.
+- **I15 — `csv-parse/sync` OOM risk on row-dense 10MB CSVs.** 500k short
+  rows could OOM a 1024MB Vercel Lambda. **Trigger:** a paying customer
+  trips it — switch to streaming `csv-parse` or add a row-count cap.
+- **I16 — CSP `'unsafe-inline'`.** Neutralizes the primary XSS-mitigation
+  value of CSP. Acknowledged in `next.config.ts` as deferred until the
+  Tailwind v4 + Next 16 inline output audit. **Trigger:** V1.5 dashboard
+  ships — tighten with nonce-based CSP.
+- **I17 — `source` form field unconstrained.** No length cap, no
+  charset allowlist. Currently flows only into `event_log`. **Trigger:**
+  the field starts driving a downstream consumer that's sensitive to
+  control characters or length.
+- **I18 — storage path branded types.** `uploadEncryptedCsv` accepts
+  raw `string` for workspaceId/auditId; callers always pass branded UUID
+  types but a future caller could pass user input → path traversal.
+  **Trigger:** any refactor of the storage abstraction.
+- **I19 — `IntakeFailure` incomplete vs wire format.** The discriminated
+  union is missing the three route-only error codes (`bad_form`,
+  `not_configured`, `csv_too_large`). **Trigger:** OpenAPI spec or SDK
+  generation.
+- **I20 — orphan blob cleanup.** Failed `createAuditRun` after successful
+  CSV upload leaves a Supabase Storage blob with no DB reference.
+  Spec §7.6 declares 30-day TTL but lifecycle policy is implicit on the
+  reference. **Trigger:** real customer count > 0 — add a periodic purge
+  job.
+- **postcss CVE-2023-44270.** Tracked in the existing CVE section below.
+
 ## Tracked CVEs
 
 - **CVE-2023-44270** (postcss < 8.4.31, transitive via `next@16.2.4`).
