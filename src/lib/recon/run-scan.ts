@@ -24,6 +24,7 @@ import { detectD7 } from "./detectors/d7-period-end-drift";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
 import { computeTotalLeakageCents } from "./leakage";
+import { chunk } from "@/lib/util/chunk";
 
 const NINETY_DAYS_SECONDS = 90 * 24 * 60 * 60;
 
@@ -252,6 +253,12 @@ export async function runScan(
   }
 }
 
+// C11: cap parallelism at JS layer too. Bottleneck rate-limits the actual
+// HTTP fetches, but unbounded Promise.all over 1k+ ghost customers
+// allocates 1k async iterators each holding fetch state — memory pressure
+// scales with ghost count, not concurrency cap.
+const GHOST_FANOUT_CONCURRENCY = 10;
+
 async function fetchSubStatusForCustomers(
   client: {
     listSubscriptionsForCustomer: (
@@ -261,15 +268,17 @@ async function fetchSubStatusForCustomers(
   customerIds: readonly string[],
 ): Promise<Map<string, GhostSubStatus>> {
   const result = new Map<string, GhostSubStatus>();
-  await Promise.all(
-    customerIds.map(async (id) => {
-      const statuses: StripeSubscription["status"][] = [];
-      for await (const sub of client.listSubscriptionsForCustomer(id)) {
-        statuses.push(sub.status);
-      }
-      result.set(id, classifyGhostStatus(statuses));
-    }),
-  );
+  for (const batch of chunk(customerIds, GHOST_FANOUT_CONCURRENCY)) {
+    await Promise.all(
+      batch.map(async (id) => {
+        const statuses: StripeSubscription["status"][] = [];
+        for await (const sub of client.listSubscriptionsForCustomer(id)) {
+          statuses.push(sub.status);
+        }
+        result.set(id, classifyGhostStatus(statuses));
+      }),
+    );
+  }
   return result;
 }
 

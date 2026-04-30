@@ -587,6 +587,54 @@ describe("runScan", () => {
     );
   });
 
+  it("C11: ghost-sub fan-out is capped at 10 concurrent calls", async () => {
+    // 25 paid invoices from customers NOT in the CSV → 25 ghosts → would
+    // previously fan out 25 concurrent listSubscriptionsForCustomer calls.
+    // Capped at 10. Track in-flight count by toggling a counter inside
+    // the mock listSubscriptionsForCustomer.
+    let inFlight = 0;
+    let maxInFlight = 0;
+    async function* slowSubsForCustomer(): AsyncGenerator<StripeSubscription> {
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      // Tiny delay so concurrent calls overlap measurably.
+      await new Promise<void>((r) => setTimeout(r, 5));
+      inFlight--;
+      // Yield a single canceled sub so classifyGhostStatus has data.
+      yield {
+        id: `sub_${Math.random()}`,
+        status: "canceled" as const,
+        customer: "cus_x",
+        created: 1735689600,
+      };
+    }
+    const ghostInvoices: StripeInvoice[] = Array.from({ length: 25 }, (_, i) => ({
+      id: `in_${i}`,
+      status: "paid",
+      amount_paid: 1000,
+      created: 1735689600 + i,
+      customer: { id: `cus_ghost_${i}`, email: `ghost${i}@x.io` },
+    }));
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [], // Every invoice customer is a ghost.
+      buildStripeClient: vi.fn().mockReturnValue(
+        buildMockStripeClient({
+          listWebhookEndpoints: () => iterate([endpoint("we_1")]),
+          listEventsSince: () => iterate<StripeEvent>([]),
+          listPaidInvoicesSince: () => iterate(ghostInvoices),
+          listSubscriptionsForCustomer: () => slowSubsForCustomer(),
+          listSubscriptionsCreatedSince: () => iterate<StripeSubscription>([]),
+        }),
+      ),
+      persistFindings: persist,
+    });
+    await runScan(RUN, deps);
+    expect(maxInFlight).toBeGreaterThan(0);
+    expect(maxInFlight).toBeLessThanOrEqual(10);
+  });
+
   it("C3: D6 + D7 fire on same sub → totalLeakageCents = max, not sum", async () => {
     // Same past_due sub with drifted current_period_end. D6 (high, 0.65 churn)
     // and D7 (high, 0.20 churn) both fire on sub.id. Per C3 fix, leakage rolls
