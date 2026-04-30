@@ -701,6 +701,69 @@ count, csv-index multi-valued maps, parseDate sanity range,
 persistFindings chunking, ghost-sub fan-out cap, client-ip crypto, rate-
 limit timing). 8 commits, ~4h.
 
+### Iteration 9 — P1 correctness sweep
+
+**Drive pointers:** none — review-driven (C3, C4, C8, C10, C11 + H1, H2).
+
+**Fixed (commits `c00d48f..9a17130`):**
+- **C3 — Cross-detector leakage double-count.** D6 + D7 firing on the
+  same sub previously summed `mrr * 0.65 + mrr * 0.20 = 0.85 * mrr` into
+  `total_leakage_cents` — PDF cover headline systematically inflated.
+  New `src/lib/recon/leakage.ts:computeTotalLeakageCents` groups by
+  `stripeObjectId` and takes max impact per group; D2 endpoint findings
+  (no stripeObjectId) keep simple Σ semantics. 6 unit tests + 1 runScan-
+  level integration. Commit `c00d48f`.
+- **C4 — csv-index last-write-wins.** `Map<key, ParsedRow>` overwrote on
+  duplicate emails, so multi-sub customers (one user, N rows) silently
+  lost N-1 of those rows from D3/D6/D7. Now `Map<key, ParsedRow[]>`;
+  `findCustomer` returns all matches; detectors iterate. Parser emits
+  duplicate-key warnings so founders see when a CSV has accidental vs
+  intentional dups. Test count rises substantially across 5 files.
+  Commit `03c99bd`.
+- **C8 — `parseDate` ambiguity.** A 10-digit numeric internal user-ID
+  (e.g. 1234567890) parsed as 2009-02-13 epoch. D7 then compared vs ~2026
+  Stripe values, generating a 16-year drift "high" finding for every row.
+  `parseDate` now rejects results outside `[2020-01-01, 2100-01-01)` —
+  malformed-row warning fires instead. Commit `d291eec`.
+- **C10 — `persistFindings` no chunking.** Single bulk INSERT of all
+  findings would overflow Postgres's 65,535 bind-parameter cap at ~5,460+
+  rows × 12 columns, failing the entire audit at persist time. Now chunks
+  into batches of 1000 inside the existing transaction. New
+  `src/lib/util/chunk.ts` (also reused in 9.5). Commit `8daaa60`.
+- **C11 — `fetchSubStatusForCustomers` unbounded fan-out.** 1000+ ghost
+  customers allocated 1000 concurrent async iterators; Bottleneck rate-
+  limited the actual fetches but in-flight iterator memory scaled with
+  ghost count. Now `chunk(customerIds, 10)` → sequential `Promise.all`
+  per batch. Test asserts max-in-flight ≤ 10. Commit `fd271f9`.
+- **H1 — `client-ip` crypto + VERCEL assertion.** `Math.random().to
+  String(36)` was not crypto-random despite the comment claim; replaced
+  with `node:crypto.randomBytes(8).toString('hex')` (16 hex chars, 64
+  bits entropy). New startup assertion in `instrumentation.ts` requires
+  `VERCEL=1` in production so a non-Vercel deploy fails to boot rather
+  than silently losing rate limiting (every request would otherwise hit
+  `opaqueUnknown` and bypass the bucket). Commit `4a9d330`.
+- **H2 — Per-email rate-limit griefing.** Attacker with victim's email
+  + any well-formed-but-fake `rk_` key could burn the victim's 3/hr
+  signup bucket via probe-failure spam. Reordered intake so per-email
+  bucket consumption happens AFTER probe success only. IP bucket still
+  runs first (right gate for unauthenticated flood). Commit `9a17130`.
+
+**Test count:** 187 (was 165). New: leakage (6), runScan C3 + C11 (2),
+csv-index multi-valued (5), parser duplicate-key + date-sanity (6),
+detector multi-row (1), chunk util (4), persistFindings chunking (1),
+client-ip format update (in-place), intake H2 (1), instrumentation
+assertion (untested — covered in Iter 10 test fill).
+
+**End state:** Audit pipeline correctness materially upgraded. Cross-
+detector leakage no longer inflated. Multi-sub customers fully covered
+by D3/D6/D7. Date misparsing eliminated. Postgres-cap and memory-
+pressure failure modes closed. Rate-limit and randomness boundaries
+hardened. Migrations 0001 + 0002 still un-applied; `db:push` queued.
+
+**Next:** Iteration 10 — informational sweep + test gap fill (stale
+comments, dead exports, magic-number consolidation, dedupe key cleanup,
+plus 16+ tests for previously-uncovered branches). 3 commits, ~2h.
+
 ## Tracked CVEs
 
 - **CVE-2023-44270** (postcss < 8.4.31, transitive via `next@16.2.4`).
