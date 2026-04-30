@@ -113,9 +113,12 @@ export const workspaces = pgTable(
   (t) => [
     index("workspaces_owner_idx").on(t.ownerUserId),
     index("workspaces_deleted_idx").on(t.deletedAt),
-    // R5: idempotent intake — refresh / double-click / Inngest retry must
-    // not create duplicate workspace rows for the same (user, stripe acct)
-    // pair. Migration is a single CREATE UNIQUE INDEX.
+    // R5 / C6: idempotent intake — refresh / double-click / Inngest retry
+    // must not create duplicate workspace rows for the same (user, stripe
+    // acct) pair. The 0001 migration applies NULLS NOT DISTINCT manually
+    // (Drizzle's uniqueIndex helper doesn't yet expose the modifier as of
+    // drizzle-kit current). Without it, two NULL stripe_account_id rows
+    // for the same owner would both succeed and break idempotency.
     uniqueIndex("workspaces_owner_acct_idx").on(t.ownerUserId, t.stripeAccountId),
   ],
 );
