@@ -2,6 +2,7 @@
 
 import { and, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
+import { chunk } from "@/lib/util/chunk";
 import {
   auditRuns,
   audits,
@@ -127,12 +128,15 @@ export async function persistFindings(args: {
   // matching endpoint observations (or vice versa). On Inngest retry the
   // unique index on (audit_run_id, dedupe_key) makes the findings insert
   // idempotent via onConflictDoNothing.
+  // C10: chunk both inserts to stay under Postgres's 65,535 bind-parameter
+  // limit. drift_findings has 12 columns; observed has 8. 1000 rows × 12
+  // columns = 12,000 binds — well under the cap.
   await db.transaction(async (tx) => {
-    if (args.findings.length > 0) {
+    for (const batch of chunk(args.findings, FINDINGS_CHUNK_SIZE)) {
       await tx
         .insert(driftFindings)
         .values(
-          args.findings.map((f) => ({
+          batch.map((f) => ({
             workspaceId: f.workspaceId,
             auditRunId: f.auditRunId,
             category: f.category,
@@ -152,11 +156,11 @@ export async function persistFindings(args: {
         });
     }
 
-    if (args.observedEndpoints.length > 0) {
+    for (const batch of chunk(args.observedEndpoints, ENDPOINTS_CHUNK_SIZE)) {
       await tx
         .insert(webhookEndpointsObserved)
         .values(
-          args.observedEndpoints.map((o) => ({
+          batch.map((o) => ({
             workspaceId: args.workspaceId,
             auditRunId: args.auditRunId,
             stripeEndpointId: toWebhookEndpointId(o.endpoint.id),
@@ -177,3 +181,9 @@ export async function persistFindings(args: {
     }
   });
 }
+
+// C10: 1000 rows × 12 cols = 12k binds, well under Postgres's 65,535 cap.
+const FINDINGS_CHUNK_SIZE = 1000;
+// Webhook endpoints are bounded by Stripe-account count (≤16 typically),
+// but harmless to apply the same pattern.
+const ENDPOINTS_CHUNK_SIZE = 1000;

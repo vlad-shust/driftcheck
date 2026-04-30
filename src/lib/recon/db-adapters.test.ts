@@ -173,6 +173,25 @@ describe("persistFindings", () => {
     ]);
   });
 
+  it("C10: chunks findings into batches of 1000 rows under one transaction", async () => {
+    const findings: Finding[] = Array.from({ length: 2500 }, (_, i) =>
+      finding(`k${i}`),
+    );
+    await persistFindings({
+      workspaceId: WS,
+      auditRunId: RUN,
+      findings,
+      observedEndpoints: [],
+      totalLeakageCents: 0,
+    });
+    const driftInserts = captured.inserts.filter((i) => i.table === driftFindings);
+    // 2500 rows / 1000 chunk size = 3 batches.
+    expect(driftInserts).toHaveLength(3);
+    expect(driftInserts[0]?.values).toHaveLength(1000);
+    expect(driftInserts[1]?.values).toHaveLength(1000);
+    expect(driftInserts[2]?.values).toHaveLength(500);
+  });
+
   it("re-running persistFindings with same endpoint triple doesn't throw (idempotent)", async () => {
     const endpoints = [
       { endpoint: endpoint("we_dup"), successRatio30d: 0.5, lastFailureAt: null },
