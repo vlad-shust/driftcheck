@@ -225,6 +225,46 @@ describe("parseCsv — PII scrub on warnings (R2 regression)", () => {
   });
 });
 
+describe("parseCsv — date sanity range (C8)", () => {
+  it("rejects 10-digit numeric IDs misparsed as 2009 epoch seconds", () => {
+    // 1234567890 → 2009-02-13. Below the 2020 floor → undefined + warning.
+    const csv = [
+      "external_customer_id,email,plan_code,status,current_period_end",
+      "cust_a,a@x.io,pro,active,1234567890",
+    ].join("\n");
+    const result = parseCsv(new TextEncoder().encode(csv));
+    expect(result.rows[0]?.currentPeriodEnd).toBeUndefined();
+    expect(
+      result.warnings.some(
+        (w) => w.field === "current_period_end" && /not a parseable/.test(w.message),
+      ),
+    ).toBe(true);
+  });
+
+  it("accepts a 10-digit epoch in the sane range (e.g., 2033)", () => {
+    // 2000000000 → 2033-05-18.
+    const csv = [
+      "external_customer_id,email,plan_code,status,current_period_end",
+      "cust_a,a@x.io,pro,active,2000000000",
+    ].join("\n");
+    const result = parseCsv(new TextEncoder().encode(csv));
+    expect(result.rows[0]?.currentPeriodEnd).toBeInstanceOf(Date);
+    const year = result.rows[0]?.currentPeriodEnd?.getUTCFullYear();
+    expect(year).toBe(2033);
+  });
+
+  it("still parses ISO-8601 strings inside the sane range", () => {
+    const csv = [
+      "external_customer_id,email,plan_code,status,current_period_end",
+      "cust_a,a@x.io,pro,active,2026-04-30T00:00:00Z",
+    ].join("\n");
+    const result = parseCsv(new TextEncoder().encode(csv));
+    expect(result.rows[0]?.currentPeriodEnd?.toISOString()).toBe(
+      "2026-04-30T00:00:00.000Z",
+    );
+  });
+});
+
 describe("parseCsv — duplicate-key warnings (C4)", () => {
   it("emits a warning when N>1 rows share the same email", () => {
     const csv = [

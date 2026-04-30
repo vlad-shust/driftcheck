@@ -120,14 +120,34 @@ function decode(buffer: Uint8Array): { text: string; warning?: ParseWarning } {
 
 // ─── Date parsing ─────────────────────────────────────────────────────────
 
+// C8: any date the CSV provides must fall in a sane window. A 10-digit
+// numeric ID column (e.g., legacy app user_id) parses as 2009-era epoch
+// seconds and produces D7 false-positives for every row. Reject anything
+// outside [2020-01-01, 2100-01-01).
+const MIN_DATE_MS = Date.UTC(2020, 0, 1);
+const MAX_DATE_MS = Date.UTC(2100, 0, 1);
+
+function inSanityRange(d: Date): boolean {
+  const ms = d.getTime();
+  return Number.isFinite(ms) && ms >= MIN_DATE_MS && ms < MAX_DATE_MS;
+}
+
 function parseDate(raw: string): Date | undefined {
   const trimmed = raw.trim();
   if (trimmed === "") return undefined;
   // Epoch seconds (10 digits) or millis (13 digits)
-  if (/^\d{10}$/.test(trimmed)) return new Date(Number(trimmed) * 1000);
-  if (/^\d{13}$/.test(trimmed)) return new Date(Number(trimmed));
+  if (/^\d{10}$/.test(trimmed)) {
+    const d = new Date(Number(trimmed) * 1000);
+    return inSanityRange(d) ? d : undefined;
+  }
+  if (/^\d{13}$/.test(trimmed)) {
+    const d = new Date(Number(trimmed));
+    return inSanityRange(d) ? d : undefined;
+  }
   const d = dayjs.utc(trimmed, undefined, true);
-  return d.isValid() ? d.toDate() : undefined;
+  if (!d.isValid()) return undefined;
+  const dt = d.toDate();
+  return inSanityRange(dt) ? dt : undefined;
 }
 
 function parseBool(raw: string): boolean | undefined {
