@@ -109,6 +109,10 @@ export interface StripeSubscription {
     | "paused";
   customer: string | StripeCustomer;
   created: number;
+  /** Epoch seconds; D7 compares against CSV current_period_end. */
+  current_period_end?: number;
+  /** Epoch seconds; D7 prefers this over current_period_end when status === "trialing". */
+  trial_end?: number | null;
 }
 
 /** Resolve `expand`-able fields uniformly. */
