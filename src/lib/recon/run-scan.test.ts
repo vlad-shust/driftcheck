@@ -460,6 +460,77 @@ describe("runScan", () => {
     expect(d6.dollarImpactCents).toBe(1885);
   });
 
+  it("runs D7 end-to-end: trialing sub trial_end drifts >24h from CSV → high finding", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const cpe = new Date("2026-05-01T00:00:00Z");
+    const trialEndEpoch = Math.floor(cpe.getTime() / 1000) + 7 * 24 * 3600; // 7d off
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({
+          externalCustomerId: "cus_drift",
+          email: "drift@x.io",
+          status: "active",
+          currentPeriodEnd: cpe,
+          mrrCents: 2900,
+        }),
+      ],
+      subscriptionsCreated: [
+        {
+          id: "sub_d7",
+          status: "trialing",
+          customer: { id: "cus_drift", email: "drift@x.io" },
+          created: 1735689600,
+          trial_end: trialEndEpoch,
+        },
+      ],
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    const findings = persist.mock.calls[0]?.[0].findings;
+    const d7 = findings.find((f: { category: string }) => f.category === "D7");
+    expect(d7).toBeDefined();
+    expect(d7.severity).toBe("high");
+    expect(d7.stripeObjectId).toBe("sub_d7");
+    // 2900 * 0.2 = 580
+    expect(d7.dollarImpactCents).toBe(580);
+  });
+
+  it("D7 suppresses when stripe + csv current_period_end agree (within 24h tolerance)", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const cpe = new Date("2026-05-01T00:00:00Z");
+    const cpeEpoch = Math.floor(cpe.getTime() / 1000) + 6 * 3600; // 6h off → within tolerance
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({
+          externalCustomerId: "cus_aligned",
+          email: "aligned@x.io",
+          status: "active",
+          currentPeriodEnd: cpe,
+          mrrCents: 2900,
+        }),
+      ],
+      subscriptionsCreated: [
+        {
+          id: "sub_aligned",
+          status: "active",
+          customer: { id: "cus_aligned", email: "aligned@x.io" },
+          created: 1735689600,
+          current_period_end: cpeEpoch,
+        },
+      ],
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    const findings = persist.mock.calls[0]?.[0].findings;
+    expect(findings.every((f: { category: string }) => f.category !== "D7")).toBe(
+      true,
+    );
+  });
+
   it("D6 suppresses when CSV is_payment_failed=true (app already knows)", async () => {
     const persist = vi.fn().mockResolvedValue(undefined);
     const deps = makeDeps({

@@ -20,6 +20,7 @@ import {
 } from "./detectors/d5-customer-existence";
 import { detectD3 } from "./detectors/d3-subscription-state";
 import { detectD6 } from "./detectors/d6-failed-payment";
+import { detectD7 } from "./detectors/d7-period-end-drift";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe } from "@/lib/log/safe";
 
@@ -192,6 +193,14 @@ export async function runScan(
         indexedCsv,
       });
       findings.push(...d6.findings);
+
+      const d7 = detectD7({
+        workspaceId,
+        auditRunId,
+        subscriptions,
+        indexedCsv,
+      });
+      findings.push(...d7.findings);
     }
 
     const totalLeakageCents = findings
