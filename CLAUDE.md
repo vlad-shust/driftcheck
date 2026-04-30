@@ -585,6 +585,56 @@ when CSV `current_period_end` disagrees with Stripe sub
 `current_period_end` beyond a tolerance (TBD per spec). Reuses existing
 `listSubscriptionsCreatedSince` pull — no new Stripe paginator likely.
 
+### Iteration 7 — D7 trial / period-end drift detector
+
+**Drive pointers:** part-3a §7.4 D7. Spec parameters resolved via user
+AskUserQuestion (24h tolerance, single-detector trial+cpe scope,
+mrr×0.20 churn heuristic).
+
+**Added:**
+- `src/lib/recon/types.ts` — `StripeSubscription` extended with
+  optional `current_period_end?: number` and `trial_end?: number | null`
+  (epoch seconds). Existing detectors unaffected (fields ignored).
+- `src/lib/recon/detectors/d7-period-end-drift.ts` — pure D7 detector.
+  For trialing subs uses `trial_end` (falls back to `current_period_end`
+  if `trial_end` is null); for non-trialing uses `current_period_end`.
+  Skips silently when neither side has the date. Tolerance:
+  `|stripeRef − csv.currentPeriodEnd| ≤ 24h` → suppress; beyond → fire
+  `high` finding. Dollar impact: `Math.round(mrrCents × 0.20)` per
+  `CHURN_PROB_AT_PERIOD_DRIFT`. Commit `1a69fb2`.
+- `src/lib/recon/run-scan.ts` — D7 splices after D6 inside the
+  CSV-gated block. No new Stripe paginator; reuses
+  `listSubscriptionsCreatedSince(t-90d)` already pulled for D3/D6.
+  Commit `18a140f`.
+
+**Decisions locked (user-confirmed via AskUserQuestion before plan):**
+1. **Tolerance:** 24h. Catches real drift, ignores clock skew + the
+   webhook-to-DB propagation gap.
+2. **Scope:** trial-end and period-end in one detector. Detector dispatches
+   on `sub.status === "trialing"` to choose which Stripe field to
+   compare. CSV side has only `currentPeriodEnd`, so it's the fixed RHS.
+3. **Dollar impact:** `mrrCents × 0.20`, hardcoded constant. Lower than
+   D6's 0.65 because period-end drift is data-integrity / refund-dispute
+   risk, not active leakage.
+4. **Severity:** single `high` tier. Matches D6's pattern; rolls into
+   `total_leakage_cents`.
+
+**Test count:** 152 (was 142). New: D7 detector (8), runScan D7 cases (2).
+
+**End state:** D2 + D5 + D3 + D6 + **D7** wired end-to-end. With D1 and
+D4 still pending, the engine now covers 5 of the 7 detectors. Audit
+pipeline still blocked from production by the un-applied
+`drizzle/0001_workspace_unique.sql` migration (R5 fix).
+
+**Next:** D4 — plan / price drift. Drive: §7.4 D4. Detector triggers
+when Stripe sub price-id doesn't match the workspace's `plan_code →
+price_id` map. Requires a NEW workspace-scoped configuration table /
+intake field for the plan-code map (CLAUDE.md detector taxonomy:
+"yes (+ plan_code→price_id map)"). Plus extending `StripeSubscription`
+to surface `items.data[].price.id`. Likely the largest detector
+iteration so far — splits into a config-table sub-iteration + the
+detector itself.
+
 <!-- Future iterations append below this comment. -->
 
 ## Tracked CVEs
