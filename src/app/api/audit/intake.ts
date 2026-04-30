@@ -104,18 +104,13 @@ export async function processAuditIntake(
   const email = parsed.data.email.toLowerCase();
   const source = parsed.data.source?.trim() ?? null;
 
+  // IP bucket is the right gate for pre-probe spam (anyone can fake an
+  // email). It runs first and absorbs unauthenticated flood.
   if (!deps.rateLimitAudit.tryConsume(input.ipAddress)) {
     return {
       kind: "rate_limit",
       status: 429,
       detail: "Too many audit submissions from this IP. Try again in an hour.",
-    };
-  }
-  if (!deps.rateLimitSignup.tryConsume(email)) {
-    return {
-      kind: "rate_limit",
-      status: 429,
-      detail: "Too many signups from this email. Try again in an hour.",
     };
   }
 
@@ -129,6 +124,18 @@ export async function processAuditIntake(
       status: 422,
       reason: probe.reason,
       detail: probe.detail ?? "",
+    };
+  }
+
+  // H2: per-email bucket consumed AFTER probe success only. An attacker
+  // with a victim's email can no longer burn the victim's 3/hr signup
+  // bucket by flooding /api/audit with that email + invalid rk_ keys
+  // (probe-failure path no longer counts toward the bucket).
+  if (!deps.rateLimitSignup.tryConsume(email)) {
+    return {
+      kind: "rate_limit",
+      status: 429,
+      detail: "Too many signups from this email. Try again in an hour.",
     };
   }
 

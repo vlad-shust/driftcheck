@@ -210,6 +210,32 @@ describe("processAuditIntake", () => {
     expect(out.kind).toBe("rate_limit");
   });
 
+  it("H2: probe failure does NOT consume the per-email bucket", async () => {
+    const signupBucket = createBucket({ capacity: 1, refillPerSec: 0 });
+    const tryConsumeSpy = vi.spyOn(signupBucket, "tryConsume");
+    const deps = makeDeps({
+      probe: vi.fn().mockResolvedValue({
+        ok: false,
+        reason: "invalid_key",
+        detail: "Invalid API Key provided",
+      }),
+      rateLimitSignup: signupBucket,
+    });
+    const out = await processAuditIntake(
+      {
+        email: "victim@x.io",
+        stripeKey: "rk_test_attackerfaked",
+        ipAddress: "1.2.3.4",
+        csv: undefined,
+      },
+      deps,
+    );
+    expect(out.kind).toBe("probe_failed");
+    // The signup bucket was never asked to consume — attacker can't burn
+    // the victim's 3/hr cap with invalid-probe spam.
+    expect(tryConsumeSpy).not.toHaveBeenCalled();
+  });
+
   it("returns ok even if Inngest send fails (best-effort)", async () => {
     const deps = makeDeps({
       fireAuditRequested: vi.fn().mockRejectedValue(new Error("inngest down")),
