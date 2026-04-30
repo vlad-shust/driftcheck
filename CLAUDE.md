@@ -637,6 +637,70 @@ detector itself.
 
 <!-- Future iterations append below this comment. -->
 
+### Iteration 8 — P0 review-fix sweep
+
+**Drive pointers:** none — driven by `/gstack-review` against
+`c904ad8..HEAD` (`docs/audits/` not regenerated this iteration; review
+findings live in the agent's last-message report). Six P0 findings
+closed: C1, C2, C5, C6, C7, C9.
+
+**Fixed:**
+- **C1 — D7 broken on Basil API version.** Stripe API 2025-03-31
+  (Basil) deprecated subscription-level `current_period_end` and moved
+  it to `items.data[].current_period_end`. With `STRIPE_API_VERSION=
+  2025-08-27.basil` pinned in `.env.example`, D7 was silently producing
+  zero findings on every non-trialing sub. `StripeSubscription` extended
+  with `items.data[]`. Paginators expand `data.items`. `stripeReferenceMs`
+  reads `items[0].current_period_end` first, falls back to top-level for
+  legacy versions. Two regression tests cover Basil shape and items-takes-
+  precedence ordering. Commit `bb21147`.
+- **C5 — `markRunning` corruption on Inngest retry.** Was unconditional
+  UPDATE; reset terminal-state runs back to `running` on retry, then
+  runScan re-executed against a fresh 90-day Stripe window, clobbering
+  `findings_count` and `total_leakage_cents`. Now filters on `status=
+  'pending'` and returns boolean; `runScan` short-circuits with `ok=true`
+  when the row was already terminal. Commit `27c6307`.
+- **C7 — DoS: `req.formData()` reads body before size check.** Added
+  Content-Length pre-check in `route.ts` rejecting >MAX_CSV_BYTES + 64KB
+  envelope margin with 413 immediately. Existing post-formData
+  `csvFile.size` check stays as defense-in-depth. Commit `c48db90`.
+- **C2 — `partialErrors` silent corruption.** loadCsv-fail / partial-
+  Stripe-fail audits were marked `completed` with no DB record of the
+  degradation. Added `audit_runs.partial_errors jsonb` (migration
+  `0002_audit_run_partial_errors.sql`); `markCompleted` threads the array
+  through. New `scrubString` in `log/safe.ts` strips Stripe IDs (cus_/
+  sub_/in_/evt_/...), restricted/secret keys, and emails — defense
+  against PII embedded in Stripe error bodies via `body.slice(0, 200)`.
+  Commit `a0afa90`.
+- **C9 — Stripe retries bypass Bottleneck reservoir.** `limiter.schedule()`
+  held one slot for the entire `fetchWithBackoff` call (up to 4 attempts),
+  letting sustained 5xx push real req/s past Stripe's 100/s live cap.
+  Each attempt now re-acquires a slot; retry sleeps happen between
+  schedules. Commit `7b68de5`.
+- **C6 — Workspace unique idx NULL handling.** Postgres treats NULLs as
+  DISTINCT in unique indexes by default; `workspaces.stripe_account_id`
+  is nullable, and `dev-seed.ts` inserts without it. Two seed runs would
+  both succeed, breaking R5 idempotency. Added `NULLS NOT DISTINCT`
+  (Postgres 15+, Supabase default) to migration `0001_workspace_unique.
+  sql`. `dev-seed` now supplies `acct_seed_placeholder` + `onConflictDo
+  Update`. Schema comment flags the SQL-level modifier (Drizzle's
+  `uniqueIndex` doesn't expose NULLS NOT DISTINCT yet). Commit `8275fed`.
+
+**Test count:** 165 (was 152). New: D7 Basil shape (2), markRunning
+idempotent transitions (2), route 413 size guard (2), `scrubString` (4),
+`partialErrors` persistence + scrub (1), C9 retry-acquires-slot (1).
+
+**End state:** Five P0 production-grade bugs closed. D7 now functional
+on Basil. Audit pipeline still blocked from prod deploy by the two un-
+applied migrations (`0001_workspace_unique.sql` + `0002_audit_run_
+partial_errors.sql`); both are queued for the next `npm run db:push` run
+the user does locally.
+
+**Next:** Iteration 9 — P1 correctness fixes (cross-detector double-
+count, csv-index multi-valued maps, parseDate sanity range,
+persistFindings chunking, ghost-sub fan-out cap, client-ip crypto, rate-
+limit timing). 8 commits, ~4h.
+
 ## Tracked CVEs
 
 - **CVE-2023-44270** (postcss < 8.4.31, transitive via `next@16.2.4`).
