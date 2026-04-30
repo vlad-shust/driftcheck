@@ -186,6 +186,24 @@ describe("D6 detector — failed-payment / dunning drift", () => {
     expect(out.findings[0]?.severity).toBe("high");
   });
 
+  it("SKIP: stripe customer email is null AND id not in CSV → no finding", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_known" })]);
+    const out = detectD6({
+      workspaceId: WS,
+      auditRunId: RUN,
+      subscriptions: [
+        sub({
+          id: "sub_x",
+          status: "past_due",
+          customerId: "cus_unknown",
+          email: null,
+        }),
+      ],
+      indexedCsv: idx,
+    });
+    expect(out.findings).toHaveLength(0);
+  });
+
   it("C4: emits one finding per CSV row when email maps to multiple rows", () => {
     const idx = buildIndexedCsv([
       row({

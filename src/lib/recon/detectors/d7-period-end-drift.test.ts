@@ -261,6 +261,48 @@ describe("D7 detector — trial / period-end drift", () => {
     expect(out.findings[0]?.severity).toBe("high");
   });
 
+  it("HIGH: stripe ref BEFORE csv current_period_end (negative drift) still fires", () => {
+    // Stripe says renewal was 7d ago; CSV says renewal at anchor. abs() makes
+    // direction symmetric. Regression guard: if someone removes Math.abs the
+    // detector would silently miss early-renewal cases.
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_neg" })]);
+    const out = detectD7({
+      workspaceId: WS,
+      auditRunId: RUN,
+      subscriptions: [
+        sub({
+          id: "sub_neg",
+          status: "active",
+          customerId: "cus_neg",
+          email: "user@example.com",
+          current_period_end: ANCHOR_S - 7 * 24 * 3600,
+        }),
+      ],
+      indexedCsv: idx,
+    });
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]?.severity).toBe("high");
+  });
+
+  it("FIRES: drift just over 24h (24h + 1s) emits a finding (boundary)", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_jo" })]);
+    const out = detectD7({
+      workspaceId: WS,
+      auditRunId: RUN,
+      subscriptions: [
+        sub({
+          id: "sub_jo",
+          status: "active",
+          customerId: "cus_jo",
+          email: "user@example.com",
+          current_period_end: ANCHOR_S + 24 * 3600 + 1,
+        }),
+      ],
+      indexedCsv: idx,
+    });
+    expect(out.findings).toHaveLength(1);
+  });
+
   it("HIGH: missing mrrCents → impact = 0, finding still emitted", () => {
     const noMrr: ParsedRow = {
       externalCustomerId: "cus_no_mrr",
