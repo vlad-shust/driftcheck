@@ -57,8 +57,9 @@ describe("getClientIp", () => {
     delete process.env["VERCEL"];
     const a = getClientIp(reqWith({}));
     const b = getClientIp(reqWith({}));
-    expect(a).toMatch(/^unknown:/);
-    expect(b).toMatch(/^unknown:/);
+    // H1: 16 hex chars = 8 random bytes from node:crypto.
+    expect(a).toMatch(/^unknown:[0-9a-f]{16}$/);
+    expect(b).toMatch(/^unknown:[0-9a-f]{16}$/);
     // Each request gets its own token so anonymous traffic doesn't pool.
     expect(a).not.toBe(b);
   });

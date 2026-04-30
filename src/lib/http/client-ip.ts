@@ -5,6 +5,8 @@
 // deferred until a non-Vercel deploy target lands (CLAUDE.md V1 / FIX-PLAN
 // Step 3 default S1).
 
+import { randomBytes } from "node:crypto";
+
 export interface IpHeaderSource {
   headers: { get(name: string): string | null };
 }
@@ -52,8 +54,11 @@ export function getClientIp(req: IpHeaderSource): string {
 }
 
 function opaqueUnknown(): string {
-  // Crypto-random per-request token. Never share a bucket between
-  // requests with no parseable source IP.
-  const rand = Math.random().toString(36).slice(2, 12);
-  return `unknown:${rand}`;
+  // Per-request token from node:crypto so two requests in the same
+  // event-loop tick can't collide. The trade-off is that any path
+  // hitting opaqueUnknown bypasses the rate limit (each request gets
+  // its own bucket) — acceptable in dev/test, and prevented in prod
+  // by the VERCEL=1 startup assertion in instrumentation.ts which
+  // ensures x-vercel-forwarded-for is always set.
+  return `unknown:${randomBytes(8).toString("hex")}`;
 }

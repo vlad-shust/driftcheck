@@ -20,4 +20,15 @@ export async function register(): Promise<void> {
   if (!process.env["INNGEST_SIGNING_KEY"]) {
     throw new Error("INNGEST_SIGNING_KEY required in production");
   }
+
+  // H1: client-ip rate limiter trusts x-vercel-forwarded-for which Vercel's
+  // edge always sets. Off-Vercel deploys fall through to opaqueUnknown(),
+  // which gives each request its own bucket — effectively no rate limit.
+  // Fail boot if VERCEL is not set so a misconfigured prod deploy surfaces
+  // immediately rather than silently losing rate limiting.
+  if (process.env["VERCEL"] !== "1") {
+    throw new Error(
+      "VERCEL=1 required in production — non-Vercel deploys must add a TRUSTED_PROXY_IPS path before production traffic.",
+    );
+  }
 }
