@@ -22,7 +22,28 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+// Allow MAX_CSV_BYTES + 64KB for multipart envelope overhead (boundary
+// markers, content-disposition headers, the email + key + source fields).
+const MAX_REQUEST_BODY_BYTES = MAX_CSV_BYTES + 64 * 1024;
+
 export async function POST(req: NextRequest): Promise<Response> {
+  // Reject oversized bodies BEFORE req.formData() buffers them into memory.
+  // Defense against multi-hundred-MB POST DoS; the post-formData check on
+  // csvFile.size below stays as belt-and-suspenders for missing or lying
+  // Content-Length headers.
+  const contentLength = Number(req.headers.get("content-length") ?? "");
+  if (Number.isFinite(contentLength) && contentLength > MAX_REQUEST_BODY_BYTES) {
+    return Response.json(
+      {
+        error: {
+          code: "csv_too_large",
+          detail: `Request body exceeds ${MAX_REQUEST_BODY_BYTES} bytes (got ${contentLength}).`,
+        },
+      },
+      { status: 413 },
+    );
+  }
+
   let form: FormData;
   try {
     form = await req.formData();
