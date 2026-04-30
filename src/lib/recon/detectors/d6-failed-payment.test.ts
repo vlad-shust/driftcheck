@@ -185,4 +185,42 @@ describe("D6 detector — failed-payment / dunning drift", () => {
     expect(out.findings[0]?.dollarImpactCents).toBe(0);
     expect(out.findings[0]?.severity).toBe("high");
   });
+
+  it("C4: emits one finding per CSV row when email maps to multiple rows", () => {
+    const idx = buildIndexedCsv([
+      row({
+        externalCustomerId: "cust_a",
+        email: "shared@x.io",
+        status: "active",
+        mrrCents: 1000,
+      }),
+      row({
+        externalCustomerId: "cust_b",
+        email: "shared@x.io",
+        status: "active",
+        mrrCents: 2000,
+      }),
+    ]);
+    const out = detectD6({
+      workspaceId: WS,
+      auditRunId: RUN,
+      subscriptions: [
+        sub({
+          id: "sub_x",
+          status: "past_due",
+          customerId: "cus_unknown",
+          email: "shared@x.io",
+        }),
+      ],
+      indexedCsv: idx,
+    });
+    expect(out.findings).toHaveLength(2);
+    const externalIds = out.findings.map((f) => f.csvRowExternalId).sort();
+    expect(externalIds).toEqual(["cust_a", "cust_b"]);
+    const impacts = new Map(
+      out.findings.map((f) => [f.csvRowExternalId, f.dollarImpactCents]),
+    );
+    expect(impacts.get("cust_a")).toBe(Math.round(1000 * 0.65));
+    expect(impacts.get("cust_b")).toBe(Math.round(2000 * 0.65));
+  });
 });

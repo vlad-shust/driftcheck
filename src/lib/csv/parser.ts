@@ -372,6 +372,12 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
     });
   }
 
+  // C4: surface duplicate join keys so founders see when their CSV has
+  // multiple rows per email/external_customer_id. The detectors handle
+  // multi-row matches correctly, but the founder may have intended each
+  // user to be unique — better to warn than silently emit N findings.
+  pushDuplicateKeyWarnings(rows, warnings);
+
   const totalRows = records.length;
   const malformedPct = totalRows > 0 ? malformedRows / totalRows : 0;
 
@@ -380,4 +386,37 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
   }
 
   return { rows, warnings, totalRows, malformedRows, malformedPct };
+}
+
+function pushDuplicateKeyWarnings(
+  rows: readonly ParsedRow[],
+  warnings: ParseWarning[],
+): void {
+  const emailCounts = new Map<string, number>();
+  const idCounts = new Map<string, number>();
+  for (const r of rows) {
+    emailCounts.set(r.email, (emailCounts.get(r.email) ?? 0) + 1);
+    idCounts.set(
+      r.externalCustomerId,
+      (idCounts.get(r.externalCustomerId) ?? 0) + 1,
+    );
+  }
+  for (const [, count] of emailCounts) {
+    if (count > 1) {
+      warnings.push({
+        row: 0,
+        field: "email",
+        message: `${count} rows share the same email — detectors will emit one finding per matching row.`,
+      });
+    }
+  }
+  for (const [, count] of idCounts) {
+    if (count > 1) {
+      warnings.push({
+        row: 0,
+        field: "external_customer_id",
+        message: `${count} rows share the same external_customer_id — detectors will emit one finding per matching row.`,
+      });
+    }
+  }
 }

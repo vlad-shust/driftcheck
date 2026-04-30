@@ -33,38 +33,41 @@ export function detectD3(input: D3Input): D3Output {
     const customer = expandedCustomer(sub.customer);
     if (!customer) continue;
 
-    const csvRow = input.indexedCsv.findCustomer(customer.id, customer.email);
-    if (!csvRow) continue;
+    const csvRows = input.indexedCsv.findCustomer(customer.id, customer.email);
+    // C4 multi-valued: a single Stripe sub may match several CSV rows
+    // (multi-sub customers indexed by shared email). One finding per row;
+    // dedupe key already discriminates by csvRow.externalCustomerId.
+    for (const csvRow of csvRows) {
+      const direction = compareStatus(sub.status, csvRow.status);
+      if (!direction) continue;
 
-    const direction = compareStatus(sub.status, csvRow.status);
-    if (!direction) continue;
+      const severity = direction === "leaked_service" ? "critical" : "high";
+      const explanation =
+        direction === "leaked_service"
+          ? `Stripe subscription ${sub.id} is active but your app DB has user ${csvRow.externalCustomerId} marked "canceled". You are billing them while they cannot use the product — refund liability.`
+          : `Stripe subscription ${sub.id} is canceled but your app DB has user ${csvRow.externalCustomerId} marked "active". They have ongoing access without billing — revenue leak.`;
 
-    const severity = direction === "leaked_service" ? "critical" : "high";
-    const explanation =
-      direction === "leaked_service"
-        ? `Stripe subscription ${sub.id} is active but your app DB has user ${csvRow.externalCustomerId} marked "canceled". You are billing them while they cannot use the product — refund liability.`
-        : `Stripe subscription ${sub.id} is canceled but your app DB has user ${csvRow.externalCustomerId} marked "active". They have ongoing access without billing — revenue leak.`;
-
-    findings.push({
-      workspaceId: input.workspaceId,
-      auditRunId: input.auditRunId,
-      category: "D3",
-      severity,
-      stripeObjectType: "subscription",
-      stripeObjectId: sub.id,
-      csvRowExternalId: csvRow.externalCustomerId,
-      stripeValue: { status: sub.status, customerId: customer.id },
-      csvValue: { status: csvRow.status, externalCustomerId: csvRow.externalCustomerId },
-      // §7.4 leaves the formula unspecified; severity carries urgency.
-      dollarImpactCents: 0,
-      explanation,
-      dedupeKey: buildDedupeKey({
+      findings.push({
+        workspaceId: input.workspaceId,
+        auditRunId: input.auditRunId,
         category: "D3",
+        severity,
+        stripeObjectType: "subscription",
         stripeObjectId: sub.id,
         csvRowExternalId: csvRow.externalCustomerId,
-        normalizedValuePair: `stripe=${sub.status}|csv=${csvRow.status}`,
-      }),
-    });
+        stripeValue: { status: sub.status, customerId: customer.id },
+        csvValue: { status: csvRow.status, externalCustomerId: csvRow.externalCustomerId },
+        // §7.4 leaves the formula unspecified; severity carries urgency.
+        dollarImpactCents: 0,
+        explanation,
+        dedupeKey: buildDedupeKey({
+          category: "D3",
+          stripeObjectId: sub.id,
+          csvRowExternalId: csvRow.externalCustomerId,
+          normalizedValuePair: `stripe=${sub.status}|csv=${csvRow.status}`,
+        }),
+      });
+    }
   }
 
   return { findings };

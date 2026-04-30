@@ -224,3 +224,49 @@ describe("parseCsv — PII scrub on warnings (R2 regression)", () => {
     }
   });
 });
+
+describe("parseCsv — duplicate-key warnings (C4)", () => {
+  it("emits a warning when N>1 rows share the same email", () => {
+    const csv = [
+      "external_customer_id,email,plan_code,status",
+      "cust_a,shared@x.io,pro,active",
+      "cust_b,shared@x.io,pro,canceled",
+    ].join("\n");
+    const result = parseCsv(new TextEncoder().encode(csv));
+    expect(result.rows).toHaveLength(2);
+    const dupWarning = result.warnings.find(
+      (w) => w.field === "email" && /share the same email/.test(w.message),
+    );
+    expect(dupWarning).toBeDefined();
+    expect(dupWarning?.message).toContain("2");
+  });
+
+  it("emits a warning when N>1 rows share the same external_customer_id", () => {
+    const csv = [
+      "external_customer_id,email,plan_code,status",
+      "cust_dup,a@x.io,pro,active",
+      "cust_dup,b@x.io,pro,active",
+    ].join("\n");
+    const result = parseCsv(new TextEncoder().encode(csv));
+    expect(result.rows).toHaveLength(2);
+    const dupWarning = result.warnings.find(
+      (w) =>
+        w.field === "external_customer_id" &&
+        /share the same external_customer_id/.test(w.message),
+    );
+    expect(dupWarning).toBeDefined();
+  });
+
+  it("does NOT emit duplicate-key warnings for a clean CSV with all unique rows", () => {
+    const csv = [
+      "external_customer_id,email,plan_code,status",
+      "cust_a,a@x.io,pro,active",
+      "cust_b,b@x.io,pro,active",
+    ].join("\n");
+    const result = parseCsv(new TextEncoder().encode(csv));
+    const dupWarnings = result.warnings.filter((w) =>
+      /share the same/.test(w.message),
+    );
+    expect(dupWarnings).toEqual([]);
+  });
+});

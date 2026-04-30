@@ -40,51 +40,52 @@ export function detectD7(input: D7Input): D7Output {
     const customer = expandedCustomer(sub.customer);
     if (!customer) continue;
 
-    const csvRow = input.indexedCsv.findCustomer(customer.id, customer.email);
-    if (!csvRow) continue;
+    const csvRows = input.indexedCsv.findCustomer(customer.id, customer.email);
+    // C4 multi-valued: one finding per matching CSV row.
+    for (const csvRow of csvRows) {
+      const csvMs = csvRow.currentPeriodEnd?.getTime();
+      if (csvMs === undefined) continue;
 
-    const csvMs = csvRow.currentPeriodEnd?.getTime();
-    if (csvMs === undefined) continue;
+      const deltaMs = Math.abs(stripeRef - csvMs);
+      if (deltaMs <= TOLERANCE_MS) continue;
 
-    const deltaMs = Math.abs(stripeRef - csvMs);
-    if (deltaMs <= TOLERANCE_MS) continue;
+      const refField =
+        sub.status === "trialing" && sub.trial_end != null
+          ? "trial_end"
+          : "current_period_end";
 
-    const refField =
-      sub.status === "trialing" && sub.trial_end != null
-        ? "trial_end"
-        : "current_period_end";
+      const mrrCents = csvRow.mrrCents ?? 0;
+      const dollarImpactCents = Math.round(mrrCents * CHURN_PROB_AT_PERIOD_DRIFT);
 
-    const mrrCents = csvRow.mrrCents ?? 0;
-    const dollarImpactCents = Math.round(mrrCents * CHURN_PROB_AT_PERIOD_DRIFT);
-
-    findings.push({
-      workspaceId: input.workspaceId,
-      auditRunId: input.auditRunId,
-      category: "D7",
-      severity: "high",
-      stripeObjectType: "subscription",
-      stripeObjectId: sub.id,
-      csvRowExternalId: csvRow.externalCustomerId,
-      stripeValue: {
-        status: sub.status,
-        refField,
-        refEpochSeconds: Math.floor(stripeRef / 1000),
-      },
-      csvValue: {
-        externalCustomerId: csvRow.externalCustomerId,
-        currentPeriodEnd: csvRow.currentPeriodEnd?.toISOString() ?? null,
-        mrrCents: csvRow.mrrCents ?? null,
-      },
-      dollarImpactCents,
-      explanation: `Stripe subscription ${sub.id} ${refField} disagrees with your app DB current_period_end for user ${csvRow.externalCustomerId} by ${Math.round(deltaMs / 3600000)} hours (>${TOLERANCE_MS / 3600000}h tolerance). Wrong renewal date in the customer-facing UI — risks refund disputes and confused churn signals.`,
-      dedupeKey: buildDedupeKey({
+      findings.push({
+        workspaceId: input.workspaceId,
+        auditRunId: input.auditRunId,
         category: "D7",
+        severity: "high",
+        stripeObjectType: "subscription",
         stripeObjectId: sub.id,
         csvRowExternalId: csvRow.externalCustomerId,
-        // Bucket by day so re-payments don't churn the dedupe row.
-        normalizedValuePair: `field=${refField}|deltaDays=${Math.floor(deltaMs / (24 * 3600 * 1000))}`,
-      }),
-    });
+        stripeValue: {
+          status: sub.status,
+          refField,
+          refEpochSeconds: Math.floor(stripeRef / 1000),
+        },
+        csvValue: {
+          externalCustomerId: csvRow.externalCustomerId,
+          currentPeriodEnd: csvRow.currentPeriodEnd?.toISOString() ?? null,
+          mrrCents: csvRow.mrrCents ?? null,
+        },
+        dollarImpactCents,
+        explanation: `Stripe subscription ${sub.id} ${refField} disagrees with your app DB current_period_end for user ${csvRow.externalCustomerId} by ${Math.round(deltaMs / 3600000)} hours (>${TOLERANCE_MS / 3600000}h tolerance). Wrong renewal date in the customer-facing UI — risks refund disputes and confused churn signals.`,
+        dedupeKey: buildDedupeKey({
+          category: "D7",
+          stripeObjectId: sub.id,
+          csvRowExternalId: csvRow.externalCustomerId,
+          // Bucket by day so re-payments don't churn the dedupe row.
+          normalizedValuePair: `field=${refField}|deltaDays=${Math.floor(deltaMs / (24 * 3600 * 1000))}`,
+        }),
+      });
+    }
   }
 
   return { findings };
