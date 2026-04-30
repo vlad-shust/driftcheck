@@ -155,6 +155,14 @@ export const auditRuns = pgTable(
     }),
     emailedToUserAt: timestamp("emailed_to_user_at", { withTimezone: true }),
     errorMessage: text("error_message"),
+    /**
+     * Per-detector-input failures from RunScanResult.partialErrors. When
+     * non-null, the audit completed in degraded mode (D2 always; D5/D3/
+     * D6/D7 may have skipped). PII-scrubbed at the orchestrator boundary
+     * via scrubString so customer IDs/emails embedded in Stripe error
+     * bodies don't land in the row.
+     */
+    partialErrors: jsonb("partial_errors").$type<string[] | null>(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

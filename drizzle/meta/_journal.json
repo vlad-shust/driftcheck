@@ -15,6 +15,13 @@
       "when": 1777489519324,
       "tag": "0001_workspace_unique",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1777555803287,
+      "tag": "0002_audit_run_partial_errors",
+      "breakpoints": true
     }
   ]
 }

@@ -4,10 +4,32 @@
 
 const SENSITIVE_FIELD_RE = /key|token|secret|email|password/i;
 const STRIPE_KEY_VALUE_RE = /^(sk|rk|pk)_(live|test)_/;
+// Inline scrubbers — applied to free-form strings (e.g. error messages
+// that may have customer IDs or emails embedded). loggerSafe by itself
+// only redacts known field NAMES; scrubString catches values inside
+// arbitrary text.
+const STRIPE_ID_INLINE_RE = /\b(cus|sub|in|evt|si|price|prod|pi|ch|re|acct|we)_[A-Za-z0-9]+/g;
+const STRIPE_KEY_INLINE_RE = /\b(sk|rk|pk)_(live|test)_[A-Za-z0-9]+/g;
+const EMAIL_INLINE_RE = /\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g;
 
 export const REDACTED_FIELD = "[REDACTED:FIELD]" as const;
 export const REDACTED_STRIPE_KEY = "[REDACTED:STRIPE_KEY]" as const;
+export const REDACTED_STRIPE_ID = "[REDACTED:STRIPE_ID]" as const;
+export const REDACTED_EMAIL = "[REDACTED:EMAIL]" as const;
 export const CIRCULAR_PLACEHOLDER = "[CIRCULAR]" as const;
+
+/**
+ * Scrub PII from a free-form string. Catches Stripe IDs, restricted/secret
+ * keys, and email addresses. Used on error-message strings that flow into
+ * persistence (audit_runs.partial_errors) and structured logging where
+ * loggerSafe's field-name redaction isn't enough.
+ */
+export function scrubString(s: string): string {
+  return s
+    .replace(STRIPE_KEY_INLINE_RE, REDACTED_STRIPE_KEY)
+    .replace(STRIPE_ID_INLINE_RE, REDACTED_STRIPE_ID)
+    .replace(EMAIL_INLINE_RE, REDACTED_EMAIL);
+}
 
 type Redacted = string;
 

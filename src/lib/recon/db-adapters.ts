@@ -82,7 +82,11 @@ export async function markRunning(auditRunId: AuditRunId): Promise<boolean> {
 
 export async function markCompleted(
   auditRunId: AuditRunId,
-  counts: { findingsCount: number; totalLeakageCents: number },
+  counts: {
+    findingsCount: number;
+    totalLeakageCents: number;
+    partialErrors: string[] | null;
+  },
 ): Promise<void> {
   const db = getDb();
   await db
@@ -91,6 +95,7 @@ export async function markCompleted(
       status: "completed",
       findingsCount: counts.findingsCount,
       totalLeakageCents: counts.totalLeakageCents,
+      partialErrors: counts.partialErrors,
     })
     .where(eq(auditRuns.id, auditRunId));
 }

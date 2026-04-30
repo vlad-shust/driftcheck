@@ -2,9 +2,12 @@
 import { describe, expect, it } from "vitest";
 import {
   CIRCULAR_PLACEHOLDER,
+  REDACTED_EMAIL,
   REDACTED_FIELD,
+  REDACTED_STRIPE_ID,
   REDACTED_STRIPE_KEY,
   loggerSafe,
+  scrubString,
 } from "./safe";
 
 describe("loggerSafe", () => {
@@ -96,5 +99,32 @@ describe("loggerSafe", () => {
     expect(loggerSafe({ apiKey: "anything-at-all" })).toEqual({
       apiKey: REDACTED_FIELD,
     });
+  });
+});
+
+describe("scrubString", () => {
+  it("redacts inline Stripe object IDs (cus_, sub_, in_, evt_)", () => {
+    const out = scrubString("Stripe 404 on /v1/customers/cus_abc123def: not found");
+    expect(out).toContain(REDACTED_STRIPE_ID);
+    expect(out).not.toContain("cus_abc123def");
+  });
+
+  it("redacts inline restricted/secret keys", () => {
+    const out = scrubString("authorization failed: rk_test_zzz used for sk_live_abc");
+    expect(out).toContain(REDACTED_STRIPE_KEY);
+    expect(out).not.toContain("rk_test_zzz");
+    expect(out).not.toContain("sk_live_abc");
+  });
+
+  it("redacts inline emails", () => {
+    const out = scrubString("user@example.com submitted an audit");
+    expect(out).toContain(REDACTED_EMAIL);
+    expect(out).not.toContain("user@example.com");
+  });
+
+  it("returns the input unchanged when nothing matches", () => {
+    expect(scrubString("network timeout after 3 retries")).toBe(
+      "network timeout after 3 retries",
+    );
   });
 });

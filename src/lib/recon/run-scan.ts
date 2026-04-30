@@ -22,7 +22,7 @@ import { detectD3 } from "./detectors/d3-subscription-state";
 import { detectD6 } from "./detectors/d6-failed-payment";
 import { detectD7 } from "./detectors/d7-period-end-drift";
 import { describeError } from "@/lib/errors/describe";
-import { loggerSafe } from "@/lib/log/safe";
+import { loggerSafe, scrubString } from "@/lib/log/safe";
 
 const NINETY_DAYS_SECONDS = 90 * 24 * 60 * 60;
 
@@ -61,7 +61,11 @@ export interface RunScanDeps {
   }) => Promise<void>;
   markCompleted: (
     auditRunId: AuditRunId,
-    counts: { findingsCount: number; totalLeakageCents: number },
+    counts: {
+      findingsCount: number;
+      totalLeakageCents: number;
+      partialErrors: string[] | null;
+    },
   ) => Promise<void>;
   markFailed: (auditRunId: AuditRunId, errorMessage: string) => Promise<void>;
   now?: () => Date;
@@ -155,7 +159,10 @@ export async function runScan(
       ["listSubscriptionsCreatedSince", subsSettled],
     ] as const) {
       if (s.status === "rejected") {
-        const msg = `${label}: ${describeError(s.reason)}`;
+        // Scrub PII (Stripe IDs, keys, emails) embedded in error bodies
+        // before pushing to partialErrors — this list is persisted to
+        // audit_runs.partial_errors and surfaces in V1.5 dashboard.
+        const msg = scrubString(`${label}: ${describeError(s.reason)}`);
         partialErrors.push(msg);
         // eslint-disable-next-line no-console
         console.warn(
@@ -230,6 +237,7 @@ export async function runScan(
     await deps.markCompleted(auditRunId, {
       findingsCount: findings.length,
       totalLeakageCents,
+      partialErrors: partialErrors.length > 0 ? partialErrors : null,
     });
 
     return {

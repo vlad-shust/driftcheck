@@ -166,6 +166,7 @@ describe("runScan", () => {
     expect(completed).toHaveBeenCalledWith(RUN, {
       findingsCount: 1,
       totalLeakageCents: 0,
+      partialErrors: null,
     });
     const persistArg = persist.mock.calls[0]?.[0];
     expect(persistArg.findings[0].category).toBe("D2");
@@ -207,6 +208,7 @@ describe("runScan", () => {
     expect(completed).toHaveBeenCalledWith(RUN, {
       findingsCount: 0,
       totalLeakageCents: 0,
+      partialErrors: null,
     });
   });
 
@@ -592,12 +594,14 @@ describe("runScan", () => {
       event({ id: "evt_x", type: "customer.subscription.deleted", ageHours: 48, pending: 1, scanAt }),
     ];
     const persist = vi.fn().mockResolvedValue(undefined);
+    const completed = vi.fn().mockResolvedValue(undefined);
     const deps = makeDeps({
       scanAt,
       events,
       csvBlobRef: "csv-uploads/ws/run.csv.enc",
       loadCsv: vi.fn().mockRejectedValue(new Error("csv decrypt failed")),
       persistFindings: persist,
+      markCompleted: completed,
     });
     const out = await runScan(RUN, deps);
     expect(out.ok).toBe(true);
@@ -606,6 +610,35 @@ describe("runScan", () => {
     expect(out.partialErrors?.some((m) => m.startsWith("loadCsv:"))).toBe(true);
     const findings = persist.mock.calls[0]?.[0].findings;
     expect(findings.every((f: { category: string }) => f.category === "D2")).toBe(true);
+    // C2: partialErrors must be persisted via markCompleted, not just returned
+    // in the in-memory result. Otherwise the audit_runs row says "completed"
+    // with no warning to the founder.
+    const completedArg = completed.mock.calls[0]?.[1];
+    expect(completedArg.partialErrors).toEqual(out.partialErrors);
+  });
+
+  it("R4 / C2: partialErrors entries are PII-scrubbed before persistence", async () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const completed = vi.fn().mockResolvedValue(undefined);
+    // Stripe-style error body that would normally embed a customer ID.
+    const piiyError = new Error("Stripe 404: No such customer cus_XYZ987abc for user@example.com");
+    const deps = makeDeps({
+      scanAt,
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      loadCsv: vi.fn().mockRejectedValue(piiyError),
+      persistFindings: persist,
+      markCompleted: completed,
+    });
+    await runScan(RUN, deps);
+    const completedArg = completed.mock.calls[0]?.[1];
+    const persisted: string[] = completedArg.partialErrors;
+    expect(persisted).toBeDefined();
+    expect(persisted.length).toBe(1);
+    expect(persisted[0]).not.toContain("cus_XYZ987abc");
+    expect(persisted[0]).not.toContain("user@example.com");
+    expect(persisted[0]).toContain("[REDACTED:STRIPE_ID]");
+    expect(persisted[0]).toContain("[REDACTED:EMAIL]");
   });
 
   it("R4: listPaidInvoicesSince rejects → D5 skipped, D2 runs", async () => {
