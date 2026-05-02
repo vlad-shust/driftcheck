@@ -1,11 +1,11 @@
 // src/lib/jobs/inngest.ts
 //
-// Inngest client + the `audit.run.requested` event handler — now wired to
-// the real `runScan` orchestrator (D2 detector lands findings as of
-// iteration 2). D5+ will add the cron schedules (`hourly delta poll`,
-// `nightly full reconcile`).
+// Inngest worker handlers. The lightweight `inngest` client itself lives in
+// `./inngest-client` so route handlers that only need to fire events don't
+// pull in this module's heavy deps (Playwright, react-dom/server). The
+// Inngest serve endpoint at `/api/inngest` is the only consumer of the
+// handlers exported here.
 
-import { Inngest } from "inngest";
 import { decryptBytes, decryptString } from "@/lib/crypto/sealed-box";
 import { runScan } from "@/lib/recon/run-scan";
 import { StripeClient } from "@/lib/recon/stripe-client";
@@ -20,22 +20,13 @@ import {
   setAuditRunPdf,
 } from "@/lib/recon/db-adapters";
 import { AuditRunId } from "@/lib/types/brand";
-import type { AuditId, WorkspaceId } from "@/lib/types/brand";
+import { inngest } from "./inngest-client";
+export { inngest } from "./inngest-client";
+export type { AuditRunRequestedEvent } from "./inngest-client";
 import { generateAuditPdf } from "@/lib/pdf/generate";
 import { uploadPdf } from "@/lib/storage/pdf";
 
 const PDF_SIGNED_URL_TTL_SECONDS = 90 * 24 * 60 * 60; // 90 days, §7.7
-
-export interface AuditRunRequestedEvent {
-  name: "audit.run.requested";
-  data: {
-    workspaceId: WorkspaceId;
-    auditId: AuditId;
-    auditRunId: AuditRunId;
-  };
-}
-
-export const inngest = new Inngest({ id: "stripetruth" });
 
 // Inngest v4 createFunction takes (config, handler) — triggers live inside config.
 export const auditRunRequested = inngest.createFunction(

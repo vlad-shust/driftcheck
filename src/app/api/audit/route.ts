@@ -5,7 +5,7 @@ import { encryptBytes, encryptString } from "@/lib/crypto/sealed-box";
 import { MAX_CSV_BYTES, parseCsv } from "@/lib/csv/parser";
 import { uploadEncryptedCsv } from "@/lib/storage/csv";
 import { probeRestrictedKey } from "@/lib/stripe/probe";
-import { inngest } from "@/lib/jobs/inngest";
+import { inngest } from "@/lib/jobs/inngest-client";
 import { AUDIT_BUCKET, SIGNUP_BUCKET } from "@/lib/rate-limit/token-bucket";
 import { processAuditIntake } from "./intake";
 import { getClientIp } from "@/lib/http/client-ip";
