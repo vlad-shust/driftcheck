@@ -140,7 +140,11 @@ export async function runScan(
     workspaceDisplayName = ctx.workspaceDisplayName;
     stripeAccountIdLast4 = ctx.stripeAccountIdLast4;
   } catch (err) {
-    const msg = describeError(err);
+    // /cso 2026-05-02 #1: scrub PII (Stripe IDs, restricted/secret keys,
+    // emails) before this string lands in audit_runs.error_message — it's
+    // returned verbatim by the polling endpoint and rendered on the status
+    // page. Mirrors the iteration-8 C2 fix on partialErrors.
+    const msg = scrubString(describeError(err));
     await safeMark(deps.markFailed, auditRunId, msg);
     return { ok: false, findingsCount: 0, totalLeakageCents: 0, errorMessage: msg };
   }
@@ -357,7 +361,8 @@ export async function runScan(
       ...(partialErrors.length > 0 ? { partialErrors } : {}),
     };
   } catch (err) {
-    const msg = describeError(err);
+    // /cso 2026-05-02 #1: scrub before persistence (see top-of-handler note).
+    const msg = scrubString(describeError(err));
     await safeMark(deps.markFailed, auditRunId, msg);
     return { ok: false, findingsCount: 0, totalLeakageCents: 0, errorMessage: msg };
   }

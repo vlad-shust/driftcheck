@@ -730,6 +730,37 @@ describe("runScan", () => {
     expect(completedArg.partialErrors).toEqual(out.partialErrors);
   });
 
+  it("/cso 2026-05-02 #1: markFailed errorMessage is PII-scrubbed", async () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const failed = vi.fn().mockResolvedValue(undefined);
+    // Stripe-style error embedding a customer ID + email — modelling what
+    // describeError(err) would extract from a real Stripe SDK throw.
+    const piiyError = new Error(
+      "Stripe 401: invalid api key rk_test_zzz for cus_XYZ987abc (user@example.com)",
+    );
+    const deps = makeDeps({
+      scanAt,
+      // Force the inner try-block to throw by making decryptKey reject —
+      // runScan's outer catch (line ~360) will write to markFailed.
+      decryptKey: vi.fn().mockImplementation(() => {
+        throw piiyError;
+      }),
+      markFailed: failed,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(false);
+    expect(failed).toHaveBeenCalledOnce();
+    const persistedMsg = failed.mock.calls[0]?.[1] as string;
+    expect(persistedMsg).not.toContain("cus_XYZ987abc");
+    expect(persistedMsg).not.toContain("user@example.com");
+    expect(persistedMsg).not.toContain("rk_test_zzz");
+    expect(persistedMsg).toContain("[REDACTED:STRIPE_ID]");
+    expect(persistedMsg).toContain("[REDACTED:EMAIL]");
+    expect(persistedMsg).toContain("[REDACTED:STRIPE_KEY]");
+    // Same redaction must reach the in-process caller via RunScanResult.
+    expect(out.errorMessage).toBe(persistedMsg);
+  });
+
   it("R4 / C2: partialErrors entries are PII-scrubbed before persistence", async () => {
     const scanAt = new Date("2026-04-28T12:00:00Z");
     const persist = vi.fn().mockResolvedValue(undefined);
