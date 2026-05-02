@@ -1,9 +1,17 @@
 // src/lib/pdf/audit-report.tsx — server-rendered React tree for the
-// Stripe Leak Audit PDF. MVP scope per §7.7:
+// Stripe Leak Audit PDF. Iteration 13 scope:
 //   - Page 1: cover (hero leakage $, scan metadata, severity grid).
-//   - Page 2+: findings table grouped by detector, sorted by severity then $.
-// Top-5 + CTA + per-finding deep-link page deferred to next iteration.
+//   - Page 2: top-5 highlights table (suppressed when 0 findings).
+//   - Pages 3..N: per-finding deep-link pages (one per top-5).
+//   - Page N+1: full findings table grouped by detector.
+//   - Page N+2: CTA (continuous monitor upgrade).
+//
+// Top-5 rows link to per-finding sections via in-PDF `#finding-N` anchors;
+// founder-facing finding names come from `findingTypeName` — the internal
+// D1..D7 codes never reach user-visible copy.
 
+import { BRAND_NAME, BRAND_URL } from "@/lib/brand";
+import { findingTypeName } from "@/lib/recon/finding-names";
 import type { Finding } from "@/lib/recon/types";
 
 const BRAND_COLOR = "#1E3A8A";
@@ -17,17 +25,9 @@ const SEVERITY_BADGE: Record<Severity, { bg: string; fg: string }> = {
   low: { bg: "#f1f5f9", fg: "#475569" },
 };
 
-const CATEGORY_LABEL: Record<string, string> = {
-  D1: "D1 — Webhook silent failure",
-  D2: "D2 — Webhook delivery",
-  D3: "D3 — Subscription state mismatch",
-  D4: "D4 — Plan / price drift",
-  D5: "D5 — Customer-existence drift",
-  D6: "D6 — Failed-payment / dunning",
-  D7: "D7 — Trial / period-end drift",
-};
-
 const MAX_TABLE_ROWS = 30;
+const TOP_FIVE_LIMIT = 5;
+const TOP_FIVE_SUMMARY_CHARS = 100;
 
 export interface AuditReportProps {
   workspaceDisplayName: string | null;
@@ -47,6 +47,7 @@ export function AuditReport(props: AuditReportProps): React.ReactNode {
   const sortedFindings = sortForTable(findings);
   const truncated = sortedFindings.length > MAX_TABLE_ROWS;
   const tableFindings = sortedFindings.slice(0, MAX_TABLE_ROWS);
+  const topFive = sortedFindings.slice(0, TOP_FIVE_LIMIT);
 
   return (
     <html lang="en">
@@ -62,11 +63,23 @@ export function AuditReport(props: AuditReportProps): React.ReactNode {
           dollars={formatDollars(totalLeakageCents)}
           findingsCount={findingsCount}
         />
+        {topFive.length > 0 ? <TopFivePage topFive={topFive} /> : null}
+        {topFive.map((f, i) => (
+          <PerFindingPage
+            key={`pf-${i}`}
+            finding={f}
+            index={i}
+            total={topFive.length}
+            scanAt={props.scanAt}
+            stripeAccountIdLast4={props.stripeAccountIdLast4}
+          />
+        ))}
         <FindingsPage
           findings={tableFindings}
           truncated={truncated}
           totalCount={sortedFindings.length}
         />
+        <CtaPage />
         <Footer scanAt={props.scanAt} />
       </body>
     </html>
@@ -85,7 +98,7 @@ function CoverPage(
   return (
     <section className="page cover">
       <header className="cover-header">
-        <span className="wordmark">stripetruth.app</span>
+        <span className="wordmark">{BRAND_NAME}</span>
         <span className="meta">
           {props.scanAt.toISOString().slice(0, 10)} ·{" "}
           {props.workspaceDisplayName ?? "Workspace"} · acct ****
@@ -168,6 +181,187 @@ function Cell({
   );
 }
 
+// ─── Top-5 highlights page ───────────────────────────────────────────────────
+
+function TopFivePage({
+  topFive,
+}: {
+  topFive: readonly Finding[];
+}): React.ReactNode {
+  return (
+    <section className="page top-five">
+      <h2 className="section-title">What we&rsquo;d fix first.</h2>
+      <p className="top-five-intro">
+        Sorted by severity, then dollar impact. Each row links to the
+        per-finding page below.
+      </p>
+      <table className="top-five-table">
+        <thead>
+          <tr>
+            <th style={{ width: "12%" }}>Severity</th>
+            <th style={{ width: "62%" }}>What&rsquo;s wrong</th>
+            <th style={{ width: "14%", textAlign: "right" }}>Impact</th>
+            <th style={{ width: "12%", textAlign: "right" }}>Detail</th>
+          </tr>
+        </thead>
+        <tbody>
+          {topFive.map((f, i) => (
+            <tr key={`top5-${i}`} className="top-five-row">
+              <td>
+                <SeverityBadge severity={f.severity as Severity} />
+              </td>
+              <td className="top-five-summary">
+                {truncate(f.explanation, TOP_FIVE_SUMMARY_CHARS)}
+              </td>
+              <td className="impact">{formatDollars(f.dollarImpactCents)}</td>
+              <td className="top-five-link">
+                <a href={`#finding-${i + 1}`}>page {i + 1} &rarr;</a>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+// ─── Per-finding deep-link page ──────────────────────────────────────────────
+
+function PerFindingPage({
+  finding,
+  index,
+  total,
+  scanAt,
+  stripeAccountIdLast4,
+}: {
+  finding: Finding;
+  index: number;
+  total: number;
+  scanAt: Date;
+  stripeAccountIdLast4: string;
+}): React.ReactNode {
+  const sev = finding.severity as Severity;
+  const typeName = findingTypeName(finding.category);
+  const stripeId = formatStripeIdentifier(finding);
+  const csvId = finding.csvRowExternalId;
+  const diff = buildDiffEntries(finding.stripeValue, finding.csvValue);
+  const hasStripeSide = finding.stripeObjectId !== null || diff.stripe.length > 0;
+  const hasCsvSide = csvId !== null || diff.csv.length > 0;
+
+  return (
+    <section
+      className="page per-finding"
+      id={`finding-${index + 1}`}
+    >
+      <header className="pf-header">
+        <span className="wordmark">{BRAND_NAME}</span>
+        <span className="meta">
+          {scanAt.toISOString().slice(0, 10)} · acct ****
+          {stripeAccountIdLast4} · finding {index + 1} of {total}
+        </span>
+      </header>
+
+      <div className="pf-top">
+        <div className="pf-top-left">
+          <div className="pf-cat-row">
+            <SeverityBadge severity={sev} />
+            <span className="pf-cat-label">{typeName}</span>
+          </div>
+          <p className="pf-explanation">{finding.explanation}</p>
+        </div>
+        <div className="pf-impact-tile">
+          <p className="pf-impact-label">Est. impact</p>
+          <p className="pf-impact-value">
+            {formatDollars(finding.dollarImpactCents)}
+          </p>
+        </div>
+      </div>
+
+      <div className="pf-ids">
+        <div className="pf-id">
+          <p className="pf-id-label">Stripe</p>
+          {stripeId ? (
+            <p className="pf-id-value">{stripeId}</p>
+          ) : (
+            <p className="pf-id-value pf-id-empty">no matching customer</p>
+          )}
+        </div>
+        <div className="pf-id">
+          <p className="pf-id-label">Your app (from CSV)</p>
+          {csvId ? (
+            <p className="pf-id-value">{csvId}</p>
+          ) : (
+            <p className="pf-id-value pf-id-empty">no app match</p>
+          )}
+        </div>
+      </div>
+
+      {hasStripeSide || hasCsvSide ? (
+        <>
+          <p className="pf-diff-title">Side by side</p>
+          <div className={`pf-diff${hasCsvSide ? "" : " pf-diff-single"}`}>
+            <div className="pf-diff-side stripe">
+              <h4>
+                <span className="stripe-tag">Stripe</span>{" "}
+                <span className="source-tag">last 90 days</span>
+              </h4>
+              {diff.stripe.length > 0 ? (
+                diff.stripe.map((kv, i) => (
+                  <div key={`s-${i}`} className="pf-kv">
+                    <span className="k">{kv.k}</span>
+                    <span className={`v${kv.mismatched ? " diff" : ""}`}>
+                      {kv.v}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <div className="pf-kv">
+                  <span className="k">customer</span>
+                  <span className="v diff">not found</span>
+                </div>
+              )}
+            </div>
+            {hasCsvSide ? (
+              <div className="pf-diff-side app">
+                <h4>
+                  Your app <span className="source-tag">CSV export</span>
+                </h4>
+                {diff.csv.length > 0 ? (
+                  diff.csv.map((kv, i) => (
+                    <div key={`c-${i}`} className="pf-kv">
+                      <span className="k">{kv.k}</span>
+                      <span className={`v${kv.mismatched ? " diff" : ""}`}>
+                        {kv.v}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="pf-kv">
+                    <span className="k">row</span>
+                    <span className="v">(no app data)</span>
+                  </div>
+                )}
+              </div>
+            ) : null}
+          </div>
+        </>
+      ) : null}
+
+      <div className="pf-how">
+        <p className="pf-how-title">How we found it</p>
+        <p className="pf-how-body">{finding.explanation}</p>
+      </div>
+
+      <footer className="pf-footer">
+        <span>
+          {typeName} · {sev}
+        </span>
+        <span>Finding {index + 1} of {total}</span>
+      </footer>
+    </section>
+  );
+}
+
 // ─── Findings page ───────────────────────────────────────────────────────────
 
 function FindingsPage({
@@ -193,7 +387,9 @@ function FindingsPage({
       ) : (
         Object.entries(grouped).map(([category, rows]) => (
           <div key={category} className="group">
-            <h3 className="group-title">{CATEGORY_LABEL[category] ?? category}</h3>
+            <h3 className="group-title">
+              {findingTypeName(category as Finding["category"])}
+            </h3>
             <table className="findings-table">
               <thead>
                 <tr>
@@ -229,7 +425,7 @@ function FindingsPage({
         <p className="truncation-note">
           Showing top {MAX_TABLE_ROWS} of {totalCount} findings (sorted by
           severity then dollar impact). Full list available in your dashboard
-          at <strong>stripetruth.app</strong>.
+          at <strong>{BRAND_NAME}</strong>.
         </p>
       ) : null}
     </section>
@@ -248,14 +444,41 @@ function SeverityBadge({ severity }: { severity: Severity }): React.ReactNode {
   );
 }
 
+// ─── CTA page ────────────────────────────────────────────────────────────────
+
+function CtaPage(): React.ReactNode {
+  return (
+    <section className="page cta-page">
+      <div className="cta-card">
+        <h2 className="cta-headline">
+          Catch the next one before it costs you.
+        </h2>
+        <ul className="cta-value">
+          <li>Nightly scans of the same 7 detectors.</li>
+          <li>Slack alerts when new findings show up.</li>
+          <li>Acknowledged &amp; dismissed state survives across runs.</li>
+        </ul>
+        <p className="cta-price">
+          <strong>$29/month</strong>, cancel anytime, no long-term contract.
+        </p>
+        <a className="cta-button" href={`${BRAND_URL}/monitor`}>
+          Start the monitor &rarr;
+        </a>
+        <p className="cta-footer">
+          or just re-run the audit anytime &mdash; it stays free.
+        </p>
+      </div>
+    </section>
+  );
+}
+
 // ─── Footer ──────────────────────────────────────────────────────────────────
 
 function Footer({ scanAt }: { scanAt: Date }): React.ReactNode {
   return (
     <footer className="report-footer">
-      Generated by stripetruth.app · {scanAt.toISOString().slice(0, 10)} ·
-      Want this audit nightly + Slack alerts? Continuous monitor — $29/mo.
-      Visit stripetruth.app to upgrade.
+      Generated by {BRAND_NAME} · {scanAt.toISOString().slice(0, 10)} · Want
+      this nightly + Slack alerts? — Continuous monitor, $29/mo. {BRAND_URL}
     </footer>
   );
 }
@@ -281,7 +504,7 @@ function countCategoriesPresent(findings: readonly Finding[]): number {
   return new Set(findings.map((f) => f.category)).size;
 }
 
-function sortForTable(findings: readonly Finding[]): Finding[] {
+export function sortForTable(findings: readonly Finding[]): Finding[] {
   const sevRank: Record<string, number> = {
     critical: 0,
     high: 1,
@@ -319,6 +542,68 @@ function formatDollars(cents: number): string {
 
 function truncate(s: string, n: number): string {
   return s.length > n ? `${s.slice(0, n - 1)}…` : s;
+}
+
+function formatStripeIdentifier(f: Finding): string | null {
+  if (!f.stripeObjectId) return null;
+  return f.stripeObjectType
+    ? `${f.stripeObjectType}: ${f.stripeObjectId}`
+    : f.stripeObjectId;
+}
+
+interface DiffEntry {
+  k: string;
+  v: string;
+  mismatched: boolean;
+}
+
+interface DiffSides {
+  stripe: DiffEntry[];
+  csv: DiffEntry[];
+}
+
+/**
+ * Build per-side kv lists from the two arbitrary jsonb objects on a Finding.
+ * Highlights the value as `mismatched` when both sides have the same key with
+ * differing primitive renderings — comparison is on the formatted string so
+ * `false` vs `"false"` stays mismatched and we never need to know the schema.
+ */
+function buildDiffEntries(stripeValue: unknown, csvValue: unknown): DiffSides {
+  const s = toRecord(stripeValue);
+  const c = toRecord(csvValue);
+
+  const stripe: DiffEntry[] = Object.entries(s).map(([k, v]) => ({
+    k,
+    v: renderDiffValue(v),
+    mismatched:
+      k in c && renderDiffValue(v) !== renderDiffValue(c[k]),
+  }));
+  const csv: DiffEntry[] = Object.entries(c).map(([k, v]) => ({
+    k,
+    v: renderDiffValue(v),
+    mismatched:
+      k in s && renderDiffValue(v) !== renderDiffValue(s[k]),
+  }));
+
+  return { stripe, csv };
+}
+
+function toRecord(v: unknown): Record<string, unknown> {
+  if (v && typeof v === "object" && !Array.isArray(v)) {
+    return v as Record<string, unknown>;
+  }
+  return {};
+}
+
+function renderDiffValue(v: unknown): string {
+  if (v === null || v === undefined) return "—";
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  try {
+    return JSON.stringify(v);
+  } catch {
+    return "—";
+  }
 }
 
 // ─── Print CSS ───────────────────────────────────────────────────────────────
@@ -449,6 +734,246 @@ const PDF_CSS = `
   .methodology strong {
     color: #0f172a;
   }
+  /* ─── Top-5 ─── */
+  .top-five-intro {
+    margin: 0 0 14pt 0;
+    color: #475569;
+    font-size: 10pt;
+  }
+  .top-five-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 10pt;
+  }
+  .top-five-table th,
+  .top-five-table td {
+    text-align: left;
+    padding: 10pt 8pt;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: top;
+  }
+  .top-five-table th {
+    color: #64748b;
+    font-weight: 600;
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1.5px solid #cbd5e1;
+  }
+  .top-five-table .top-five-summary {
+    color: #1e293b;
+  }
+  .top-five-table .impact {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    color: #0f172a;
+    font-weight: 600;
+  }
+  .top-five-link {
+    text-align: right;
+  }
+  .top-five-link a {
+    color: ${BRAND_COLOR};
+    text-decoration: none;
+    font-weight: 600;
+    font-size: 9.5pt;
+  }
+  /* ─── Per-finding page ─── */
+  .pf-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 20pt;
+    color: #475569;
+    font-size: 9pt;
+  }
+  .pf-top {
+    display: flex;
+    gap: 16pt;
+    align-items: flex-start;
+    margin-bottom: 16pt;
+  }
+  .pf-top-left {
+    flex: 1;
+  }
+  .pf-cat-row {
+    display: flex;
+    gap: 8pt;
+    align-items: center;
+    margin: 0 0 6pt 0;
+  }
+  .pf-cat-label {
+    color: ${BRAND_COLOR};
+    font-size: 11pt;
+    font-weight: 600;
+  }
+  .pf-explanation {
+    margin: 0;
+    color: #0f172a;
+    font-size: 13pt;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    line-height: 1.4;
+  }
+  .pf-impact-tile {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6pt;
+    padding: 12pt 16pt;
+    text-align: right;
+    min-width: 120pt;
+  }
+  .pf-impact-label {
+    margin: 0;
+    color: #64748b;
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    font-weight: 600;
+  }
+  .pf-impact-value {
+    margin: 4pt 0 0 0;
+    color: ${BRAND_COLOR};
+    font-size: 18pt;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+  .pf-ids {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1pt;
+    background: #e2e8f0;
+    border: 1px solid #e2e8f0;
+    border-radius: 6pt;
+    overflow: hidden;
+    margin-bottom: 18pt;
+  }
+  .pf-id {
+    background: #ffffff;
+    padding: 10pt 12pt;
+  }
+  .pf-id-label {
+    margin: 0;
+    color: #64748b;
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+  .pf-id-value {
+    margin: 4pt 0 0 0;
+    color: #0f172a;
+    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 9.5pt;
+    font-weight: 500;
+    word-break: break-all;
+  }
+  .pf-id-empty {
+    color: #94a3b8;
+    font-style: italic;
+    font-family: 'Inter', sans-serif;
+    font-weight: 400;
+    font-size: 9pt;
+  }
+  .pf-diff-title {
+    margin: 0 0 6pt 0;
+    font-size: 9pt;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+  .pf-diff {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1pt;
+    background: #e2e8f0;
+    border: 1px solid #e2e8f0;
+    border-radius: 6pt;
+    overflow: hidden;
+    margin-bottom: 18pt;
+  }
+  .pf-diff.pf-diff-single {
+    grid-template-columns: 1fr;
+  }
+  .pf-diff-side {
+    background: #ffffff;
+    padding: 12pt;
+  }
+  .pf-diff-side.stripe {
+    border-left: 3pt solid ${BRAND_COLOR};
+  }
+  .pf-diff-side.app {
+    border-left: 3pt solid #94a3b8;
+  }
+  .pf-diff-side h4 {
+    margin: 0 0 6pt 0;
+    font-size: 8.5pt;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+  .pf-diff-side h4 .source-tag {
+    color: #94a3b8;
+    font-weight: 500;
+    margin-left: 6pt;
+  }
+  .pf-diff-side .stripe-tag {
+    color: ${BRAND_COLOR};
+  }
+  .pf-kv {
+    display: flex;
+    gap: 8pt;
+    font-size: 9.5pt;
+    line-height: 1.5;
+  }
+  .pf-kv .k {
+    color: #64748b;
+    min-width: 90pt;
+  }
+  .pf-kv .v {
+    color: #0f172a;
+    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-size: 9pt;
+  }
+  .pf-kv .v.diff {
+    background: #fef3c7;
+    padding: 0 4pt;
+    border-radius: 2pt;
+    color: #78350f;
+  }
+  .pf-how {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6pt;
+    padding: 12pt 14pt;
+    margin-bottom: 18pt;
+  }
+  .pf-how-title {
+    margin: 0 0 4pt 0;
+    font-size: 8.5pt;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+  .pf-how-body {
+    margin: 0;
+    color: #1e293b;
+    font-size: 10pt;
+    line-height: 1.5;
+  }
+  .pf-footer {
+    margin-top: 14pt;
+    padding-top: 10pt;
+    border-top: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 8pt;
+    display: flex;
+    justify-content: space-between;
+  }
   /* ─── Findings ─── */
   .section-title {
     margin: 0 0 16pt 0;
@@ -521,6 +1046,75 @@ const PDF_CSS = `
     font-size: 9pt;
     margin-top: 12pt;
     font-style: italic;
+  }
+  /* ─── CTA page ─── */
+  .cta-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+  }
+  .cta-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 8pt;
+    padding: 36pt 32pt;
+    max-width: 460pt;
+    margin: 40pt auto;
+    text-align: center;
+  }
+  .cta-headline {
+    margin: 0 0 18pt 0;
+    color: ${BRAND_COLOR};
+    font-size: 22pt;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+  .cta-value {
+    list-style: none;
+    margin: 0 0 18pt 0;
+    padding: 0;
+    color: #1e293b;
+    font-size: 11pt;
+    line-height: 1.7;
+    text-align: left;
+  }
+  .cta-value li {
+    padding-left: 14pt;
+    position: relative;
+  }
+  .cta-value li::before {
+    content: "·";
+    color: ${BRAND_COLOR};
+    font-weight: 700;
+    position: absolute;
+    left: 4pt;
+  }
+  .cta-price {
+    margin: 0 0 20pt 0;
+    color: #0f172a;
+    font-size: 11pt;
+  }
+  .cta-price strong {
+    color: ${BRAND_COLOR};
+    font-size: 13pt;
+  }
+  .cta-button {
+    display: inline-block;
+    background: ${BRAND_COLOR};
+    color: #ffffff;
+    text-decoration: none;
+    padding: 12pt 24pt;
+    border-radius: 6pt;
+    font-size: 12pt;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+  .cta-footer {
+    margin: 16pt 0 0 0;
+    color: #64748b;
+    font-size: 9pt;
   }
   /* ─── Footer ─── */
   .report-footer {
