@@ -17,9 +17,14 @@ import {
   markRunning,
   persistFindings,
   setAuditPlanMap,
+  setAuditRunPdf,
 } from "@/lib/recon/db-adapters";
 import { AuditRunId } from "@/lib/types/brand";
 import type { AuditId, WorkspaceId } from "@/lib/types/brand";
+import { generateAuditPdf } from "@/lib/pdf/generate";
+import { uploadPdf } from "@/lib/storage/pdf";
+
+const PDF_SIGNED_URL_TTL_SECONDS = 90 * 24 * 60 * 60; // 90 days, §7.7
 
 export interface AuditRunRequestedEvent {
   name: "audit.run.requested";
@@ -75,6 +80,27 @@ export const auditRunRequested = inngest.createFunction(
         markCompleted,
         markFailed,
         setAuditPlanMap,
+        generateAndStorePdf: async (args) => {
+          const buffer = await generateAuditPdf({
+            workspaceDisplayName: args.workspaceDisplayName,
+            scanAt: args.scanAt,
+            stripeAccountIdLast4: args.stripeAccountIdLast4,
+            csvProvided: args.csvProvided,
+            findings: args.findings,
+            findingsCount: args.findingsCount,
+            totalLeakageCents: args.totalLeakageCents,
+            partialErrors: args.partialErrors,
+          });
+          const upload = await uploadPdf(
+            args.workspaceId,
+            args.auditRunId,
+            buffer,
+          );
+          const expiresAt = new Date(
+            args.scanAt.getTime() + PDF_SIGNED_URL_TTL_SECONDS * 1000,
+          );
+          await setAuditRunPdf(args.auditRunId, upload.path, expiresAt);
+        },
       });
     });
   },

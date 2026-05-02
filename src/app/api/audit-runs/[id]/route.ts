@@ -6,12 +6,20 @@ import { eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { auditRuns } from "@/lib/db/schema";
 import { AuditRunId } from "@/lib/types/brand";
+import { getPdfSignedUrl } from "@/lib/storage/pdf";
+import { describeError } from "@/lib/errors/describe";
+import { loggerSafe } from "@/lib/log/safe";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// Mint short-lived URLs per request — Supabase signs locally so this is
+// cheap, and avoids surfacing a long-lived URL the user might bookmark
+// (the persisted blob ref + 90d expiry stay on the row).
+const POLL_SIGNED_URL_TTL_SECONDS = 5 * 60;
 
 export async function GET(
   _req: NextRequest,
@@ -46,6 +54,25 @@ export async function GET(
     return Response.json({ error: { code: "not_found" } }, { status: 404 });
   }
 
+  let pdfDownloadUrl: string | null = null;
+  if (row.pdfBlobRef !== null) {
+    try {
+      pdfDownloadUrl = await getPdfSignedUrl(
+        row.pdfBlobRef,
+        POLL_SIGNED_URL_TTL_SECONDS,
+      );
+    } catch (err) {
+      // Don't fail the poll over a transient signed-URL miss. The next tick
+      // will retry; the row still says hasPdf=true so the UI can show
+      // "PDF ready, refresh to download".
+      // eslint-disable-next-line no-console
+      console.warn(
+        "[audit-runs/get] getPdfSignedUrl failed",
+        loggerSafe({ id, error: describeError(err) }),
+      );
+    }
+  }
+
   // Cache-Control: never cache. The polling client expects a fresh read each
   // tick; an intermediate cache would freeze the status at "running".
   return Response.json(
@@ -54,6 +81,7 @@ export async function GET(
       findingsCount: row.findingsCount,
       totalLeakageCents: row.totalLeakageCents,
       hasPdf: row.pdfBlobRef !== null,
+      pdfDownloadUrl,
       partialErrors: row.partialErrors,
       errorMessage: row.errorMessage,
       createdAt: row.createdAt,

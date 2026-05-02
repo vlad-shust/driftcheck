@@ -27,6 +27,10 @@ export async function loadContext(auditRunId: AuditRunId): Promise<{
   auditId: AuditId;
   encryptedStripeKey: string;
   csvBlobRef: string | null;
+  /** PDF cover surfaces this; null when the workspace was never named. */
+  workspaceDisplayName: string | null;
+  /** Last-4 of the Stripe account id for the PDF cover (`acct_…lAst4`). */
+  stripeAccountIdLast4: string;
 }> {
   const db = getDb();
   const rows = await db
@@ -35,6 +39,8 @@ export async function loadContext(auditRunId: AuditRunId): Promise<{
       auditId: audits.id,
       encryptedStripeKey: workspaces.stripeKeyEncrypted,
       csvBlobRef: audits.csvBlobRef,
+      workspaceDisplayName: workspaces.displayName,
+      stripeAccountId: workspaces.stripeAccountId,
     })
     .from(auditRuns)
     .innerJoin(audits, eq(audits.id, auditRuns.auditId))
@@ -46,12 +52,39 @@ export async function loadContext(auditRunId: AuditRunId): Promise<{
   if (!row.encryptedStripeKey) {
     throw new Error("workspace has no encrypted Stripe key on file");
   }
+  const acct = row.stripeAccountId ?? "";
   return {
     workspaceId: toWorkspaceId(row.workspaceId),
     auditId: AuditId(row.auditId),
     encryptedStripeKey: row.encryptedStripeKey,
     csvBlobRef: row.csvBlobRef,
+    workspaceDisplayName: row.workspaceDisplayName,
+    stripeAccountIdLast4: acct.slice(-4) || "????",
   };
+}
+
+/**
+ * Persist the post-PDF-gen state onto the audit_run row: blob ref + the
+ * URL-expiry timestamp (the URL itself is minted on demand by the polling
+ * endpoint via `getPdfSignedUrl`, since signed URLs are signed locally
+ * and persisting them would only add a row to invalidate when they
+ * rotate).
+ */
+export async function setAuditRunPdf(
+  auditRunId: AuditRunId,
+  pdfBlobRef: string,
+  signedUrlExpiresAt: Date,
+): Promise<boolean> {
+  const db = getDb();
+  const rows = await db
+    .update(auditRuns)
+    .set({
+      pdfBlobRef,
+      pdfSignedUrlExpiresAt: signedUrlExpiresAt,
+    })
+    .where(eq(auditRuns.id, auditRunId))
+    .returning({ id: auditRuns.id });
+  return rows.length === 1;
 }
 
 /**

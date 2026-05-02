@@ -15,6 +15,8 @@ interface RunSnapshot {
   findingsCount: number;
   totalLeakageCents: number;
   hasPdf: boolean;
+  /** Short-lived signed URL minted per poll. May be null in dev (no Supabase). */
+  pdfDownloadUrl: string | null;
   partialErrors: string[] | null;
   errorMessage: string | null;
   createdAt: string;
@@ -198,9 +200,23 @@ function StatusView({ state }: { state: FetchState }): React.ReactNode {
       </p>
 
       <div className="mt-6 rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
-        {snapshot.hasPdf ? (
+        {snapshot.hasPdf && snapshot.pdfDownloadUrl ? (
+          <p className="flex flex-wrap items-center gap-3">
+            <span>Your branded PDF is ready.</span>
+            <a
+              href={snapshot.pdfDownloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rounded-md px-3 py-1.5 text-sm font-medium text-white"
+              style={{ backgroundColor: BRAND_COLOR }}
+            >
+              Download PDF
+            </a>
+          </p>
+        ) : snapshot.hasPdf ? (
           <p>
-            Your branded PDF is ready — check your email for the download link.
+            Your PDF is ready but the download link couldn&rsquo;t be minted
+            this tick — refresh in a moment.
           </p>
         ) : (
           <p>

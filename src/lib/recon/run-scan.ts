@@ -42,6 +42,8 @@ export interface RunScanDeps {
     auditId: AuditId;
     encryptedStripeKey: string;
     csvBlobRef: string | null;
+    workspaceDisplayName: string | null;
+    stripeAccountIdLast4: string;
   }>;
   decryptKey: (cipher: string) => Promise<string>;
   /** Download + decrypt + parse + index. Returns null only if blobRef is null. */
@@ -81,6 +83,24 @@ export interface RunScanDeps {
   markFailed: (auditRunId: AuditRunId, errorMessage: string) => Promise<void>;
   /** D4: persists the auto-derived plan_code → price_id map onto the audit row. Returns false if no row matched. */
   setAuditPlanMap: (auditId: AuditId, map: Record<string, PriceId>) => Promise<boolean>;
+  /**
+   * Best-effort PDF generation step. Runs after markCompleted; failures are
+   * logged but never fail the audit (same swallow-errors pattern as
+   * setAuditPlanMap). Implementations: generate via Playwright, upload to
+   * Supabase Storage, persist `pdf_blob_ref` + expiry on the audit_runs row.
+   */
+  generateAndStorePdf?: (args: {
+    workspaceId: WorkspaceId;
+    auditRunId: AuditRunId;
+    workspaceDisplayName: string | null;
+    stripeAccountIdLast4: string;
+    csvProvided: boolean;
+    scanAt: Date;
+    findings: readonly Finding[];
+    findingsCount: number;
+    totalLeakageCents: number;
+    partialErrors: string[] | null;
+  }) => Promise<void>;
   now?: () => Date;
 }
 
@@ -109,12 +129,16 @@ export async function runScan(
   let auditId: AuditId;
   let apiKey: string;
   let csvBlobRef: string | null;
+  let workspaceDisplayName: string | null;
+  let stripeAccountIdLast4: string;
   try {
     const ctx = await deps.loadContext(auditRunId);
     workspaceId = ctx.workspaceId;
     auditId = ctx.auditId;
     apiKey = await deps.decryptKey(ctx.encryptedStripeKey);
     csvBlobRef = ctx.csvBlobRef;
+    workspaceDisplayName = ctx.workspaceDisplayName;
+    stripeAccountIdLast4 = ctx.stripeAccountIdLast4;
   } catch (err) {
     const msg = describeError(err);
     await safeMark(deps.markFailed, auditRunId, msg);
@@ -293,6 +317,34 @@ export async function runScan(
         // eslint-disable-next-line no-console
         console.warn(
           "[runScan] setAuditPlanMap threw post-markCompleted",
+          loggerSafe({ auditRunId, error: describeError(err) }),
+        );
+      }
+    }
+
+    // Best-effort PDF generation. Same swallow-errors pattern as
+    // setAuditPlanMap: a Playwright/storage hiccup must not retroactively
+    // fail an otherwise-successful audit. The status page reads
+    // pdf_blob_ref as a hint and renders a "still rendering" message
+    // until it appears.
+    if (deps.generateAndStorePdf) {
+      try {
+        await deps.generateAndStorePdf({
+          workspaceId,
+          auditRunId,
+          workspaceDisplayName,
+          stripeAccountIdLast4,
+          csvProvided: csvBlobRef !== null,
+          scanAt,
+          findings,
+          findingsCount: findings.length,
+          totalLeakageCents,
+          partialErrors: partialErrors.length > 0 ? partialErrors : null,
+        });
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.warn(
+          "[runScan] generateAndStorePdf threw post-markCompleted",
           loggerSafe({ auditRunId, error: describeError(err) }),
         );
       }
