@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { sendEmail } from "./resend-client";
 
 const baseArgs = {
-  from: "audits@stripe-truth.example",
+  from: "audits@driftcheck.io",
   to: "founder@example.com",
   subject: "Your audit is ready",
   html: "<p>hi</p>",

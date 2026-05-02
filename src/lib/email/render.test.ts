@@ -5,7 +5,7 @@ import { pickVariant, renderAuditEmail } from "./render";
 const baseProps = {
   findingsCount: 5,
   totalLeakageCents: 49_900,
-  pdfDownloadUrl: "https://stripe-truth.example/d/x",
+  pdfDownloadUrl: "https://files.example.com/d/x",
   stripeAccountIdLast4: "1234",
 };
 

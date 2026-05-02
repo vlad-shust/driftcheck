@@ -7,7 +7,7 @@ const baseProps: AuditReadyEmailProps = {
   variant: "happy",
   findingsCount: 23,
   totalLeakageCents: 1_482_000,
-  pdfDownloadUrl: "https://stripe-truth.example/download/abc",
+  pdfDownloadUrl: "https://files.example.com/download/abc",
   stripeAccountIdLast4: "1234",
 };
 
@@ -19,7 +19,7 @@ describe("AuditReadyEmail HTML", () => {
     expect(html).toContain("23 things worth looking at");
     expect(html).toContain("Download your audit (PDF)");
     expect(html).toContain("****1234");
-    expect(html).toContain("https://stripe-truth.example/download/abc");
+    expect(html).toContain("https://files.example.com/download/abc");
     // Methodology block (happy variant only)
     expect(html).toContain("How we got the numbers");
     // No partial-errors warn
@@ -80,7 +80,7 @@ describe("AuditReadyEmail plain text", () => {
     expect(text).toContain("$14,820");
     expect(text).toContain("23 things worth looking at");
     // Download URL inlined
-    expect(text).toContain("https://stripe-truth.example/download/abc");
+    expect(text).toContain("https://files.example.com/download/abc");
     expect(text).toContain("****1234");
   });
 

@@ -9,6 +9,7 @@
 
 import { Button } from "@/components/ui/button";
 import { IntakeForm } from "./intake-form";
+import { BRAND_NAME } from "@/lib/brand";
 
 const BRAND_COLOR = "#1E3A8A"; // §7.7 single deep-blue accent
 
@@ -60,7 +61,7 @@ export default function Home(): React.ReactNode {
             className="font-semibold tracking-tight"
             style={{ color: BRAND_COLOR }}
           >
-            stripetruth.app
+            {BRAND_NAME}
           </span>
           <a
             href="#audit"

@@ -2,27 +2,23 @@
 //
 // Single source of truth for brand-identity strings used in user-visible
 // surfaces (PDF wordmark, email From/To/Subject, status page, expired-link
-// page). Routed through this file so the in-flight rename is a one-line
-// PR per constant.
+// page, intake landing, privacy + terms). Routed through this file so any
+// future rename is a one-line PR per constant.
 //
-// Iteration 13 ships with placeholder values so the rest of the pipeline
-// can land independently of the brand decision. Email send is gated on
-// RESEND_API_KEY in env (set only in prod once DNS lands). Tests rely on
-// these constants being parseable but do not assert on the placeholder
-// text.
-
-const PLACEHOLDER_DOMAIN = "stripe-truth.example";
+// Brand decision landed 2026-05-02: Driftcheck (driftcheck.io). The DOMAIN
+// is env-overridable so staging / preview deployments can use a different
+// host without forking constants.
 
 /** User-visible product name. Shown in PDF wordmark + email From display. */
-export const BRAND_NAME = "{{BRAND_TBD}}";
+export const BRAND_NAME = "Driftcheck";
 
 /** Bare domain (no scheme). Used to construct emails + URLs. */
-export const BRAND_DOMAIN = process.env["BRAND_DOMAIN"] ?? PLACEHOLDER_DOMAIN;
+export const BRAND_DOMAIN = process.env["BRAND_DOMAIN"] ?? "driftcheck.io";
 
 /** Canonical https URL. Used in email CTAs + expired-link page. */
 export const BRAND_URL = `https://${BRAND_DOMAIN}`;
 
-/** Reply-to address for audit emails. */
+/** Reply-to address for audit emails + general support. */
 export const SUPPORT_EMAIL = `support@${BRAND_DOMAIN}`;
 
 /** From-address for audit emails. */

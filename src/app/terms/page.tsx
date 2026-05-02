@@ -1,9 +1,12 @@
 // src/app/terms/page.tsx — minimal terms of service.
 
+import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+
 const BRAND_COLOR = "#1E3A8A";
+const HELLO_EMAIL = `hello@${BRAND_DOMAIN}`;
 
 export const metadata = {
-  title: "Terms — stripetruth.app",
+  title: `Terms — ${BRAND_NAME}`,
 };
 
 export default function Terms(): React.ReactNode {
@@ -16,7 +19,7 @@ export default function Terms(): React.ReactNode {
             className="font-semibold tracking-tight"
             style={{ color: BRAND_COLOR }}
           >
-            stripetruth.app
+            {BRAND_NAME}
           </a>
           <a
             href="/"
@@ -38,7 +41,7 @@ export default function Terms(): React.ReactNode {
             What we provide
           </h2>
           <p className="mt-3">
-            stripetruth.app reads your Stripe data via a restricted, read-only
+            {BRAND_NAME} reads your Stripe data via a restricted, read-only
             key you supply, optionally cross-references it with your own
             application-DB CSV, and produces a report (the &ldquo;Stripe Leak
             Audit&rdquo;) of webhook delivery failures, subscription state
@@ -56,7 +59,7 @@ export default function Terms(): React.ReactNode {
               the key belongs to.
             </li>
             <li>
-              You won&rsquo;t use stripetruth to attempt to compromise,
+              You won&rsquo;t use {BRAND_NAME} to attempt to compromise,
               fingerprint, or attack any third party&rsquo;s Stripe account.
             </li>
             <li>
@@ -90,7 +93,7 @@ export default function Terms(): React.ReactNode {
             Liability
           </h2>
           <p className="mt-3">
-            We&rsquo;re a small team. We provide stripetruth on an
+            We&rsquo;re a small team. We provide {BRAND_NAME} on an
             &ldquo;as-is&rdquo; basis and our liability is capped at the
             amount you&rsquo;ve paid us in the prior twelve months (which is
             $0 for free-audit users). Specifically, we&rsquo;re not liable for
@@ -105,10 +108,10 @@ export default function Terms(): React.ReactNode {
           <p className="mt-3">
             Questions:{" "}
             <a
-              href="mailto:hello@stripetruth.app"
+              href={`mailto:${HELLO_EMAIL}`}
               className="text-slate-900 underline"
             >
-              hello@stripetruth.app
+              {HELLO_EMAIL}
             </a>
             .
           </p>
@@ -118,7 +121,7 @@ export default function Terms(): React.ReactNode {
       <footer className="border-t border-slate-200 bg-white py-10 text-sm text-slate-500">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6">
           <a href="/" className="hover:underline">
-            ← Back to stripetruth.app
+            ← Back to {BRAND_NAME}
           </a>
           <div className="flex gap-6">
             <a href="/privacy" className="hover:underline">

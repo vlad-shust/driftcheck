@@ -84,9 +84,13 @@ npm run seed         # insert one fake workspace row
 - **PDF + email:** shipped this iteration — top-5, per-finding deep-link
   pages (3 variants), CTA upgrade page, react-email pipeline via Resend.
   Inngest function is **3 explicit steps** (recon → pdf → email).
-- **Brand block:** `{{BRAND_TBD}}` placeholder live; rename + DNS for the
-  new domain unblocks live email send. ETA 24-48h from 2026-05-02. Brand
-  decision is also coupled with the planned website redesign.
+- **Brand:** **Driftcheck** (`driftcheck.io`). Renamed from stripetruth.app
+  on 2026-05-02. All user-visible strings route through `src/lib/brand.ts`
+  — `BRAND_NAME`, `BRAND_DOMAIN`, `BRAND_URL`, `SUPPORT_EMAIL`,
+  `AUDITS_FROM_EMAIL`. `BRAND_DOMAIN` env-overridable for staging.
+- **Email send:** code-complete and gated on `RESEND_API_KEY` + DNS
+  (SPF/DKIM/DMARC) for `driftcheck.io`. Set those in prod and email
+  delivery flips on.
 - **Tests:** 300 passing (vitest).
 - **DB:** migrations `0000_initial`, `0001_workspace_unique`,
   `0002_audit_run_partial_errors` all applied to Supabase (verified

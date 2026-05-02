@@ -18,4 +18,4 @@ export interface AuditRunRequestedEvent {
   };
 }
 
-export const inngest = new Inngest({ id: "stripetruth" });
+export const inngest = new Inngest({ id: "driftcheck" });

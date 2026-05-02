@@ -2,6 +2,7 @@
 // Server shell renders the chrome; AuditStatus is the client polling island.
 
 import { AuditStatus } from "./audit-status";
+import { BRAND_NAME } from "@/lib/brand";
 
 const BRAND_COLOR = "#1E3A8A";
 
@@ -21,7 +22,7 @@ export default async function AuditStatusPage({
             className="font-semibold tracking-tight"
             style={{ color: BRAND_COLOR }}
           >
-            stripetruth.app
+            {BRAND_NAME}
           </a>
           <a
             href="/"

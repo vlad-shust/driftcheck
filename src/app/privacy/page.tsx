@@ -1,9 +1,12 @@
 // src/app/privacy/page.tsx — single-page privacy policy per §7.9.
 
+import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+
 const BRAND_COLOR = "#1E3A8A";
+const PRIVACY_EMAIL = `privacy@${BRAND_DOMAIN}`;
 
 export const metadata = {
-  title: "Privacy — stripetruth.app",
+  title: `Privacy — ${BRAND_NAME}`,
 };
 
 export default function Privacy(): React.ReactNode {
@@ -16,7 +19,7 @@ export default function Privacy(): React.ReactNode {
             className="font-semibold tracking-tight"
             style={{ color: BRAND_COLOR }}
           >
-            stripetruth.app
+            {BRAND_NAME}
           </a>
           <a
             href="/"
@@ -101,10 +104,10 @@ export default function Privacy(): React.ReactNode {
             audits will require a fresh key. To delete your workspace and
             queue the 7-day hard purge, email{" "}
             <a
-              href="mailto:privacy@stripetruth.app"
+              href={`mailto:${PRIVACY_EMAIL}`}
               className="text-slate-900 underline"
             >
-              privacy@stripetruth.app
+              {PRIVACY_EMAIL}
             </a>
             .
           </p>
@@ -115,10 +118,10 @@ export default function Privacy(): React.ReactNode {
           <p className="mt-3">
             Questions about this policy or about how we handle your data:{" "}
             <a
-              href="mailto:privacy@stripetruth.app"
+              href={`mailto:${PRIVACY_EMAIL}`}
               className="text-slate-900 underline"
             >
-              privacy@stripetruth.app
+              {PRIVACY_EMAIL}
             </a>
             .
           </p>
@@ -128,7 +131,7 @@ export default function Privacy(): React.ReactNode {
       <footer className="border-t border-slate-200 bg-white py-10 text-sm text-slate-500">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6">
           <a href="/" className="hover:underline">
-            ← Back to stripetruth.app
+            ← Back to {BRAND_NAME}
           </a>
           <div className="flex gap-6">
             <a href="/terms" className="hover:underline">
