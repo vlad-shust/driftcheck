@@ -8,7 +8,7 @@ import {
   type Finding,
   type StripeSubscription,
 } from "../types";
-import { CHURN_PROBS } from "../heuristics";
+import { LEAKAGE_PROBS } from "../heuristics";
 
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
@@ -50,7 +50,7 @@ export function detectD7(input: D7Input): D7Output {
           : "current_period_end";
 
       const mrrCents = csvRow.mrrCents ?? 0;
-      const dollarImpactCents = Math.round(mrrCents * CHURN_PROBS.periodDrift);
+      const dollarImpactCents = Math.round(mrrCents * LEAKAGE_PROBS.periodDrift);
 
       findings.push({
         workspaceId: input.workspaceId,

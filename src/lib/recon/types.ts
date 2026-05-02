@@ -119,10 +119,13 @@ export interface StripeSubscription {
   trial_end?: number | null;
   /**
    * Subscription items. Stripe Basil 2025-03-31+ moves billing periods
-   * here. Only the fields D7 needs are modeled.
+   * here. D7 reads `current_period_end`; D4 reads `price.id`.
    */
   items?: {
-    data: Array<{ current_period_end?: number }>;
+    data: Array<{
+      current_period_end?: number;
+      price?: { id: string };
+    }>;
   };
 }
 

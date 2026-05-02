@@ -16,6 +16,7 @@ import {
   markFailed,
   markRunning,
   persistFindings,
+  setAuditPlanMap,
 } from "@/lib/recon/db-adapters";
 import { AuditRunId } from "@/lib/types/brand";
 import type { AuditId, WorkspaceId } from "@/lib/types/brand";
@@ -73,6 +74,7 @@ export const auditRunRequested = inngest.createFunction(
         persistFindings,
         markCompleted,
         markFailed,
+        setAuditPlanMap,
       });
     });
   },

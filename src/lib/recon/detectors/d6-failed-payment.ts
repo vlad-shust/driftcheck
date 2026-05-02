@@ -8,7 +8,7 @@ import {
   type Finding,
   type StripeSubscription,
 } from "../types";
-import { CHURN_PROBS } from "../heuristics";
+import { LEAKAGE_PROBS } from "../heuristics";
 
 const FAILED_SUB_STATUSES: ReadonlySet<StripeSubscription["status"]> = new Set([
   "past_due",
@@ -48,7 +48,7 @@ export function detectD6(input: D6Input): D6Output {
       // identity when CSV pricing changes between scans, breaking ack flow.
 
       const mrrCents = csvRow.mrrCents ?? 0;
-      const dollarImpactCents = Math.round(mrrCents * CHURN_PROBS.pastDue);
+      const dollarImpactCents = Math.round(mrrCents * LEAKAGE_PROBS.pastDue);
 
       findings.push({
         workspaceId: input.workspaceId,

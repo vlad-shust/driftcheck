@@ -2,7 +2,12 @@
 //
 // Detector run order pinned (§7.4): D2 → D5 → D3 → D6 → D7 → D4 → D1.
 
-import type { AuditRunId, WorkspaceId } from "@/lib/types/brand";
+import type {
+  AuditId,
+  AuditRunId,
+  PriceId,
+  WorkspaceId,
+} from "@/lib/types/brand";
 import type {
   Finding,
   StripeEvent,
@@ -21,6 +26,8 @@ import {
 import { detectD3 } from "./detectors/d3-subscription-state";
 import { detectD6 } from "./detectors/d6-failed-payment";
 import { detectD7 } from "./detectors/d7-period-end-drift";
+import { detectD4 } from "./detectors/d4-plan-price";
+import { derivePlanMap } from "./plan-map";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
 import { computeTotalLeakageCents } from "./leakage";
@@ -31,6 +38,7 @@ const NINETY_DAYS_SECONDS = 90 * 24 * 60 * 60;
 export interface RunScanDeps {
   loadContext: (auditRunId: AuditRunId) => Promise<{
     workspaceId: WorkspaceId;
+    auditId: AuditId;
     encryptedStripeKey: string;
     csvBlobRef: string | null;
   }>;
@@ -70,6 +78,8 @@ export interface RunScanDeps {
     },
   ) => Promise<void>;
   markFailed: (auditRunId: AuditRunId, errorMessage: string) => Promise<void>;
+  /** D4: persists the auto-derived plan_code → price_id map onto the audit row. Returns false if no row matched. */
+  setAuditPlanMap: (auditId: AuditId, map: Record<string, PriceId>) => Promise<boolean>;
   now?: () => Date;
 }
 
@@ -95,11 +105,13 @@ export async function runScan(
   const scanAt = now();
 
   let workspaceId: WorkspaceId;
+  let auditId: AuditId;
   let apiKey: string;
   let csvBlobRef: string | null;
   try {
     const ctx = await deps.loadContext(auditRunId);
     workspaceId = ctx.workspaceId;
+    auditId = ctx.auditId;
     apiKey = await deps.decryptKey(ctx.encryptedStripeKey);
     csvBlobRef = ctx.csvBlobRef;
   } catch (err) {
@@ -176,6 +188,7 @@ export async function runScan(
 
     const d2 = detectD2({ workspaceId, auditRunId, endpoints, events, scanAt });
     const findings: Finding[] = [...d2.findings];
+    let planMap: Record<string, PriceId> = {};
 
     // D5/D3/D6/D7 require CSV + invoices/subs. Skip silently on partial
     // failure — D2 still produces findings, audit still completes.
@@ -222,6 +235,16 @@ export async function runScan(
         indexedCsv,
       });
       findings.push(...d7.findings);
+
+      planMap = derivePlanMap(indexedCsv, subscriptions);
+      const d4 = detectD4({
+        workspaceId,
+        auditRunId,
+        subscriptions,
+        indexedCsv,
+        planMap,
+      });
+      findings.push(...d4.findings);
     }
 
     const totalLeakageCents = computeTotalLeakageCents(findings);
@@ -239,6 +262,28 @@ export async function runScan(
       totalLeakageCents,
       partialErrors: partialErrors.length > 0 ? partialErrors : null,
     });
+
+    // Best-effort side-cache: a transient DB error here must not retroactively
+    // fail an otherwise-successful run, so we run after markCompleted and
+    // swallow the throw.
+    if (Object.keys(planMap).length > 0) {
+      try {
+        const ok = await deps.setAuditPlanMap(auditId, planMap);
+        if (!ok) {
+          // eslint-disable-next-line no-console
+          console.warn(
+            "[runScan] setAuditPlanMap matched 0 rows",
+            loggerSafe({ auditRunId, auditId }),
+          );
+        }
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.warn(
+          "[runScan] setAuditPlanMap threw post-markCompleted",
+          loggerSafe({ auditRunId, error: describeError(err) }),
+        );
+      }
+    }
 
     return {
       ok: true,

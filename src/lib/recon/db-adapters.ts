@@ -11,10 +11,11 @@ import {
   workspaces,
 } from "@/lib/db/schema";
 import {
+  AuditId,
   WorkspaceId as toWorkspaceId,
   WebhookEndpointId as toWebhookEndpointId,
 } from "@/lib/types/brand";
-import type { AuditRunId } from "@/lib/types/brand";
+import type { AuditRunId, PriceId } from "@/lib/types/brand";
 import type { Finding, StripeWebhookEndpoint } from "./types";
 import { buildIndexedCsv, type IndexedCsv } from "./csv-index";
 import { loadCsvFromStorage } from "@/lib/csv/from-storage";
@@ -23,6 +24,7 @@ import { parseCsv } from "@/lib/csv/parser";
 
 export async function loadContext(auditRunId: AuditRunId): Promise<{
   workspaceId: ReturnType<typeof toWorkspaceId>;
+  auditId: AuditId;
   encryptedStripeKey: string;
   csvBlobRef: string | null;
 }> {
@@ -30,6 +32,7 @@ export async function loadContext(auditRunId: AuditRunId): Promise<{
   const rows = await db
     .select({
       workspaceId: workspaces.id,
+      auditId: audits.id,
       encryptedStripeKey: workspaces.stripeKeyEncrypted,
       csvBlobRef: audits.csvBlobRef,
     })
@@ -45,9 +48,29 @@ export async function loadContext(auditRunId: AuditRunId): Promise<{
   }
   return {
     workspaceId: toWorkspaceId(row.workspaceId),
+    auditId: AuditId(row.auditId),
     encryptedStripeKey: row.encryptedStripeKey,
     csvBlobRef: row.csvBlobRef,
   };
+}
+
+/**
+ * D4: persist the auto-derived plan_code → price_id map onto the audit row.
+ * Returns true if a row was updated; false if the auditId matched no row
+ * (typo, race-against-deletion, or the row was hard-deleted between
+ * loadContext and now). Mirrors `markRunning`'s boolean-return pattern.
+ */
+export async function setAuditPlanMap(
+  auditId: AuditId,
+  map: Record<string, PriceId>,
+): Promise<boolean> {
+  const db = getDb();
+  const rows = await db
+    .update(audits)
+    .set({ planCodeToPriceIdMap: map })
+    .where(eq(audits.id, auditId))
+    .returning({ id: audits.id });
+  return rows.length === 1;
 }
 
 /** Throws on download/decrypt/parse failure. */

@@ -1,7 +1,7 @@
 // src/lib/recon/run-scan.test.ts
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { runScan, type RunScanDeps } from "./run-scan";
-import { AuditRunId, WorkspaceId } from "@/lib/types/brand";
+import { AuditId, AuditRunId, WorkspaceId } from "@/lib/types/brand";
 import type {
   Finding,
   StripeEvent,
@@ -14,6 +14,7 @@ import type { ParsedRow } from "@/lib/csv/parser";
 
 const RUN = AuditRunId("run_t");
 const WS = WorkspaceId("ws_t");
+const AUDIT = AuditId("audit_t");
 
 function endpoint(id: string): StripeWebhookEndpoint {
   return {
@@ -110,6 +111,7 @@ function makeDeps(overrides: DepOverrides = {}): RunScanDeps {
       overrides.loadContext ??
       vi.fn().mockResolvedValue({
         workspaceId: WS,
+        auditId: AUDIT,
         encryptedStripeKey: "ENCRYPTED",
         csvBlobRef: overrides.csvBlobRef ?? null,
       }),
@@ -137,6 +139,8 @@ function makeDeps(overrides: DepOverrides = {}): RunScanDeps {
     markCompleted:
       overrides.markCompleted ?? vi.fn().mockResolvedValue(undefined),
     markFailed: overrides.markFailed ?? vi.fn().mockResolvedValue(undefined),
+    setAuditPlanMap:
+      overrides.setAuditPlanMap ?? vi.fn().mockResolvedValue(true),
     now: () => scanAt,
   };
 }
@@ -784,5 +788,210 @@ describe("runScan", () => {
     expect(out.ok).toBe(false);
     expect(failed).toHaveBeenCalled();
     expect(completed).not.toHaveBeenCalled();
+  });
+
+  // ── D4-specific cases ────────────────────────────────────────────────────
+
+  it("runs D4 end-to-end: derives plan map and emits high finding for the off-plan sub", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const setMap = vi.fn().mockResolvedValue(undefined);
+    // 3 customers on plan_code=pro: 2 on price_pro, 1 on price_legacy.
+    // Modal share = 2/3 ≈ 0.67, BELOW threshold (0.70). Need 4 to clear it.
+    // Use 4 customers: 3 price_pro + 1 price_legacy → modal share 0.75.
+    const proRows = ["a", "b", "c", "d"].map((id) =>
+      row({
+        externalCustomerId: `cus_${id}`,
+        email: `${id}@x.io`,
+        planCode: "pro",
+        status: "active",
+        mrrCents: 2900,
+      }),
+    );
+    const subs: StripeSubscription[] = [
+      {
+        id: "sub_a",
+        status: "active",
+        customer: { id: "cus_a", email: "a@x.io" },
+        created: 1735689600,
+        items: { data: [{ price: { id: "price_pro" } }] },
+      },
+      {
+        id: "sub_b",
+        status: "active",
+        customer: { id: "cus_b", email: "b@x.io" },
+        created: 1735689600,
+        items: { data: [{ price: { id: "price_pro" } }] },
+      },
+      {
+        id: "sub_c",
+        status: "active",
+        customer: { id: "cus_c", email: "c@x.io" },
+        created: 1735689600,
+        items: { data: [{ price: { id: "price_pro" } }] },
+      },
+      // The drift case: cus_d on plan_code=pro but Stripe billed against legacy.
+      {
+        id: "sub_d",
+        status: "active",
+        customer: { id: "cus_d", email: "d@x.io" },
+        created: 1735689600,
+        items: { data: [{ price: { id: "price_legacy" } }] },
+      },
+    ];
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: proRows,
+      subscriptionsCreated: subs,
+      persistFindings: persist,
+      setAuditPlanMap: setMap.mockResolvedValue(true),
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    const findings = persist.mock.calls[0]?.[0].findings;
+    const d4 = findings.find((f: { category: string }) => f.category === "D4");
+    expect(d4).toBeDefined();
+    expect(d4.severity).toBe("high");
+    expect(d4.stripeObjectId).toBe("sub_d");
+    expect(d4.csvRowExternalId).toBe("cus_d");
+    // 2900 * 0.10 = 290
+    expect(d4.dollarImpactCents).toBe(290);
+    // Map persisted with the modal pro → price_pro mapping.
+    expect(setMap).toHaveBeenCalledOnce();
+    expect(setMap.mock.calls[0]?.[0]).toBe(AUDIT);
+    expect(setMap.mock.calls[0]?.[1]).toEqual({ pro: "price_pro" });
+  });
+
+  it("D4 silent when sample <3 → setAuditPlanMap not called, no findings", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const setMap = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({ externalCustomerId: "cus_a", email: "a@x.io", planCode: "pro" }),
+        row({ externalCustomerId: "cus_b", email: "b@x.io", planCode: "pro" }),
+      ],
+      subscriptionsCreated: [
+        {
+          id: "sub_a",
+          status: "active",
+          customer: { id: "cus_a", email: "a@x.io" },
+          created: 1735689600,
+          items: { data: [{ price: { id: "price_pro" } }] },
+        },
+        {
+          id: "sub_b",
+          status: "active",
+          customer: { id: "cus_b", email: "b@x.io" },
+          created: 1735689600,
+          items: { data: [{ price: { id: "price_legacy" } }] },
+        },
+      ],
+      persistFindings: persist,
+      setAuditPlanMap: setMap,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    const findings = persist.mock.calls[0]?.[0].findings;
+    expect(findings.every((f: { category: string }) => f.category !== "D4")).toBe(true);
+    expect(setMap).not.toHaveBeenCalled();
+  });
+
+  it("C1: setAuditPlanMap fires AFTER persistFindings + markCompleted", async () => {
+    // Regression guard for C1: a transient DB error on the plan-map write
+    // should not be able to discard findings from an otherwise-successful
+    // run. Ordering is the lock.
+    const callOrder: string[] = [];
+    const persist = vi
+      .fn()
+      .mockImplementation(async () => {
+        callOrder.push("persistFindings");
+      });
+    const completed = vi
+      .fn()
+      .mockImplementation(async () => {
+        callOrder.push("markCompleted");
+      });
+    const setMap = vi.fn().mockImplementation(async () => {
+      callOrder.push("setAuditPlanMap");
+      return true;
+    });
+    const subs: StripeSubscription[] = ["a", "b", "c", "d"].map((id) => ({
+      id: `sub_${id}`,
+      status: "active",
+      customer: { id: `cus_${id}`, email: `${id}@x.io` },
+      created: 1735689600,
+      items: { data: [{ price: { id: "price_pro" } }] },
+    }));
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: ["a", "b", "c", "d"].map((id) =>
+        row({ externalCustomerId: `cus_${id}`, email: `${id}@x.io`, planCode: "pro" }),
+      ),
+      subscriptionsCreated: subs,
+      persistFindings: persist,
+      markCompleted: completed,
+      setAuditPlanMap: setMap,
+    });
+    await runScan(RUN, deps);
+    const persistIdx = callOrder.indexOf("persistFindings");
+    const completedIdx = callOrder.indexOf("markCompleted");
+    const setMapIdx = callOrder.indexOf("setAuditPlanMap");
+    expect(persistIdx).toBeGreaterThanOrEqual(0);
+    expect(completedIdx).toBeGreaterThan(persistIdx);
+    expect(setMapIdx).toBeGreaterThan(completedIdx);
+  });
+
+  it("C1: persistFindings throwing does NOT trigger setAuditPlanMap", async () => {
+    const setMap = vi.fn().mockResolvedValue(true);
+    const failed = vi.fn().mockResolvedValue(undefined);
+    const subs: StripeSubscription[] = ["a", "b", "c"].map((id) => ({
+      id: `sub_${id}`,
+      status: "active",
+      customer: { id: `cus_${id}`, email: `${id}@x.io` },
+      created: 1735689600,
+      items: { data: [{ price: { id: "price_pro" } }] },
+    }));
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: ["a", "b", "c"].map((id) =>
+        row({ externalCustomerId: `cus_${id}`, email: `${id}@x.io`, planCode: "pro" }),
+      ),
+      subscriptionsCreated: subs,
+      persistFindings: vi.fn().mockRejectedValue(new Error("DB write failed")),
+      markFailed: failed,
+      setAuditPlanMap: setMap,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(false);
+    expect(failed).toHaveBeenCalled();
+    expect(setMap).not.toHaveBeenCalled();
+  });
+
+  it("C1: setAuditPlanMap throwing post-completion does NOT mark audit failed", async () => {
+    // Logged-only side cache: if the map write fails after markCompleted,
+    // the audit stays completed — we just don't have the inferred map.
+    const completed = vi.fn().mockResolvedValue(undefined);
+    const failed = vi.fn().mockResolvedValue(undefined);
+    const subs: StripeSubscription[] = ["a", "b", "c"].map((id) => ({
+      id: `sub_${id}`,
+      status: "active",
+      customer: { id: `cus_${id}`, email: `${id}@x.io` },
+      created: 1735689600,
+      items: { data: [{ price: { id: "price_pro" } }] },
+    }));
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: ["a", "b", "c"].map((id) =>
+        row({ externalCustomerId: `cus_${id}`, email: `${id}@x.io`, planCode: "pro" }),
+      ),
+      subscriptionsCreated: subs,
+      markCompleted: completed,
+      markFailed: failed,
+      setAuditPlanMap: vi.fn().mockRejectedValue(new Error("setAuditPlanMap exploded")),
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    expect(completed).toHaveBeenCalledOnce();
+    expect(failed).not.toHaveBeenCalled();
   });
 });
