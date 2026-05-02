@@ -95,6 +95,7 @@ export default function Home(): React.ReactNode {
         <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
           <Button
             render={<a href="#audit" />}
+            nativeButton={false}
             size="lg"
             style={{ backgroundColor: BRAND_COLOR }}
             className="text-white hover:opacity-90"
