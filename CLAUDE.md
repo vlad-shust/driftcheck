@@ -78,12 +78,16 @@ npm run seed         # insert one fake workspace row
 
 `D8 metered-usage drift` deferred to V1.5.
 
-## Current state (as of iteration 12)
+## Current state (as of iteration 13)
 
-- **Engine:** 7/7 detectors wired end-to-end. V1 detector coverage is complete;
-  next gating work is PDF rendering (Playwright on Railway) and the email
-  handoff.
-- **Tests:** 236 passing (vitest).
+- **Engine:** 7/7 detectors wired end-to-end. V1 detector coverage is complete.
+- **PDF + email:** shipped this iteration — top-5, per-finding deep-link
+  pages (3 variants), CTA upgrade page, react-email pipeline via Resend.
+  Inngest function is **3 explicit steps** (recon → pdf → email).
+- **Brand block:** `{{BRAND_TBD}}` placeholder live; rename + DNS for the
+  new domain unblocks live email send. ETA 24-48h from 2026-05-02. Brand
+  decision is also coupled with the planned website redesign.
+- **Tests:** 300 passing (vitest).
 - **DB:** migrations `0000_initial`, `0001_workspace_unique`,
   `0002_audit_run_partial_errors` all applied to Supabase (verified
   2026-05-02). Schema is in sync with `src/lib/db/schema.ts`.
@@ -137,6 +141,7 @@ npm run seed         # insert one fake workspace row
 | 10 | Informational sweep (5 closed) + test gap fill: `heuristics.ts` consolidated, header trims, `parseRetryAfter` un-exported, dedupe-key stability fix (no bucketed numerics). | 193 |
 | 11 | D4 (plan/price drift). `derivePlanMap` auto-modal (≥3 sample, ≥0.70 share). mrr × 0.10. Stores derived map back to `audits.plan_code_to_price_id_map` on non-empty. | 210 |
 | 12 | D1 (webhook silent failure) — final detector. With-CSV path: 9 state-changing event types (sub.{created,updated,deleted,trial_will_end} + invoice.payment_{succeeded,failed} + customer.{created,deleted} + checkout.session.completed) joined to CSV via `findCustomer`; 3 critical cases per spec (cancelled-Stripe-but-active-app, paid-Stripe-but-no-user, trial-converted-still-flagged) + high default. Without-CSV path: per-event partial-confidence on `pending_webhooks > 0` older than 24h, severity medium. mrr × 0.30 with-CSV; 0 without. Reuses events list pulled for D2 — no new paginator. | 236 |
+| 13 | PDF top-5 + per-finding (3 variants: both-sides / no-Stripe / no-CSV) + CTA upgrade page; founder-facing finding names (drop `Dx —` prefix); `src/lib/brand.ts` constants + `src/lib/recon/finding-names.ts` exhaustive enum mapping; `src/lib/util/format-dollars.ts`. Inngest function refactored from single step to **3 explicit steps** (recon → generate-pdf → send-email) so each retries independently; `generateAndStorePdf` removed from `RunScanDeps`. Email pipeline (react-email + Resend SDK) with HTML + plain-text mirror, 3 subject variants (happy / partial / zero), idempotent on `emailed_to_user_at`, env-gated send (`RESEND_API_KEY`), Inngest native 4× retry on 5xx, no-op in test/dev. Status page drops "we'll email" copy + adds "Also sent to your inbox" tag. New `/audits/expired` static page. **Brand `{{BRAND_TBD}}`** placeholder live; rename + DNS lock are the live-send blockers. Cron + bounce webhook deferred to V1.5 (Inngest retries cover transient failures). | 300 |
 
 Iterations 2.5 / 3.5 / 4.5 were `/simplify` cleanup passes (no behavior change,
 no test count change material to history). Skipped here.
