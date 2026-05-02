@@ -7,6 +7,7 @@ import {
   auditRuns,
   audits,
   driftFindings,
+  users,
   webhookEndpointsObserved,
   workspaces,
 } from "@/lib/db/schema";
@@ -21,6 +22,127 @@ import { buildIndexedCsv, type IndexedCsv } from "./csv-index";
 import { loadCsvFromStorage } from "@/lib/csv/from-storage";
 import { downloadEncryptedCsv } from "@/lib/storage/csv";
 import { parseCsv } from "@/lib/csv/parser";
+
+/**
+ * Load everything the PDF + email steps need about a completed (or
+ * runnable-status) audit run. Read-only sibling of `loadContext` — that
+ * one is used pre-scan and returns the encrypted Stripe key + csvBlobRef;
+ * this one assumes the run has already executed and pulls workspace
+ * metadata + counts + findings rows for rendering.
+ *
+ * Returns null if the audit_run id matched no row. Call the per-step
+ * orchestrator with the union shape (it short-circuits on null).
+ */
+export async function loadAuditRunForPdf(auditRunId: AuditRunId): Promise<{
+  workspaceId: ReturnType<typeof toWorkspaceId>;
+  workspaceDisplayName: string | null;
+  stripeAccountIdLast4: string;
+  csvProvided: boolean;
+  findings: Finding[];
+  findingsCount: number;
+  totalLeakageCents: number;
+  partialErrors: string[] | null;
+  /** When the audit was kicked off — used for the PDF cover + signed-URL math. */
+  scanAt: Date;
+} | null> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      workspaceId: workspaces.id,
+      workspaceDisplayName: workspaces.displayName,
+      stripeAccountId: workspaces.stripeAccountId,
+      csvBlobRef: audits.csvBlobRef,
+      findingsCount: auditRuns.findingsCount,
+      totalLeakageCents: auditRuns.totalLeakageCents,
+      partialErrors: auditRuns.partialErrors,
+      createdAt: auditRuns.createdAt,
+    })
+    .from(auditRuns)
+    .innerJoin(audits, eq(audits.id, auditRuns.auditId))
+    .innerJoin(workspaces, eq(workspaces.id, audits.workspaceId))
+    .where(eq(auditRuns.id, auditRunId))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+
+  const findingRows = await db
+    .select()
+    .from(driftFindings)
+    .where(eq(driftFindings.auditRunId, auditRunId));
+  const findings: Finding[] = findingRows.map((f) => ({
+    workspaceId: toWorkspaceId(f.workspaceId),
+    auditRunId,
+    category: f.category,
+    severity: f.severity,
+    stripeObjectType: f.stripeObjectType,
+    stripeObjectId: f.stripeObjectId,
+    csvRowExternalId: f.csvRowExternalId,
+    stripeValue: f.stripeValue,
+    csvValue: f.csvValue,
+    dollarImpactCents: f.dollarImpactCents,
+    explanation: f.explanation ?? "",
+    dedupeKey: f.dedupeKey,
+  }));
+
+  const acct = row.stripeAccountId ?? "";
+  return {
+    workspaceId: toWorkspaceId(row.workspaceId),
+    workspaceDisplayName: row.workspaceDisplayName,
+    stripeAccountIdLast4: acct.slice(-4) || "????",
+    csvProvided: row.csvBlobRef !== null,
+    findings,
+    findingsCount: row.findingsCount,
+    totalLeakageCents: row.totalLeakageCents,
+    partialErrors: row.partialErrors,
+    scanAt: row.createdAt,
+  };
+}
+
+/**
+ * Load the data the email step needs: counts + recipient + already-sent
+ * flag + pdf blob ref. Recipient comes from the `users` row joined via
+ * `workspaces.owner_user_id` — whoever submitted the audit (the only
+ * audience in V1). Returns null if the run id matched no row.
+ */
+export async function loadAuditRunForEmail(auditRunId: AuditRunId): Promise<{
+  recipientEmail: string;
+  emailedToUserAt: Date | null;
+  findingsCount: number;
+  totalLeakageCents: number;
+  partialErrors: string[] | null;
+  stripeAccountIdLast4: string;
+  pdfBlobRef: string | null;
+} | null> {
+  const db = getDb();
+  const rows = await db
+    .select({
+      email: users.email,
+      emailedToUserAt: auditRuns.emailedToUserAt,
+      findingsCount: auditRuns.findingsCount,
+      totalLeakageCents: auditRuns.totalLeakageCents,
+      partialErrors: auditRuns.partialErrors,
+      stripeAccountId: workspaces.stripeAccountId,
+      pdfBlobRef: auditRuns.pdfBlobRef,
+    })
+    .from(auditRuns)
+    .innerJoin(audits, eq(audits.id, auditRuns.auditId))
+    .innerJoin(workspaces, eq(workspaces.id, audits.workspaceId))
+    .innerJoin(users, eq(users.id, workspaces.ownerUserId))
+    .where(eq(auditRuns.id, auditRunId))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  const acct = row.stripeAccountId ?? "";
+  return {
+    recipientEmail: row.email,
+    emailedToUserAt: row.emailedToUserAt,
+    findingsCount: row.findingsCount,
+    totalLeakageCents: row.totalLeakageCents,
+    partialErrors: row.partialErrors,
+    stripeAccountIdLast4: acct.slice(-4) || "????",
+    pdfBlobRef: row.pdfBlobRef,
+  };
+}
 
 export async function loadContext(auditRunId: AuditRunId): Promise<{
   workspaceId: ReturnType<typeof toWorkspaceId>;
@@ -82,6 +204,24 @@ export async function setAuditRunPdf(
       pdfBlobRef,
       pdfSignedUrlExpiresAt: signedUrlExpiresAt,
     })
+    .where(eq(auditRuns.id, auditRunId))
+    .returning({ id: auditRuns.id });
+  return rows.length === 1;
+}
+
+/**
+ * Stamp `audit_runs.emailed_to_user_at = now()` once the audit-ready email
+ * is delivered to Resend. Idempotent at the SQL level (re-running with the
+ * same id is a harmless no-op overwrite of the timestamp), but the email
+ * orchestrator skips re-sends when the column is already set so a retry
+ * never pushes duplicate mail. Returns true if a row was updated; false if
+ * the auditRunId matched no row (race against deletion).
+ */
+export async function markEmailSent(auditRunId: AuditRunId): Promise<boolean> {
+  const db = getDb();
+  const rows = await db
+    .update(auditRuns)
+    .set({ emailedToUserAt: new Date() })
     .where(eq(auditRuns.id, auditRunId))
     .returning({ id: auditRuns.id });
   return rows.length === 1;

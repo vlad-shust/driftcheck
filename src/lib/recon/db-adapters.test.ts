@@ -95,7 +95,7 @@ vi.mock("@/lib/db/client", () => ({
   }),
 }));
 
-import { markRunning, persistFindings } from "./db-adapters";
+import { markEmailSent, markRunning, persistFindings } from "./db-adapters";
 import { auditRuns, webhookEndpointsObserved, driftFindings } from "@/lib/db/schema";
 import { AuditRunId, WorkspaceId } from "@/lib/types/brand";
 import type { Finding, StripeWebhookEndpoint } from "./types";
@@ -239,6 +239,30 @@ describe("markRunning (idempotent pending → running)", () => {
   it("returns false when row is in a terminal state (returning yields no rows)", async () => {
     updateState.next = { rows: [] };
     const ok = await markRunning(RUN);
+    expect(ok).toBe(false);
+  });
+});
+
+describe("markEmailSent", () => {
+  beforeEach(() => {
+    updateState.calls = [];
+    updateState.next = { rows: [] };
+  });
+
+  it("stamps emailed_to_user_at = now() and returns true on update", async () => {
+    updateState.next = { rows: [{ id: RUN }] };
+    const ok = await markEmailSent(RUN);
+    expect(ok).toBe(true);
+    const call = updateState.calls.find((c) => c.table === auditRuns);
+    expect(call).toBeDefined();
+    expect(call?.set?.emailedToUserAt).toBeInstanceOf(Date);
+    // Where clause filters on the run id (exact AST shape is drizzle-internal).
+    expect(call?.whereExpr).toBeDefined();
+  });
+
+  it("returns false when no row matched", async () => {
+    updateState.next = { rows: [] };
+    const ok = await markEmailSent(RUN);
     expect(ok).toBe(false);
   });
 });

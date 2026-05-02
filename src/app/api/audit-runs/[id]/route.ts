@@ -41,6 +41,7 @@ export async function GET(
       findingsCount: auditRuns.findingsCount,
       totalLeakageCents: auditRuns.totalLeakageCents,
       pdfBlobRef: auditRuns.pdfBlobRef,
+      emailedToUserAt: auditRuns.emailedToUserAt,
       partialErrors: auditRuns.partialErrors,
       errorMessage: auditRuns.errorMessage,
       createdAt: auditRuns.createdAt,
@@ -82,6 +83,10 @@ export async function GET(
       totalLeakageCents: row.totalLeakageCents,
       hasPdf: row.pdfBlobRef !== null,
       pdfDownloadUrl,
+      // Drives the status page's "Also sent to your inbox" tag once the
+      // email step lands. Null while pending / running / between
+      // markCompleted and the email Inngest step.
+      emailedToUserAt: row.emailedToUserAt?.toISOString() ?? null,
       partialErrors: row.partialErrors,
       errorMessage: row.errorMessage,
       createdAt: row.createdAt,

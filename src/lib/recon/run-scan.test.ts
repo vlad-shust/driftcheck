@@ -143,9 +143,6 @@ function makeDeps(overrides: DepOverrides = {}): RunScanDeps {
     markFailed: overrides.markFailed ?? vi.fn().mockResolvedValue(undefined),
     setAuditPlanMap:
       overrides.setAuditPlanMap ?? vi.fn().mockResolvedValue(true),
-    ...(overrides.generateAndStorePdf
-      ? { generateAndStorePdf: overrides.generateAndStorePdf }
-      : {}),
     now: () => scanAt,
   };
 }
@@ -1068,49 +1065,5 @@ describe("runScan", () => {
     expect(d1?.stripeObjectType).toBe("invoice");
     expect(d1?.stripeObjectId).toBe("in_paid");
     expect(d1?.csvRowExternalId).toBeNull();
-  });
-
-  // ── PDF generation step (best-effort, post-completion) ──────────────────
-
-  it("PDF: generateAndStorePdf is called with workspace meta + findings after completion", async () => {
-    const scanAt = new Date("2026-04-28T12:00:00Z");
-    const completed = vi.fn().mockResolvedValue(undefined);
-    const generateAndStorePdf = vi.fn().mockResolvedValue(undefined);
-    const deps = makeDeps({
-      scanAt,
-      markCompleted: completed,
-      generateAndStorePdf,
-    });
-    const out = await runScan(RUN, deps);
-    expect(out.ok).toBe(true);
-    expect(generateAndStorePdf).toHaveBeenCalledOnce();
-    // Order: PDF gen runs after markCompleted.
-    const completedAt = completed.mock.invocationCallOrder[0]!;
-    const pdfAt = generateAndStorePdf.mock.invocationCallOrder[0]!;
-    expect(pdfAt).toBeGreaterThan(completedAt);
-    const arg = generateAndStorePdf.mock.calls[0]?.[0] as Record<string, unknown>;
-    expect(arg.auditRunId).toBe(RUN);
-    expect(arg.workspaceDisplayName).toBe("Acme Inc");
-    expect(arg.stripeAccountIdLast4).toBe("1234");
-    expect(arg.csvProvided).toBe(false);
-    expect(Array.isArray(arg.findings)).toBe(true);
-  });
-
-  it("PDF: failure in generateAndStorePdf does NOT mark the audit failed", async () => {
-    const scanAt = new Date("2026-04-28T12:00:00Z");
-    const completed = vi.fn().mockResolvedValue(undefined);
-    const failed = vi.fn().mockResolvedValue(undefined);
-    const deps = makeDeps({
-      scanAt,
-      markCompleted: completed,
-      markFailed: failed,
-      generateAndStorePdf: vi
-        .fn()
-        .mockRejectedValue(new Error("playwright launch failed")),
-    });
-    const out = await runScan(RUN, deps);
-    expect(out.ok).toBe(true);
-    expect(completed).toHaveBeenCalledOnce();
-    expect(failed).not.toHaveBeenCalled();
   });
 });

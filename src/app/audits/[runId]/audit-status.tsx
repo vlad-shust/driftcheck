@@ -17,6 +17,8 @@ interface RunSnapshot {
   hasPdf: boolean;
   /** Short-lived signed URL minted per poll. May be null in dev (no Supabase). */
   pdfDownloadUrl: string | null;
+  /** ISO timestamp when the audit-ready email was delivered to Resend; null until then. */
+  emailedToUserAt: string | null;
   partialErrors: string[] | null;
   errorMessage: string | null;
   createdAt: string;
@@ -134,9 +136,8 @@ function StatusView({ state }: { state: FetchState }): React.ReactNode {
           <Spinner /> Your Stripe Leak Audit is running.
         </h1>
         <p className="mt-4 text-slate-600">
-          Typical scan finishes in under 10 minutes. We&rsquo;ll email you a
-          PDF link as soon as it&rsquo;s ready. You can leave this tab open or
-          close it — both work.
+          Typical scan finishes in under 10 minutes. You can leave this tab
+          open or close it — the PDF lands either way.
         </p>
         <p className="mt-2 text-xs text-slate-500">
           Started {formatRelative(snapshot.createdAt)}.
@@ -201,18 +202,25 @@ function StatusView({ state }: { state: FetchState }): React.ReactNode {
 
       <div className="mt-6 rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
         {snapshot.hasPdf && snapshot.pdfDownloadUrl ? (
-          <p className="flex flex-wrap items-center gap-3">
-            <span>Your branded PDF is ready.</span>
-            <a
-              href={snapshot.pdfDownloadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="rounded-md px-3 py-1.5 text-sm font-medium text-white"
-              style={{ backgroundColor: BRAND_COLOR }}
-            >
-              Download PDF
-            </a>
-          </p>
+          <>
+            <p className="flex flex-wrap items-center gap-3">
+              <span>Your branded PDF is ready.</span>
+              <a
+                href={snapshot.pdfDownloadUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="rounded-md px-3 py-1.5 text-sm font-medium text-white"
+                style={{ backgroundColor: BRAND_COLOR }}
+              >
+                Download PDF
+              </a>
+            </p>
+            {snapshot.emailedToUserAt !== null ? (
+              <p className="mt-2 text-xs text-slate-500">
+                Also sent to your inbox.
+              </p>
+            ) : null}
+          </>
         ) : snapshot.hasPdf ? (
           <p>
             Your PDF is ready but the download link couldn&rsquo;t be minted
