@@ -165,17 +165,22 @@ describe("runScan", () => {
 
     const out = await runScan(RUN, deps);
     expect(out.ok).toBe(true);
-    expect(out.findingsCount).toBe(1);
+    // D2 high (endpoint) + D1 medium (partial-confidence on the stuck event,
+    // no-CSV path). Both detectors correctly fire on the same fixture.
+    expect(out.findingsCount).toBe(2);
     expect(deps.markRunning).toHaveBeenCalledOnce();
     expect(persist).toHaveBeenCalledOnce();
     expect(completed).toHaveBeenCalledWith(RUN, {
-      findingsCount: 1,
+      findingsCount: 2,
       totalLeakageCents: 0,
       partialErrors: null,
     });
     const persistArg = persist.mock.calls[0]?.[0];
-    expect(persistArg.findings[0].category).toBe("D2");
-    expect(persistArg.findings[0].severity).toBe("high");
+    const d2 = persistArg.findings.find((f: Finding) => f.category === "D2");
+    expect(d2?.severity).toBe("high");
+    const d1 = persistArg.findings.find((f: Finding) => f.category === "D1");
+    expect(d1?.severity).toBe("medium");
+    expect(d1?.stripeObjectType).toBe("event");
   });
 
   it("short-circuits when markRunning returns false (Inngest retry on terminal state)", async () => {
@@ -705,11 +710,14 @@ describe("runScan", () => {
     });
     const out = await runScan(RUN, deps);
     expect(out.ok).toBe(true);
-    expect(out.findingsCount).toBe(1);
+    // D2 (endpoint) + D1 partial-confidence (CSV decrypt failed → D1 falls back
+    // to the no-CSV path, which fires on the same stuck event).
+    expect(out.findingsCount).toBe(2);
     expect(out.partialErrors).toBeDefined();
     expect(out.partialErrors?.some((m) => m.startsWith("loadCsv:"))).toBe(true);
     const findings = persist.mock.calls[0]?.[0].findings;
-    expect(findings.every((f: { category: string }) => f.category === "D2")).toBe(true);
+    const cats = new Set(findings.map((f: Finding) => f.category));
+    expect(cats).toEqual(new Set(["D2", "D1"]));
     // C2: partialErrors must be persisted via markCompleted, not just returned
     // in the in-memory result. Otherwise the audit_runs row says "completed"
     // with no warning to the founder.
@@ -993,5 +1001,36 @@ describe("runScan", () => {
     expect(out.ok).toBe(true);
     expect(completed).toHaveBeenCalledOnce();
     expect(failed).not.toHaveBeenCalled();
+  });
+
+  it("D1 with CSV: invoice.payment_succeeded for an unknown customer → critical finding", async () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const events: StripeEvent[] = [
+      {
+        id: "evt_paid",
+        type: "invoice.payment_succeeded",
+        created: Math.floor(scanAt.getTime() / 1000) - 3600,
+        pending_webhooks: 0,
+        request: null,
+        data: { object: { id: "in_paid", customer: "cus_unknown" } },
+      },
+    ];
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      scanAt,
+      events,
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [row({ externalCustomerId: "cus_known", email: "known@x.io" })],
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    const findings: Finding[] = persist.mock.calls[0]?.[0].findings;
+    const d1 = findings.find((f) => f.category === "D1");
+    expect(d1).toBeDefined();
+    expect(d1?.severity).toBe("critical");
+    expect(d1?.stripeObjectType).toBe("invoice");
+    expect(d1?.stripeObjectId).toBe("in_paid");
+    expect(d1?.csvRowExternalId).toBeNull();
   });
 });

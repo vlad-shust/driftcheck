@@ -11,6 +11,8 @@ export const LEAKAGE_PROBS = {
   periodDrift: 0.2,
   /** D4: probability plan/price drift converts to refund / chargeback. */
   planDrift: 0.1,
+  /** D1: probability a silent-webhook mismatch converts to refund / churn. */
+  silentWebhook: 0.3,
 } as const;
 
 /** D4 plan_code → price_id auto-derivation thresholds (§7.4). */

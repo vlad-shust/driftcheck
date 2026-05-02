@@ -27,6 +27,7 @@ import { detectD3 } from "./detectors/d3-subscription-state";
 import { detectD6 } from "./detectors/d6-failed-payment";
 import { detectD7 } from "./detectors/d7-period-end-drift";
 import { detectD4 } from "./detectors/d4-plan-price";
+import { detectD1 } from "./detectors/d1-webhook-silent-failure";
 import { derivePlanMap } from "./plan-map";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
@@ -246,6 +247,18 @@ export async function runScan(
       });
       findings.push(...d4.findings);
     }
+
+    // D1 runs last (§7.4 order). Branches internally on CSV presence: with-CSV
+    // path joins per-event mismatches; without-CSV path emits per-event
+    // partial-confidence findings on stuck pending_webhooks.
+    const d1 = detectD1({
+      workspaceId,
+      auditRunId,
+      events,
+      indexedCsv,
+      scanAt,
+    });
+    findings.push(...d1.findings);
 
     const totalLeakageCents = computeTotalLeakageCents(findings);
 

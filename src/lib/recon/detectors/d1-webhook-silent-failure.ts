@@ -1,0 +1,380 @@
+// src/lib/recon/detectors/d1-webhook-silent-failure.ts — §7.4 D1.
+//
+// Two paths:
+//   With CSV    — for each state-changing event, derive expected post-event
+//                 CSV state and emit when CSV disagrees (or row missing where
+//                 the event implies it should exist).
+//   Without CSV — partial-confidence: events with `pending_webhooks > 0`
+//                 older than 24h are likely silent failures (per-event,
+//                 medium severity, impact 0). Complements D2's per-endpoint
+//                 view.
+
+import type { AuditRunId, WorkspaceId } from "@/lib/types/brand";
+import type { ParsedRow } from "@/lib/csv/parser";
+import type { IndexedCsv } from "../csv-index";
+import {
+  buildDedupeKey,
+  type Finding,
+  type StripeEvent,
+} from "../types";
+import { LEAKAGE_PROBS } from "../heuristics";
+
+const D1_EVENT_TYPES: ReadonlySet<string> = new Set([
+  "customer.subscription.created",
+  "customer.subscription.updated",
+  "customer.subscription.deleted",
+  "customer.subscription.trial_will_end",
+  "invoice.payment_succeeded",
+  "invoice.payment_failed",
+  "customer.created",
+  "customer.deleted",
+  "checkout.session.completed",
+]);
+
+const TWENTY_FOUR_HOURS_MS = 24 * 60 * 60 * 1000;
+
+export interface D1Input {
+  workspaceId: WorkspaceId;
+  auditRunId: AuditRunId;
+  events: readonly StripeEvent[];
+  /** Null when the audit had no CSV — switches the detector to partial-confidence mode. */
+  indexedCsv: IndexedCsv | null;
+  scanAt: Date;
+}
+
+export interface D1Output {
+  findings: Finding[];
+}
+
+export function detectD1(input: D1Input): D1Output {
+  return input.indexedCsv === null
+    ? detectWithoutCsv(input)
+    : detectWithCsv(input, input.indexedCsv);
+}
+
+// ─── With-CSV path ──────────────────────────────────────────────────────────
+
+function detectWithCsv(input: D1Input, indexedCsv: IndexedCsv): D1Output {
+  const findings: Finding[] = [];
+
+  for (const event of input.events) {
+    if (!D1_EVENT_TYPES.has(event.type)) continue;
+
+    const ref = extractCustomerRef(event);
+    // No customer reference at all means we can't join — skip silently.
+    // (Some checkout sessions have neither customer id nor customer_email
+    // for guest flows; those don't drive D1.)
+    if (ref.customerId === null && ref.customerEmail === null) continue;
+
+    const csvRows = indexedCsv.findCustomer(
+      ref.customerId ?? "",
+      ref.customerEmail,
+    );
+
+    if (csvRows.length === 0) {
+      const verdict = classifyMismatch(event, null);
+      if (verdict === null) continue;
+      findings.push(buildFinding(input, event, null, verdict, ref));
+      continue;
+    }
+
+    for (const csvRow of csvRows) {
+      const verdict = classifyMismatch(event, csvRow);
+      if (verdict === null) continue;
+      findings.push(buildFinding(input, event, csvRow, verdict, ref));
+    }
+  }
+
+  return { findings };
+}
+
+// ─── Without-CSV path ───────────────────────────────────────────────────────
+
+function detectWithoutCsv(input: D1Input): D1Output {
+  const findings: Finding[] = [];
+  const cutoffMs = input.scanAt.getTime() - TWENTY_FOUR_HOURS_MS;
+
+  for (const event of input.events) {
+    if (!D1_EVENT_TYPES.has(event.type)) continue;
+    if (event.pending_webhooks <= 0) continue;
+    const eventCreatedMs = event.created * 1000;
+    // Still inside Stripe's retry window — too fresh to flag.
+    if (eventCreatedMs > cutoffMs) continue;
+
+    const ageHours = Math.round(
+      (input.scanAt.getTime() - eventCreatedMs) / (60 * 60 * 1000),
+    );
+
+    findings.push({
+      workspaceId: input.workspaceId,
+      auditRunId: input.auditRunId,
+      category: "D1",
+      severity: "medium",
+      stripeObjectType: "event",
+      stripeObjectId: event.id,
+      csvRowExternalId: null,
+      stripeValue: {
+        eventType: event.type,
+        pendingWebhooks: event.pending_webhooks,
+        createdAt: new Date(eventCreatedMs).toISOString(),
+      },
+      csvValue: null,
+      dollarImpactCents: 0,
+      explanation: `Stripe event ${event.id} (${event.type}) still has ${event.pending_webhooks} pending webhook(s) ${ageHours}h after creation — likely silent failure. Partial confidence: no app-DB CSV provided, so we can't confirm a state mismatch.`,
+      dedupeKey: buildDedupeKey({
+        category: "D1",
+        stripeObjectId: event.id,
+        csvRowExternalId: null,
+        normalizedValuePair: "silent_failure",
+      }),
+    });
+  }
+
+  return { findings };
+}
+
+// ─── Mismatch classification ────────────────────────────────────────────────
+
+interface Verdict {
+  severity: "critical" | "high" | "medium";
+  explanation: string;
+}
+
+function classifyMismatch(
+  event: StripeEvent,
+  csvRow: ParsedRow | null,
+): Verdict | null {
+  const obj = event.data.object;
+
+  switch (event.type) {
+    case "customer.subscription.deleted": {
+      // Spec critical: cancelled-Stripe-but-active-app.
+      if (csvRow === null) return null;
+      if (csvRow.status === "canceled") return null;
+      return {
+        severity: "critical",
+        explanation: `Stripe subscription was canceled (event ${event.id}) but app DB still has ${csvRow.externalCustomerId} as ${csvRow.status}. Customer retains access while billing has stopped — refund-liability risk.`,
+      };
+    }
+
+    case "customer.subscription.created": {
+      if (csvRow === null) {
+        return {
+          severity: "high",
+          explanation: `Stripe subscription was created (event ${event.id}) but app DB has no row for this customer. Provisioning webhook likely silent.`,
+        };
+      }
+      // Row exists — V1 doesn't try to validate status here (in-flight webhooks).
+      return null;
+    }
+
+    case "customer.subscription.updated": {
+      if (csvRow === null) return null;
+      const subStatus = stringField(obj, "status");
+
+      // Spec critical: trial-converted-but-still-flagged-trial.
+      if (subStatus === "active" && csvRow.isTrial === true) {
+        return {
+          severity: "critical",
+          explanation: `Stripe subscription transitioned to active (event ${event.id}) but app DB still has ${csvRow.externalCustomerId} flagged is_trial=true. Trial converted but the conversion webhook never landed — paid features at trial price.`,
+        };
+      }
+
+      // Generic active↔canceled disagreements (D3 covers the broader steady-state
+      // case; D1 fires here on the specific event-driven mismatch).
+      if (subStatus === "active" && csvRow.status === "canceled") {
+        return {
+          severity: "high",
+          explanation: `Stripe subscription update set status=active (event ${event.id}) but app DB has ${csvRow.externalCustomerId} as canceled. Reactivation webhook likely silent.`,
+        };
+      }
+      if (subStatus === "canceled" && csvRow.status === "active") {
+        return {
+          severity: "critical",
+          explanation: `Stripe subscription update set status=canceled (event ${event.id}) but app DB has ${csvRow.externalCustomerId} as active. Customer retains access without billing.`,
+        };
+      }
+      return null;
+    }
+
+    case "customer.subscription.trial_will_end": {
+      if (csvRow === null) return null;
+      // App should know it's a trial if Stripe is sending trial_will_end.
+      if (csvRow.isTrial !== true) {
+        return {
+          severity: "medium",
+          explanation: `Stripe sent trial_will_end (event ${event.id}) for ${csvRow.externalCustomerId} but app DB doesn't flag this row as is_trial=true. The original trial-start webhook may have been silent.`,
+        };
+      }
+      return null;
+    }
+
+    case "invoice.payment_succeeded": {
+      // Spec critical: paid-Stripe-but-no-user.
+      if (csvRow === null) {
+        return {
+          severity: "critical",
+          explanation: `Stripe charged a successful payment (event ${event.id}) but app DB has no row for this customer. Paying user not provisioned — invoice.paid webhook likely silent.`,
+        };
+      }
+      if (csvRow.status === "canceled") {
+        return {
+          severity: "high",
+          explanation: `Stripe charged a successful payment (event ${event.id}) but app DB has ${csvRow.externalCustomerId} as canceled. Charged a canceled customer — refund liability.`,
+        };
+      }
+      return null;
+    }
+
+    case "invoice.payment_failed": {
+      if (csvRow === null) return null;
+      // App already knows — no finding.
+      if (csvRow.isPaymentFailed === true) return null;
+      if (csvRow.status === "active") {
+        return {
+          severity: "high",
+          explanation: `Stripe payment failed (event ${event.id}) but app DB has ${csvRow.externalCustomerId} as active without is_payment_failed flag. Dunning webhook likely silent.`,
+        };
+      }
+      return null;
+    }
+
+    case "customer.created": {
+      if (csvRow === null) {
+        return {
+          severity: "high",
+          explanation: `Stripe created customer (event ${event.id}) but app DB has no row for them. customer.created webhook likely silent.`,
+        };
+      }
+      return null;
+    }
+
+    case "customer.deleted": {
+      if (csvRow === null) return null;
+      if (csvRow.status === "canceled") return null;
+      return {
+        severity: "high",
+        explanation: `Stripe deleted customer (event ${event.id}) but app DB has ${csvRow.externalCustomerId} as ${csvRow.status}. customer.deleted webhook likely silent — orphaned app row.`,
+      };
+    }
+
+    case "checkout.session.completed": {
+      if (csvRow === null) {
+        return {
+          severity: "high",
+          explanation: `Stripe checkout session completed (event ${event.id}) but app DB has no row for this customer. Post-checkout provisioning webhook likely silent.`,
+        };
+      }
+      return null;
+    }
+
+    default:
+      return null;
+  }
+}
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+function extractCustomerRef(event: StripeEvent): {
+  customerId: string | null;
+  customerEmail: string | null;
+} {
+  const obj = event.data.object;
+
+  // Customer events: the object IS the customer.
+  if (event.type === "customer.created" || event.type === "customer.deleted") {
+    const id = stringField(obj, "id");
+    const email = stringField(obj, "email");
+    return {
+      customerId: id,
+      customerEmail: email !== null ? email.toLowerCase() : null,
+    };
+  }
+
+  // Everything else: read `customer` (id or expanded object). Checkout
+  // sessions also expose `customer_email` for guest-mode flows.
+  const cust = obj["customer"];
+  let customerId: string | null = null;
+  if (typeof cust === "string") {
+    customerId = cust;
+  } else if (cust !== null && typeof cust === "object") {
+    const inner = cust as Record<string, unknown>;
+    if (typeof inner["id"] === "string") customerId = inner["id"];
+  }
+
+  const customerEmail = stringField(obj, "customer_email");
+
+  return {
+    customerId,
+    customerEmail: customerEmail !== null ? customerEmail.toLowerCase() : null,
+  };
+}
+
+function stringField(
+  obj: Record<string, unknown>,
+  key: string,
+): string | null {
+  const v = obj[key];
+  return typeof v === "string" ? v : null;
+}
+
+function buildFinding(
+  input: D1Input,
+  event: StripeEvent,
+  csvRow: ParsedRow | null,
+  verdict: Verdict,
+  ref: { customerId: string | null; customerEmail: string | null },
+): Finding {
+  const stripeObjectId = typeof event.data.object["id"] === "string"
+    ? (event.data.object["id"] as string)
+    : event.id;
+
+  const mrrCents = csvRow?.mrrCents ?? 0;
+  const dollarImpactCents = Math.round(mrrCents * LEAKAGE_PROBS.silentWebhook);
+
+  return {
+    workspaceId: input.workspaceId,
+    auditRunId: input.auditRunId,
+    category: "D1",
+    severity: verdict.severity,
+    stripeObjectType: stripeObjectTypeFor(event.type),
+    stripeObjectId,
+    csvRowExternalId: csvRow?.externalCustomerId ?? null,
+    stripeValue: {
+      eventType: event.type,
+      eventId: event.id,
+      customerId: ref.customerId,
+      ...(typeof event.data.object["status"] === "string"
+        ? { status: event.data.object["status"] }
+        : {}),
+    },
+    csvValue:
+      csvRow !== null
+        ? {
+            externalCustomerId: csvRow.externalCustomerId,
+            status: csvRow.status,
+            isTrial: csvRow.isTrial ?? null,
+            isPaymentFailed: csvRow.isPaymentFailed ?? null,
+          }
+        : null,
+    dollarImpactCents,
+    explanation: verdict.explanation,
+    // H4: dedupe identity is (D1, stripeObjectId, csvRow.externalId) +
+    // event.type as the static field marker. Stable across re-scans;
+    // distinct event types on the same object produce distinct findings.
+    dedupeKey: buildDedupeKey({
+      category: "D1",
+      stripeObjectId,
+      csvRowExternalId: csvRow?.externalCustomerId ?? null,
+      normalizedValuePair: `event=${event.type}`,
+    }),
+  };
+}
+
+function stripeObjectTypeFor(eventType: string): string {
+  if (eventType.startsWith("customer.subscription.")) return "subscription";
+  if (eventType.startsWith("invoice.")) return "invoice";
+  if (eventType.startsWith("customer.")) return "customer";
+  if (eventType.startsWith("checkout.session.")) return "checkout_session";
+  return "event";
+}
