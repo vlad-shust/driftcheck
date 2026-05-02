@@ -8,8 +8,7 @@
 // The form posts (multipart/form-data) to /api/audit.
 
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { IntakeForm } from "./intake-form";
 
 const BRAND_COLOR = "#1E3A8A"; // §7.7 single deep-blue accent
 
@@ -136,86 +135,7 @@ export default function Home(): React.ReactNode {
           email you a PDF when the scan is done.
         </p>
 
-        <form
-          action="/api/audit"
-          method="post"
-          encType="multipart/form-data"
-          className="mt-8 space-y-5"
-        >
-          <div className="space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="founder@yourcompany.com"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="stripeKey">
-              Stripe restricted key (read-only scopes)
-            </Label>
-            <Input
-              id="stripeKey"
-              name="stripeKey"
-              type="password"
-              required
-              pattern="^rk_(live|test)_.+"
-              placeholder="rk_live_…"
-            />
-            <p className="text-xs text-slate-500">
-              Required scopes (all read): customers, subscriptions, invoices,
-              charges, events, webhook_endpoints, prices, products. We
-              reject any key that includes a write scope.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="csv">App-DB CSV (optional)</Label>
-            <Input
-              id="csv"
-              name="csv"
-              type="file"
-              accept=".csv,text/csv"
-            />
-            <p className="text-xs text-slate-500">
-              Columns:{" "}
-              <code className="rounded bg-slate-100 px-1 font-mono text-xs">
-                external_customer_id, email, plan_code, status,
-                current_period_end, created_at
-              </code>
-              . Without it we still surface webhook delivery and silent-fail
-              findings.
-            </p>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="source">How did you find us? (optional)</Label>
-            <Input
-              id="source"
-              name="source"
-              type="text"
-              placeholder="e.g. r/stripe, Hacker News, a friend"
-            />
-          </div>
-
-          <Button
-            type="submit"
-            size="lg"
-            style={{ backgroundColor: BRAND_COLOR }}
-            className="w-full text-white hover:opacity-90"
-          >
-            Run my free Stripe Leak Audit
-          </Button>
-          <p className="text-xs text-slate-500">
-            We never see card data. The key never leaves our worker
-            unencrypted. You can delete the workspace from your dashboard at
-            any time (7-day hard purge).
-          </p>
-        </form>
+        <IntakeForm />
       </section>
 
       {/* ─── FAQ ─── */}
