@@ -2,7 +2,7 @@
 
 import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
 
-const BRAND_COLOR = "#1E3A8A";
+const BRAND_COLOR = "#3D3D85";
 const PRIVACY_EMAIL = `privacy@${BRAND_DOMAIN}`;
 
 export const metadata = {
@@ -11,8 +11,8 @@ export const metadata = {
 
 export default function Privacy(): React.ReactNode {
   return (
-    <div className="flex flex-1 flex-col bg-white text-slate-900">
-      <header className="border-b border-slate-200">
+    <div className="dc-page flex flex-1 flex-col">
+      <header style={{ borderBottom: "1px solid var(--dc-hairline)" }}>
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
           <a
             href="/"
@@ -23,7 +23,8 @@ export default function Privacy(): React.ReactNode {
           </a>
           <a
             href="/"
-            className="text-sm text-slate-600 underline-offset-4 hover:underline"
+            className="text-sm underline-offset-4 hover:underline"
+            style={{ color: "var(--dc-muted)" }}
           >
             Run a free audit
           </a>
@@ -31,13 +32,13 @@ export default function Privacy(): React.ReactNode {
       </header>
 
       <main className="mx-auto w-full max-w-3xl px-6 py-16">
-        <h1 className="text-4xl font-semibold tracking-tight">Privacy</h1>
-        <p className="mt-2 text-sm text-slate-500">
+        <h1 className="text-4xl font-semibold tracking-tight" style={{ fontFamily: "var(--dc-serif)" }}>Privacy</h1>
+        <p className="mt-2 text-sm" style={{ color: "var(--dc-muted)" }}>
           Last updated 2026-05-02.
         </p>
 
-        <section className="prose prose-slate mt-8 max-w-none text-slate-700">
-          <h2 className="mt-8 text-xl font-semibold text-slate-900">
+        <section className="mt-8 max-w-none" style={{ color: "var(--dc-muted)" }}>
+          <h2 className="mt-8 text-xl font-semibold" style={{ color: "var(--dc-text)", fontFamily: "var(--dc-serif)" }}>
             What we collect
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-6">
@@ -62,7 +63,7 @@ export default function Privacy(): React.ReactNode {
             </li>
           </ul>
 
-          <h2 className="mt-8 text-xl font-semibold text-slate-900">
+          <h2 className="mt-8 text-xl font-semibold" style={{ color: "var(--dc-text)", fontFamily: "var(--dc-serif)" }}>
             What we don&rsquo;t do
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-6">
@@ -78,7 +79,7 @@ export default function Privacy(): React.ReactNode {
             </li>
           </ul>
 
-          <h2 className="mt-8 text-xl font-semibold text-slate-900">
+          <h2 className="mt-8 text-xl font-semibold" style={{ color: "var(--dc-text)", fontFamily: "var(--dc-serif)" }}>
             Retention
           </h2>
           <ul className="mt-3 list-disc space-y-2 pl-6">
@@ -95,7 +96,7 @@ export default function Privacy(): React.ReactNode {
             </li>
           </ul>
 
-          <h2 className="mt-8 text-xl font-semibold text-slate-900">
+          <h2 className="mt-8 text-xl font-semibold" style={{ color: "var(--dc-text)", fontFamily: "var(--dc-serif)" }}>
             Revoking access
           </h2>
           <p className="mt-3">
@@ -105,21 +106,21 @@ export default function Privacy(): React.ReactNode {
             queue the 7-day hard purge, email{" "}
             <a
               href={`mailto:${PRIVACY_EMAIL}`}
-              className="text-slate-900 underline"
+              className="underline" style={{ color: "var(--dc-text)" }}
             >
               {PRIVACY_EMAIL}
             </a>
             .
           </p>
 
-          <h2 className="mt-8 text-xl font-semibold text-slate-900">
+          <h2 className="mt-8 text-xl font-semibold" style={{ color: "var(--dc-text)", fontFamily: "var(--dc-serif)" }}>
             Contact
           </h2>
           <p className="mt-3">
             Questions about this policy or about how we handle your data:{" "}
             <a
               href={`mailto:${PRIVACY_EMAIL}`}
-              className="text-slate-900 underline"
+              className="underline" style={{ color: "var(--dc-text)" }}
             >
               {PRIVACY_EMAIL}
             </a>
@@ -128,7 +129,7 @@ export default function Privacy(): React.ReactNode {
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white py-10 text-sm text-slate-500">
+      <footer style={{ borderTop: "1px solid var(--dc-hairline)", color: "var(--dc-muted)" }} className="py-10 text-sm">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6">
           <a href="/" className="hover:underline">
             ← Back to {BRAND_NAME}

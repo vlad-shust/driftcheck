@@ -38,7 +38,7 @@ describe("AuditReadyEmail HTML", () => {
     expect(html).toContain("What");
   });
 
-  it("zero variant: 'Nothing to flag' headline + monitor pitch", async () => {
+  it("zero variant: 'Nothing to flag' headline + reply-to-be-notified offer", async () => {
     const html = await render(
       AuditReadyEmail({
         ...baseProps,
@@ -52,7 +52,11 @@ describe("AuditReadyEmail HTML", () => {
     expect(html).toContain("$0");
     expect(html).toContain("All seven checks ran clean");
     expect(html).toContain("clean-scan PDF");
-    expect(html).toContain("$29/mo");
+    expect(html).toContain("monitor ships soon");
+    // Billing + dashboard are V1.5 — must not link to nonexistent /monitor
+    // route or promise a price we can't take payment for yet.
+    expect(html).not.toContain("/monitor");
+    expect(html).not.toContain("$29");
   });
 
   it("renders single-finding copy correctly (singular vs plural)", async () => {
@@ -84,7 +88,7 @@ describe("AuditReadyEmail plain text", () => {
     expect(text).toContain("****1234");
   });
 
-  it("plain text for zero variant pitches monitor", async () => {
+  it("plain text for zero variant offers reply-to-be-notified", async () => {
     const text = await render(
       AuditReadyEmail({
         ...baseProps,
@@ -95,7 +99,9 @@ describe("AuditReadyEmail plain text", () => {
       { plainText: true },
     );
     expect(text.toLowerCase()).toContain("nothing to flag");
-    expect(text).toContain("$29/mo");
+    expect(text).toContain("monitor ships soon");
+    expect(text).not.toContain("/monitor");
+    expect(text).not.toContain("$29");
   });
 
   it("plain text for partial variant includes warn copy", async () => {

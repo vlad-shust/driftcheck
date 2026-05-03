@@ -54,7 +54,14 @@ export interface SendAuditEmailDeps {
 }
 
 export type SendAuditEmailResult =
-  | { ok: true; skipped: "already-sent" | "no-pdf" | "no-recipient" }
+  | {
+      ok: true;
+      skipped:
+        | "already-sent"
+        | "no-pdf"
+        | "no-recipient"
+        | "no-pdf-url";
+    }
   | { ok: true; sent: true; messageId: string | null }
   | { ok: false; permanent: true; status: number; message: string };
 
@@ -100,11 +107,18 @@ export async function sendAuditEmail(
     ctx.pdfBlobRef,
     EMAIL_PDF_URL_TTL_SECONDS,
   );
-  // null means local-storage mode (no Supabase). We still send the email so
-  // dev mode surfaces the full path; the link will 404 — acceptable in dev.
-  // In prod, mintPdfUrl throws on real failures, which we let propagate as
-  // transient.
-  const downloadUrl = pdfUrl ?? "about:blank";
+  if (pdfUrl === null) {
+    // Local-storage mode (no Supabase) returns null. Skip rather than
+    // mail an "about:blank" link to nowhere. Production mintPdfUrl throws
+    // on real failures, which we let propagate as transient.
+    // eslint-disable-next-line no-console
+    console.warn(
+      "[sendAuditEmail] no signed PDF url (local-storage mode) — skipping",
+      loggerSafe({ auditRunId }),
+    );
+    return { ok: true, skipped: "no-pdf-url" };
+  }
+  const downloadUrl = pdfUrl;
 
   const variant = pickVariant({
     findingsCount: ctx.findingsCount,
@@ -143,7 +157,24 @@ export async function sendAuditEmail(
   }
 
   if (result.ok) {
-    await deps.markEmailSent(auditRunId);
+    // The send already succeeded. If the DB stamp fails we MUST NOT throw,
+    // because Inngest would replay the step and re-send the email — the
+    // idempotency check above keys off `emailed_to_user_at`. Log loudly
+    // instead; the only consequence is the status-page "Also sent to your
+    // inbox" tag may be missing for this run.
+    try {
+      await deps.markEmailSent(auditRunId);
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(
+        "[sendAuditEmail] CRITICAL: markEmailSent failed AFTER successful send — DB will not show emailed_to_user_at; do NOT retry",
+        loggerSafe({
+          auditRunId,
+          messageId: result.id,
+          error: describeError(err),
+        }),
+      );
+    }
     return { ok: true, sent: true, messageId: result.id };
   }
 

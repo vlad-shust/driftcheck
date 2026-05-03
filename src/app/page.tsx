@@ -1,181 +1,245 @@
-// src/app/page.tsx — landing v0
+// src/app/page.tsx — editorial-statement landing per DESIGN.md.
 //
-// Locked copy per the master build plan §6 (D1) + §8 (launch playbook):
-//   - Tagline: "Stripe says you got paid. Your app says they're locked out. We find the gap."
-//   - Hero anchors: "$2,300 leaked silently for 11 months" / "$29,400/year per 1,000 subscribers"
-//   - CTA: "Paste your Stripe read-only key → branded PDF in under 10 minutes"
+// Brand: Driftcheck (driftcheck.io). Memorable thing: silent revenue leak,
+// quiet evidence, Stripe-adjacent calm. The page IS the proof.
 //
-// The form posts (multipart/form-data) to /api/audit.
+// Server Component: chrome + copy + grid render on the server. Three client
+// islands: <ThemeToggle/>, <LedgerPanel/> (4s tick), <IntakeForm/> (POST to
+// /api/audit, redirects to /audits/{auditRunId}).
 
-import { Button } from "@/components/ui/button";
 import { IntakeForm } from "./intake-form";
-import { BRAND_NAME } from "@/lib/brand";
+import { LedgerPanel } from "@/components/dc/ledger-panel";
+import { ThemeToggle } from "@/components/dc/theme-toggle";
+import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
 
-const BRAND_COLOR = "#1E3A8A"; // §7.7 single deep-blue accent
-
-const ANCHORS: ReadonlyArray<{ headline: string; sub: string }> = [
+const ANCHORS: ReadonlyArray<{
+  num: string;
+  qual?: string;
+  label: string;
+}> = [
   {
-    headline: "$2,300",
-    sub: "leaked silently for 11 months — one founder's actual webhook silent-fail",
+    num: "$2,300",
+    label: "leaked silently for 11 months — one founder's actual silent webhook fail",
   },
   {
-    headline: "$29,400 / yr",
-    sub: "revenue leak per 1,000 subscribers at a 5% webhook-fail rate",
+    num: "$29,400",
+    qual: "/ yr",
+    label: "revenue leak per 1,000 subscribers at a 5% webhook-fail rate",
   },
   {
-    headline: "7 detectors",
-    sub: "webhook silent-fail, delivery, sub state, plan/price, ghost customer, dunning, trial",
+    num: "7",
+    label:
+      "detectors: silent-fail, delivery, sub state, plan/price, ghost customer, dunning, trial",
   },
   {
-    headline: "Read-only",
-    sub: "restricted key, never write access. Revoke any time from your Stripe dashboard.",
+    num: "Read-only",
+    label:
+      "restricted Stripe key, never write access. Revoke any time.",
   },
 ];
 
-const FAQ: ReadonlyArray<{ q: string; a: string }> = [
+const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
   {
     q: "Is the Stripe key safe?",
-    a: "Yes. We require a restricted key with read-only scopes and reject anything else on submit. Keys are encrypted at rest with libsodium sealed_box; only the worker that runs your audit can decrypt. You can revoke the key in your Stripe dashboard at any moment.",
+    a: (
+      <>
+        Yes. We require a{" "}
+        <strong>restricted key with read-only scopes</strong> and reject
+        anything else on submit. Keys are encrypted at rest with libsodium
+        sealed_box; only the worker that runs your audit can decrypt. You can
+        revoke the key in your Stripe dashboard at any moment.
+      </>
+    ),
   },
   {
     q: "Will you store my CSV?",
-    a: "We encrypt the CSV blob before it touches storage and hard-delete it after 30 days. We never share or analyse it for any purpose other than your own audit.",
+    a: (
+      <>
+        We encrypt the CSV blob before it touches storage and{" "}
+        <strong>hard-delete it after 30 days</strong>. We never share or analyse
+        it for any purpose other than your own audit.
+      </>
+    ),
   },
   {
     q: "How long does the audit take?",
-    a: "Under ten minutes for the typical 1,000-subscriber Stripe account. We email a link as soon as the PDF is ready.",
+    a: (
+      <>
+        Under ten minutes for the typical 1,000-subscriber Stripe account. We
+        email a link as soon as the PDF is ready.
+      </>
+    ),
   },
   {
     q: "What does $29/mo get me on top of the free audit?",
-    a: "Continuous monitoring: hourly delta scans for new findings, nightly full reconcile, Slack + email digests, dashboard with ack/dismiss, and a 14-day free trial.",
+    a: (
+      <>
+        Continuous monitoring: hourly delta scans for new findings, nightly full
+        reconcile, Slack + email digests, dashboard with ack/dismiss, and a
+        14-day free trial.
+      </>
+    ),
   },
 ];
 
 export default function Home(): React.ReactNode {
   return (
-    <div className="flex flex-1 flex-col bg-white text-slate-900">
-      {/* ─── Top nav ─── */}
-      <header className="border-b border-slate-200">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
-          <span
-            className="font-semibold tracking-tight"
-            style={{ color: BRAND_COLOR }}
-          >
+    <div className="dc-page flex flex-1 flex-col">
+      {/* Doc-meta strip */}
+      <div className="dc-doc-meta" aria-label="Document meta">
+        <span>{BRAND_NAME} · {BRAND_DOMAIN}</span>
+        <span>Stripe-vs-DB drift detector</span>
+      </div>
+
+      {/* Nav */}
+      <header className="dc-nav">
+        <div className="dc-nav__inner">
+          <a className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
             {BRAND_NAME}
-          </span>
-          <a
-            href="#audit"
-            className="text-sm font-medium text-slate-700 underline-offset-4 hover:underline"
-          >
-            Run a free audit
           </a>
+          <nav className="dc-nav__actions" aria-label="Primary">
+            <a className="dc-nav__link" href="#audit">Run a free audit</a>
+            <ThemeToggle />
+          </nav>
         </div>
       </header>
 
-      {/* ─── Hero ─── */}
-      <section className="mx-auto w-full max-w-5xl px-6 py-20">
-        <p
-          className="mb-3 text-xs font-semibold uppercase tracking-widest"
-          style={{ color: BRAND_COLOR }}
-        >
-          Datadog for Stripe — pre-churn integration-boundary observability
-        </p>
-        <h1 className="text-balance text-5xl font-semibold leading-tight tracking-tight md:text-6xl">
-          Stripe says you got paid.
-          <br />
-          Your app says they&rsquo;re locked out.
-          <br />
-          <span style={{ color: BRAND_COLOR }}>We find the gap.</span>
-        </h1>
-        <p className="mt-6 max-w-2xl text-lg text-slate-600">
-          The free <strong>Stripe Leak Audit</strong> compares the last 90 days
-          of your Stripe data against your own application database and emails
-          you a branded PDF of every silent failure, ghost customer, plan
-          mismatch, and dunning miss it found — typically in under 10 minutes.
-        </p>
-        <div className="mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-          <Button
-            render={<a href="#audit" />}
-            nativeButton={false}
-            size="lg"
-            style={{ backgroundColor: BRAND_COLOR }}
-            className="text-white hover:opacity-90"
-          >
-            Paste your Stripe read-only key → branded PDF in under 10 minutes
-          </Button>
-          <span className="text-sm text-slate-500">
-            $29/mo continuous monitor after the free audit. 14-day trial.
-          </span>
-        </div>
-      </section>
+      <main>
+        {/* Hero */}
+        <section className="dc-hero" aria-labelledby="hero-headline">
+          <div className="dc-container">
+            <div className="dc-hero__grid">
+              <div>
+                <p className="dc-eyebrow">Stripe-vs-DB drift detector</p>
+                <h1 id="hero-headline" className="dc-display">
+                  Stripe says you got paid. Your app says they&rsquo;re locked out.
+                  <span className="dc-display__accent">We find the gap.</span>
+                </h1>
+                <p className="dc-lede">
+                  The free <strong>Stripe Leak Audit</strong> compares 90 days
+                  of your Stripe data against your application database and
+                  emails a branded PDF of every silent failure, ghost customer,
+                  plan mismatch, and dunning miss it found, typically in under
+                  10 minutes.
+                </p>
+                <div className="dc-cta-row">
+                  <a href="#audit" className="dc-btn">
+                    Paste your Stripe read-only key →
+                  </a>
+                  <span className="dc-cta-meta">
+                    $29/mo continuous monitor · 14-day trial
+                  </span>
+                </div>
+              </div>
 
-      {/* ─── Proof block (4 dollar anchors) ─── */}
-      <section className="border-y border-slate-200 bg-slate-50">
-        <div className="mx-auto grid max-w-5xl grid-cols-1 gap-px bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
-          {ANCHORS.map((a) => (
-            <div key={a.headline} className="bg-slate-50 p-6">
-              <p
-                className="text-2xl font-semibold tracking-tight"
-                style={{ color: BRAND_COLOR }}
-              >
-                {a.headline}
-              </p>
-              <p className="mt-2 text-sm text-slate-600">{a.sub}</p>
+              <LedgerPanel />
             </div>
-          ))}
-        </div>
-      </section>
+          </div>
+        </section>
 
-      {/* ─── Audit form ─── */}
-      <section id="audit" className="mx-auto w-full max-w-2xl px-6 py-20">
-        <h2 className="text-3xl font-semibold tracking-tight">
-          Get your free audit
-        </h2>
-        <p className="mt-3 text-slate-600">
-          Paste a Stripe restricted key with read-only scopes and (optionally)
-          upload a CSV of your application&rsquo;s subscription state. We&rsquo;ll
-          email you a PDF when the scan is done.
-        </p>
-
-        <IntakeForm />
-      </section>
-
-      {/* ─── FAQ ─── */}
-      <section className="bg-slate-50 py-20">
-        <div className="mx-auto max-w-3xl px-6">
-          <h2 className="text-3xl font-semibold tracking-tight">FAQ</h2>
-          <dl className="mt-8 space-y-8">
-            {FAQ.map((item) => (
-              <div key={item.q}>
-                <dt className="font-semibold text-slate-900">{item.q}</dt>
-                <dd className="mt-1 text-slate-600">{item.a}</dd>
+        {/* Proof bar */}
+        <section className="dc-proof" aria-label="Why this matters">
+          <div className="dc-proof__grid">
+            {ANCHORS.map((a) => (
+              <div key={a.num} className="dc-proof__cell">
+                <div className="dc-proof__num">
+                  {a.num}
+                  {a.qual ? <span className="dc-qual">{a.qual}</span> : null}
+                </div>
+                <p className="dc-proof__label">{a.label}</p>
               </div>
             ))}
-          </dl>
-        </div>
-      </section>
-
-      {/* ─── Footer (methodology + legal) ─── */}
-      <footer className="border-t border-slate-200 bg-white py-10 text-sm text-slate-500">
-        <div className="mx-auto flex max-w-5xl flex-col gap-4 px-6 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p>
-              <strong className="text-slate-700">Methodology.</strong>{" "}
-              Dollar-impact figures are directional estimates derived from
-              public Stripe API fields and your CSV. We never claim hard
-              precision. Severity rubric in the PDF.
-            </p>
           </div>
-          <div className="flex gap-6">
-            <a href="/privacy" className="hover:underline">
-              Privacy
-            </a>
-            <a href="/terms" className="hover:underline">
-              Terms
-            </a>
-            <a href="/api/healthz" className="hover:underline">
-              Status
-            </a>
+        </section>
+
+        {/* Audit intake */}
+        <section id="audit" className="dc-block" aria-labelledby="audit-h2">
+          <div className="dc-container">
+            <div className="dc-block__head">
+              <p className="dc-block__eyebrow">§ 01 · Run a free audit</p>
+              <h2 id="audit-h2" className="dc-block__h2">
+                Get a statement of every silent leak in 90 days of your Stripe data.
+              </h2>
+              <p className="dc-block__sub">
+                Paste a Stripe restricted key with read-only scopes and (optionally) upload a CSV of your application&rsquo;s subscription state. We&rsquo;ll email the PDF when the scan is done — typically under ten minutes for a 1,000-subscriber account.
+              </p>
+            </div>
+
+            <div className="dc-intake">
+              <IntakeForm />
+
+              <div className="dc-intake-side">
+                <dl>
+                  <dt>What you get</dt>
+                  <dd>
+                    A branded PDF listing every silent failure, ghost customer,
+                    plan mismatch, and dunning miss with a directional dollar
+                    impact. Top-five summary, per-finding deep-link pages,
+                    severity rubric.
+                  </dd>
+                  <dt>How long</dt>
+                  <dd>
+                    Under ten minutes for a typical 1,000-subscriber Stripe
+                    account. We email the PDF when ready — no need to keep
+                    this tab open.
+                  </dd>
+                  <dt>What it costs</dt>
+                  <dd>
+                    The audit is <strong>free</strong>. The $29/mo continuous
+                    monitor (hourly delta scans, nightly full reconcile, Slack
+                    + email digests) is optional after the audit, with a
+                    14-day trial.
+                  </dd>
+                </dl>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section className="dc-block" aria-labelledby="faq-h2">
+          <div className="dc-container">
+            <div className="dc-block__head">
+              <p className="dc-block__eyebrow">§ 02 · FAQ</p>
+              <h2 id="faq-h2" className="dc-block__h2">
+                Questions founders ask before pasting a Stripe key.
+              </h2>
+            </div>
+
+            <dl className="dc-faq__grid">
+              {FAQ.map((item) => (
+                <div key={item.q} className="dc-faq__item">
+                  <dt className="dc-faq__q">{item.q}</dt>
+                  <dd className="dc-faq__a">{item.a}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+      </main>
+
+      <footer className="dc-foot">
+        <div className="dc-container">
+          <div className="dc-foot__row">
+            <div className="dc-foot__col dc-foot__col--lead">
+              <div className="dc-foot__brand-block">
+                <span className="dc-foot__wordmark">{BRAND_NAME}</span>
+                <span className="dc-foot__domain">{BRAND_DOMAIN}</span>
+              </div>
+            </div>
+            <div className="dc-foot__col dc-foot__col--meta">
+              <nav className="dc-foot__nav" aria-label="Footer">
+                <a href="/privacy">Privacy</a>
+                <a href="/terms">Terms</a>
+                <a href="/api/healthz">Status</a>
+              </nav>
+              <p className="dc-foot__colophon">
+                <span className="dc-foot__colophon-line">&copy; 2026 {BRAND_NAME}</span>
+                <span className="dc-foot__colophon-line dc-foot__colophon-line--muted">
+                  Independent &middot; Audit-only
+                </span>
+              </p>
+            </div>
           </div>
         </div>
       </footer>

@@ -47,6 +47,9 @@ next-env.d.ts
 # local dev artifacts
 /.local-storage/
 
+# playwright MCP session artifacts
+/.playwright-mcp/
+
 # editor
 .idea/
 .vscode/

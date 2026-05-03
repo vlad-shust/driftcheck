@@ -5,11 +5,6 @@
 // and redirects to /audits/{auditRunId} on 202.
 
 import { useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-
-const BRAND_COLOR = "#1E3A8A";
 
 interface ErrorPayload {
   code: string;
@@ -23,6 +18,7 @@ type SubmitState =
 
 export function IntakeForm(): React.ReactNode {
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
+  const [csvFileName, setCsvFileName] = useState<string | null>(null);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
@@ -55,11 +51,10 @@ export function IntakeForm(): React.ReactNode {
         window.location.assign(`/audits/${body.auditRunId}`);
         return;
       }
-      // Body shape unexpected — fall through to error state.
       setState({
         kind: "error",
         status: 202,
-        error: { code: "internal", detail: "Submission accepted but no run id was returned." },
+        error: { code: "accepted_no_id", detail: "Audit accepted but the link is unavailable. Check your inbox in a few minutes — your PDF will arrive there." },
       });
       return;
     }
@@ -77,12 +72,13 @@ export function IntakeForm(): React.ReactNode {
   const submitting = state.kind === "submitting";
 
   return (
-    <form onSubmit={onSubmit} className="mt-8 space-y-5">
+    <form onSubmit={onSubmit} className="dc-form" autoComplete="off" noValidate aria-label="Audit intake">
       {state.kind === "error" ? <ErrorBanner state={state} /> : null}
 
-      <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
-        <Input
+      <div className="dc-field">
+        <label className="dc-field__lbl" htmlFor="email">Email</label>
+        <input
+          className="dc-input"
           id="email"
           name="email"
           type="email"
@@ -93,38 +89,51 @@ export function IntakeForm(): React.ReactNode {
         />
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="stripeKey">
+      <div className="dc-field">
+        <label className="dc-field__lbl" htmlFor="stripeKey">
           Stripe restricted key (read-only scopes)
-        </Label>
-        <Input
+        </label>
+        <input
+          className="dc-input"
           id="stripeKey"
           name="stripeKey"
           type="password"
           required
           pattern="^rk_(live|test)_.+"
-          placeholder="rk_live_…"
+          placeholder="rk_live_•••"
           disabled={submitting}
         />
-        <p className="text-xs text-slate-500">
+        <p className="dc-help">
           Required scopes (all read): customers, subscriptions, invoices,
           charges, events, webhook_endpoints, prices, products. We reject any
           key that includes a write scope.
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="csv">App-DB CSV (optional)</Label>
-        <Input
-          id="csv"
-          name="csv"
-          type="file"
-          accept=".csv,text/csv"
-          disabled={submitting}
-        />
-        <p className="text-xs text-slate-500">
+      <div className="dc-field">
+        <label className="dc-field__lbl" htmlFor="csv">App-DB CSV (optional)</label>
+        <label className={`dc-file${submitting ? " dc-file--disabled" : ""}`}>
+          <span className="dc-file__btn">Choose CSV</span>
+          <span
+            className={`dc-file__name${csvFileName ? " dc-file__name--has-file" : ""}`}
+          >
+            {csvFileName ?? "No file chosen — webhook + silent-fail still run"}
+          </span>
+          <input
+            className="dc-file__input"
+            id="csv"
+            name="csv"
+            type="file"
+            accept=".csv,text/csv"
+            onChange={(e) =>
+              setCsvFileName(e.target.files?.[0]?.name ?? null)
+            }
+            disabled={submitting}
+          />
+        </label>
+        <p className="dc-help">
           Columns:{" "}
-          <code className="rounded bg-slate-100 px-1 font-mono text-xs">
+          <code>
             external_customer_id, email, plan_code, status, current_period_end,
             created_at
           </code>
@@ -133,9 +142,10 @@ export function IntakeForm(): React.ReactNode {
         </p>
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="source">How did you find us? (optional)</Label>
-        <Input
+      <div className="dc-field">
+        <label className="dc-field__lbl" htmlFor="source">How did you find us? (optional)</label>
+        <input
+          className="dc-input dc-input--text"
           id="source"
           name="source"
           type="text"
@@ -144,18 +154,16 @@ export function IntakeForm(): React.ReactNode {
         />
       </div>
 
-      <Button
+      <button
         type="submit"
-        size="lg"
-        style={{ backgroundColor: BRAND_COLOR }}
-        className="w-full text-white hover:opacity-90 disabled:opacity-60"
+        className="dc-btn dc-btn--block"
         disabled={submitting}
       >
         {submitting
           ? "Queueing your audit…"
-          : "Run my free Stripe Leak Audit"}
-      </Button>
-      <p className="text-xs text-slate-500">
+          : "Run my free Stripe Leak Audit →"}
+      </button>
+      <p className="dc-form-foot">
         We never see card data. The key never leaves our worker unencrypted.
         You can delete the workspace from your dashboard at any time (7-day
         hard purge).
@@ -171,12 +179,9 @@ function ErrorBanner({
 }): React.ReactNode {
   const { headline, body } = mapError(state.error, state.status);
   return (
-    <div
-      role="alert"
-      className="rounded-md border border-rose-200 bg-rose-50 p-4 text-sm text-rose-900"
-    >
-      <p className="font-semibold">{headline}</p>
-      <p className="mt-1">{body}</p>
+    <div role="alert" className="dc-error">
+      <p className="dc-error__h">{headline}</p>
+      <p>{body}</p>
     </div>
   );
 }
@@ -193,9 +198,6 @@ function mapError(
       ? error.detail
       : undefined;
 
-  // Probe failures pass the inner reason as `error.code`. Common values
-  // surface specific copy; everything else falls through to the generic
-  // detail-based path.
   switch (error.code) {
     case "rate_limit":
       return {
@@ -259,6 +261,13 @@ function mapError(
       return {
         headline: "Network error.",
         body: detail ?? "Check your connection and try again.",
+      };
+    case "accepted_no_id":
+      return {
+        headline: "Audit accepted — link unavailable.",
+        body:
+          detail ??
+          "Your audit is queued, but we couldn't return a tracking link. The PDF will still arrive in your inbox.",
       };
     default:
       return {

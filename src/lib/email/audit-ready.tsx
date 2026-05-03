@@ -12,10 +12,10 @@
 //   - zero:    findings === 0. Reframes "nothing to flag" as a baseline
 //              and seeds the $29/mo monitor pitch (drift shows up later).
 //
-// Design tokens mirror src/lib/pdf/audit-report.tsx so the email and PDF
-// feel like the same product (#1E3A8A navy, Inter stack, hero tile, slate
-// border palette). 600px container, mobile-stacking via @react-email
-// component defaults.
+// Design tokens mirror DESIGN.md / globals.css so the email and the live
+// site feel like the same product (#3D3D85 indigo accent, Inter stack,
+// hero tile, slate border palette). 600px container, mobile-stacking via
+// @react-email component defaults.
 
 import {
   Body,
@@ -30,14 +30,10 @@ import {
   Section,
   Text,
 } from "@react-email/components";
-import {
-  BRAND_NAME,
-  BRAND_URL,
-  SUPPORT_EMAIL,
-} from "@/lib/brand";
+import { BRAND_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 import { formatDollars } from "@/lib/util/format-dollars";
 
-const BRAND_COLOR = "#1E3A8A";
+const BRAND_COLOR = "#3D3D85";
 const TEXT_PRIMARY = "#0f172a";
 const TEXT_MUTED = "#475569";
 const TEXT_FAINT = "#64748b";
@@ -185,8 +181,7 @@ function Methodology({ variant }: { variant: AuditReadyVariant }): React.ReactNo
       <Section style={methodSection}>
         <Text style={methodText}>
           <strong>Don&rsquo;t want to babysit it?</strong> The continuous
-          monitor runs the same checks nightly and Slacks you when a finding
-          shows up. <Link href={`${BRAND_URL}/monitor`} style={methodLink}>$29/mo</Link>.
+          monitor ships soon. Reply to this email and we&rsquo;ll let you know.
         </Text>
       </Section>
     );
@@ -376,11 +371,6 @@ const methodText = {
   fontSize: "12px",
   color: TEXT_FAINT,
   lineHeight: "1.6",
-} as const;
-
-const methodLink = {
-  color: BRAND_COLOR,
-  textDecoration: "underline",
 } as const;
 
 const hrStyle = {

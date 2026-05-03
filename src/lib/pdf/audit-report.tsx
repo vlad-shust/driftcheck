@@ -14,7 +14,7 @@ import { BRAND_NAME, BRAND_URL } from "@/lib/brand";
 import { findingTypeName } from "@/lib/recon/finding-names";
 import type { Finding } from "@/lib/recon/types";
 
-const BRAND_COLOR = "#1E3A8A";
+const BRAND_COLOR = "#3D3D85";
 const SEVERITY_ORDER = ["critical", "high", "medium", "low"] as const;
 type Severity = (typeof SEVERITY_ORDER)[number];
 

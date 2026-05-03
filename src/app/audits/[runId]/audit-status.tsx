@@ -4,8 +4,8 @@
 // renders pending / running / completed / failed state.
 
 import { useEffect, useRef, useState } from "react";
+import { formatDollars } from "@/lib/util/format-dollars";
 
-const BRAND_COLOR = "#1E3A8A";
 const POLL_INTERVAL_MS = 5000;
 
 type RunStatus = "pending" | "running" | "completed" | "failed";
@@ -32,8 +32,6 @@ type FetchState =
 
 export function AuditStatus({ runId }: { runId: string }): React.ReactNode {
   const [state, setState] = useState<FetchState>({ kind: "loading" });
-  // Refs so the interval callback always reads the latest values without
-  // re-creating the interval on every render.
   const stateRef = useRef(state);
   stateRef.current = state;
 
@@ -72,8 +70,6 @@ export function AuditStatus({ runId }: { runId: string }): React.ReactNode {
     void tick();
     const handle = setInterval(() => {
       const current = stateRef.current;
-      // Stop polling on terminal status — saves API calls on a tab the user
-      // leaves open after completion.
       if (
         current.kind === "ok" &&
         (current.snapshot.status === "completed" ||
@@ -95,182 +91,191 @@ export function AuditStatus({ runId }: { runId: string }): React.ReactNode {
     };
   }, [runId]);
 
-  return <StatusView state={state} />;
+  return <StatusView state={state} runId={runId} />;
 }
 
-function StatusView({ state }: { state: FetchState }): React.ReactNode {
+function shortRunId(runId: string): string {
+  // 'run_8c4f2e9a-8d3e-4f...' → 'run_8c4f2e9a' for editorial display.
+  if (runId.length <= 12) return runId;
+  return runId.slice(0, 12);
+}
+
+function StatusView({
+  state,
+  runId,
+}: {
+  state: FetchState;
+  runId: string;
+}): React.ReactNode {
   if (state.kind === "loading") {
-    return <Card><Spinner /> Loading audit status…</Card>;
-  }
-  if (state.kind === "not_found") {
     return (
-      <Card>
-        <h1 className="text-2xl font-semibold tracking-tight">
-          Audit not found
-        </h1>
-        <p className="mt-3 text-slate-600">
-          We couldn&rsquo;t find an audit with that id. If you just submitted
-          one, the link in your email is the most reliable.{" "}
-          <a href="/" className="text-slate-900 underline">
-            Run a new audit.
-          </a>
+      <section className="dc-statement" aria-busy="true">
+        <p className="dc-statement__eyebrow dc-statement__eyebrow--neutral">
+          <span><Spinner /> Loading audit status</span>
+          <span>{shortRunId(runId)}</span>
         </p>
-      </Card>
+        <p className="dc-statement__lede">Fetching the latest snapshot from the worker.</p>
+      </section>
     );
   }
+
+  if (state.kind === "not_found") {
+    return (
+      <section className="dc-statement">
+        <p className="dc-statement__eyebrow dc-statement__eyebrow--critical">
+          <span>Not found</span>
+          <span>{shortRunId(runId)}</span>
+        </p>
+        <h1 className="dc-statement__h1">Audit not found.</h1>
+        <p className="dc-statement__lede">
+          We couldn&rsquo;t find an audit with that id. If you just submitted
+          one, the link in your email is the most reliable. Otherwise{" "}
+          <a href="/" className="dc-nav__link" style={{ color: "var(--dc-accent)" }}>
+            run a new audit
+          </a>
+          .
+        </p>
+      </section>
+    );
+  }
+
   if (state.kind === "error") {
-    return <Card><Spinner /> {state.message}</Card>;
+    return (
+      <section className="dc-statement" aria-busy="true">
+        <p className="dc-statement__eyebrow dc-statement__eyebrow--neutral">
+          <span><Spinner /> Retrying</span>
+          <span>{shortRunId(runId)}</span>
+        </p>
+        <p className="dc-statement__lede">{state.message}</p>
+      </section>
+    );
   }
 
   const { snapshot } = state;
+
   if (snapshot.status === "pending" || snapshot.status === "running") {
     return (
-      <Card>
-        <p
-          className="mb-2 text-xs font-semibold uppercase tracking-widest"
-          style={{ color: BRAND_COLOR }}
-        >
-          {snapshot.status === "pending" ? "Queued" : "Scanning"}
+      <section className="dc-statement" aria-busy="true">
+        <p className="dc-statement__eyebrow">
+          <span>{snapshot.status === "pending" ? "Queued" : "Scanning"}</span>
+          <span>{shortRunId(runId)}</span>
+          <span>{formatRelative(snapshot.createdAt)}</span>
         </p>
-        <h1 className="text-3xl font-semibold tracking-tight">
+        <h1 className="dc-statement__h1">
           <Spinner /> Your Stripe Leak Audit is running.
         </h1>
-        <p className="mt-4 text-slate-600">
+        <p className="dc-statement__lede">
           Typical scan finishes in under 10 minutes. You can leave this tab
-          open or close it — the PDF lands either way.
+          open or close it &mdash; the PDF lands either way.
         </p>
-        <p className="mt-2 text-xs text-slate-500">
-          Started {formatRelative(snapshot.createdAt)}.
+        <p className="dc-statement__meta">
+          We&rsquo;ll email a link to the branded PDF when the scan finishes.
         </p>
-      </Card>
+      </section>
     );
   }
 
   if (snapshot.status === "failed") {
     return (
-      <Card>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-widest text-rose-700">
-          Failed
+      <section className="dc-statement">
+        <p className="dc-statement__eyebrow dc-statement__eyebrow--critical">
+          <span>Failed</span>
+          <span>{shortRunId(runId)}</span>
+          <span>{formatRelative(snapshot.createdAt)}</span>
         </p>
-        <h1 className="text-3xl font-semibold tracking-tight">
-          The scan didn&rsquo;t complete.
-        </h1>
-        <p className="mt-4 text-slate-600">
+        <h1 className="dc-statement__h1">The scan didn&rsquo;t complete.</h1>
+        <p className="dc-statement__lede">
           {snapshot.errorMessage ??
             "An unexpected error stopped the audit. We were notified."}
         </p>
-        <p className="mt-6">
-          <a
-            href="/"
-            className="rounded-md px-4 py-2 text-sm font-medium text-white"
-            style={{ backgroundColor: BRAND_COLOR }}
-          >
-            Try again
-          </a>
-        </p>
-      </Card>
+        <div className="dc-statement__cta-row">
+          <a href="/" className="dc-btn">Try again →</a>
+          <span className="dc-statement__cta-meta">No charge. Free audit.</span>
+        </div>
+      </section>
     );
   }
 
   // Completed.
-  const dollars = (snapshot.totalLeakageCents / 100).toLocaleString(undefined, {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
+  const dollars = formatDollars(snapshot.totalLeakageCents);
+  const findingsLabel =
+    snapshot.findingsCount === 1 ? "finding" : "findings";
 
   return (
-    <Card>
-      <p
-        className="mb-2 text-xs font-semibold uppercase tracking-widest"
-        style={{ color: BRAND_COLOR }}
-      >
-        Complete
-      </p>
-      <h1 className="text-3xl font-semibold tracking-tight">
-        We found {snapshot.findingsCount}{" "}
-        {snapshot.findingsCount === 1 ? "finding" : "findings"}.
-      </h1>
-      <p className="mt-4 text-lg text-slate-700">
-        Estimated leakage:{" "}
-        <strong style={{ color: BRAND_COLOR }}>{dollars}</strong>{" "}
-        <span className="text-sm text-slate-500">
-          (directional, severity-weighted; methodology in PDF)
-        </span>
+    <section className="dc-statement">
+      <p className="dc-statement__eyebrow">
+        <span>Complete</span>
+        <span>{shortRunId(runId)}</span>
+        <span>{formatRelative(snapshot.createdAt)}</span>
+        <span>90&nbsp;day window</span>
       </p>
 
-      <div className="mt-6 rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">
+      <h1 className="dc-statement__h1">
+        We found {snapshot.findingsCount} {findingsLabel}.
+      </h1>
+
+      <p className="dc-statement__stat">
+        Estimated leakage{" "}
+        <span className="dc-amount">{dollars}</span>
+      </p>
+
+      <p className="dc-statement__lede">
+        Directional, severity-weighted. Methodology and the per-finding deep
+        dives are in the PDF.
+      </p>
+
+      <div className="dc-statement__cta-row">
         {snapshot.hasPdf && snapshot.pdfDownloadUrl ? (
           <>
-            <p className="flex flex-wrap items-center gap-3">
-              <span>Your branded PDF is ready.</span>
-              <a
-                href={snapshot.pdfDownloadUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="rounded-md px-3 py-1.5 text-sm font-medium text-white"
-                style={{ backgroundColor: BRAND_COLOR }}
-              >
-                Download PDF
-              </a>
-            </p>
+            <a
+              href={snapshot.pdfDownloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="dc-btn"
+            >
+              Download PDF →
+            </a>
             {snapshot.emailedToUserAt !== null ? (
-              <p className="mt-2 text-xs text-slate-500">
-                Also sent to your inbox.
-              </p>
+              <span className="dc-statement__cta-meta">
+                Also sent to your inbox
+              </span>
             ) : null}
           </>
         ) : snapshot.hasPdf ? (
-          <p>
+          <span className="dc-statement__cta-meta">
             Your PDF is ready but the download link couldn&rsquo;t be minted
-            this tick — refresh in a moment.
-          </p>
+            this tick &mdash; refresh in a moment.
+          </span>
         ) : (
-          <p>
-            Your PDF is being rendered and will arrive in your email shortly.
-          </p>
+          <span className="dc-statement__cta-meta">
+            <Spinner /> Rendering PDF. We&rsquo;ll email the link when it&rsquo;s ready.
+          </span>
         )}
       </div>
 
       {snapshot.partialErrors && snapshot.partialErrors.length > 0 ? (
-        <details className="mt-6 rounded-md border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          <summary className="cursor-pointer font-medium">
-            Some inputs were unavailable during this scan ({" "}
-            {snapshot.partialErrors.length})
+        <details className="dc-statement__warn">
+          <summary>
+            Some inputs were unavailable during this scan ·{" "}
+            {snapshot.partialErrors.length}
           </summary>
-          <ul className="mt-3 space-y-1">
+          <ul>
             {snapshot.partialErrors.map((err, i) => (
-              <li key={i} className="font-mono text-xs">
-                {err}
-              </li>
+              <li key={i}>{err}</li>
             ))}
           </ul>
-          <p className="mt-3">
+          <p>
             Webhook delivery findings still ran; CSV-dependent detectors may
             have skipped.
           </p>
         </details>
       ) : null}
-    </Card>
-  );
-}
-
-function Card({ children }: { children: React.ReactNode }): React.ReactNode {
-  return (
-    <div className="rounded-lg border border-slate-200 bg-white p-8 shadow-sm">
-      {children}
-    </div>
+    </section>
   );
 }
 
 function Spinner(): React.ReactNode {
-  return (
-    <span
-      aria-hidden
-      className="mr-2 inline-block h-3 w-3 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700 align-middle"
-    />
-  );
+  return <span aria-hidden className="dc-spinner" />;
 }
 
 function formatRelative(iso: string): string {

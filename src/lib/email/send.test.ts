@@ -155,15 +155,31 @@ describe("sendAuditEmail", () => {
     expect(sendArgs.html).toContain("Nothing to flag");
   });
 
-  it("falls back to about:blank when mintPdfUrl returns null (local-storage dev)", async () => {
-    const send = vi.fn().mockResolvedValue({ ok: true, id: null });
-    await sendAuditEmail(RUN, {
+  it("skips when mintPdfUrl returns null (local-storage dev) — never mails an about:blank link", async () => {
+    const send = vi.fn();
+    const mark = vi.fn();
+    const out = await sendAuditEmail(RUN, {
       loadContext: async () => ctx(),
       mintPdfUrl: vi.fn().mockResolvedValue(null),
       send,
-      markEmailSent: vi.fn().mockResolvedValue(true),
+      markEmailSent: mark,
     });
-    const sendArgs = send.mock.calls[0]?.[0];
-    expect(sendArgs.html).toContain("about:blank");
+    expect(out).toEqual({ ok: true, skipped: "no-pdf-url" });
+    expect(send).not.toHaveBeenCalled();
+    expect(mark).not.toHaveBeenCalled();
+  });
+
+  it("does NOT throw if markEmailSent fails after a successful send (avoids double-send on Inngest retry)", async () => {
+    const send = vi.fn().mockResolvedValue({ ok: true, id: "msg_ok" });
+    const mark = vi.fn().mockRejectedValue(new Error("DB unreachable"));
+    const out = await sendAuditEmail(RUN, {
+      loadContext: async () => ctx(),
+      mintPdfUrl: vi.fn().mockResolvedValue("https://x"),
+      send,
+      markEmailSent: mark,
+    });
+    expect(send).toHaveBeenCalledOnce();
+    expect(mark).toHaveBeenCalledOnce();
+    expect(out).toEqual({ ok: true, sent: true, messageId: "msg_ok" });
   });
 });

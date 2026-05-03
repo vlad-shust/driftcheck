@@ -5,61 +5,49 @@
 // 90 days (§7.7); the URL just rotates. Goal: explain calmly + send them
 // back to re-run for free, not punish them for clicking late.
 
-import { BRAND_NAME, BRAND_URL } from "@/lib/brand";
-
-const BRAND_COLOR = "#1E3A8A";
+import { BRAND_NAME, BRAND_DOMAIN, BRAND_URL } from "@/lib/brand";
 
 export const dynamic = "force-static";
 
 export default function ExpiredLinkPage(): React.ReactNode {
   return (
-    <div className="flex flex-1 flex-col bg-white text-slate-900">
-      <header className="border-b border-slate-200">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-          <a
-            href={BRAND_URL}
-            className="font-semibold tracking-tight"
-            style={{ color: BRAND_COLOR }}
-          >
+    <div className="dc-page flex flex-1 flex-col">
+      <div className="dc-doc-meta" aria-label="Document meta">
+        <span>{BRAND_NAME} · {BRAND_DOMAIN}</span>
+        <span>Link expired</span>
+      </div>
+
+      <header className="dc-nav">
+        <div className="dc-nav__inner">
+          <a className="dc-wordmark" href={BRAND_URL} aria-label={`${BRAND_NAME} home`}>
             {BRAND_NAME}
           </a>
-          <a
-            href={BRAND_URL}
-            className="text-sm text-slate-600 underline-offset-4 hover:underline"
-          >
-            Run another audit
-          </a>
+          <nav className="dc-nav__actions" aria-label="Primary">
+            <a className="dc-nav__link" href={BRAND_URL}>Run another audit</a>
+          </nav>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-3xl px-6 py-16">
-        <div className="rounded-lg border border-slate-200 bg-white p-8 shadow-sm">
-          <p
-            className="mb-2 text-xs font-semibold uppercase tracking-widest"
-            style={{ color: BRAND_COLOR }}
-          >
-            Link expired
+      <main className="dc-container" style={{ paddingTop: 64, paddingBottom: 96 }}>
+        <section className="dc-statement">
+          <p className="dc-statement__eyebrow dc-statement__eyebrow--neutral">
+            <span>Link expired</span>
+            <span>signed-URL window: 7&nbsp;days</span>
           </p>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            This download link expired.
-          </h1>
-          <p className="mt-4 text-slate-700">
-            Audit download links are good for 7 days. The PDF itself stays in
-            our storage for 90 days, but the signed URL has rotated.
+          <h1 className="dc-statement__h1">This download link expired.</h1>
+          <p className="dc-statement__lede">
+            Audit download links are good for{" "}
+            <strong>7 days</strong>. The PDF itself stays in our storage for{" "}
+            <strong>90 days</strong>, but the signed URL has rotated.
           </p>
-          <p className="mt-3 text-slate-700">
-            Re-run your audit anytime — it stays free.
+          <p className="dc-statement__lede">
+            Re-run your audit anytime &mdash; it stays free.
           </p>
-          <p className="mt-8">
-            <a
-              href={BRAND_URL}
-              className="inline-block rounded-md px-4 py-2 text-sm font-medium text-white"
-              style={{ backgroundColor: BRAND_COLOR }}
-            >
-              Run a new audit
-            </a>
-          </p>
-        </div>
+          <div className="dc-statement__cta-row">
+            <a href={BRAND_URL} className="dc-btn">Run a new audit →</a>
+            <span className="dc-statement__cta-meta">Free. ~10 minutes.</span>
+          </div>
+        </section>
       </main>
     </div>
   );
