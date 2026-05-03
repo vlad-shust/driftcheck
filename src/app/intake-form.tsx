@@ -4,7 +4,7 @@
 // renders inline errors mapped from the API's discriminated error codes,
 // and redirects to /audits/{auditRunId} on 202.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 interface ErrorPayload {
   code: string;
@@ -19,6 +19,12 @@ type SubmitState =
 export function IntakeForm(): React.ReactNode {
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
   const [csvFileName, setCsvFileName] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  function clearFile(): void {
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    setCsvFileName(null);
+  }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
@@ -112,25 +118,46 @@ export function IntakeForm(): React.ReactNode {
 
       <div className="dc-field">
         <label className="dc-field__lbl" htmlFor="csv">App-DB CSV (optional)</label>
-        <label className={`dc-file${submitting ? " dc-file--disabled" : ""}`}>
-          <span className="dc-file__btn">Choose CSV</span>
-          <span
-            className={`dc-file__name${csvFileName ? " dc-file__name--has-file" : ""}`}
-          >
-            {csvFileName ?? "No file chosen — webhook + silent-fail still run"}
-          </span>
-          <input
-            className="dc-file__input"
-            id="csv"
-            name="csv"
-            type="file"
-            accept=".csv,text/csv"
-            onChange={(e) =>
-              setCsvFileName(e.target.files?.[0]?.name ?? null)
-            }
-            disabled={submitting}
-          />
-        </label>
+        <div className="dc-attach">
+          <label className="dc-attach__trigger">
+            {csvFileName ? (
+              <>
+                <span className="dc-attach__check" aria-hidden>✓</span>
+                <span className="dc-attach__name">{csvFileName}</span>
+                <span className="dc-attach__action">change</span>
+              </>
+            ) : (
+              <>
+                <span className="dc-attach__cta">+ Attach CSV</span>
+                <span className="dc-attach__hint">
+                  webhook + silent-fail still run without it
+                </span>
+              </>
+            )}
+            <input
+              ref={fileInputRef}
+              className="dc-file__input"
+              id="csv"
+              name="csv"
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(e) =>
+                setCsvFileName(e.target.files?.[0]?.name ?? null)
+              }
+              disabled={submitting}
+            />
+          </label>
+          {csvFileName ? (
+            <button
+              type="button"
+              className="dc-attach__remove"
+              onClick={clearFile}
+              disabled={submitting}
+            >
+              remove
+            </button>
+          ) : null}
+        </div>
         <p className="dc-help">
           Columns:{" "}
           <code>
