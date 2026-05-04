@@ -118,20 +118,17 @@ export function IntakeForm(): React.ReactNode {
 
       <div className="dc-field">
         <label className="dc-field__lbl" htmlFor="csv">App-DB CSV (optional)</label>
-        <div className="dc-attach">
-          <label className="dc-attach__trigger">
+        <div className={`dc-attach${csvFileName ? " dc-attach--chosen" : ""}`}>
+          <label className="dc-attach__btn">
             {csvFileName ? (
               <>
                 <span className="dc-attach__check" aria-hidden>✓</span>
                 <span className="dc-attach__name">{csvFileName}</span>
-                <span className="dc-attach__action">change</span>
               </>
             ) : (
               <>
-                <span className="dc-attach__cta">+ Attach CSV</span>
-                <span className="dc-attach__hint">
-                  webhook + silent-fail still run without it
-                </span>
+                <span className="dc-attach__plus" aria-hidden>+</span>
+                <span>Attach CSV</span>
               </>
             )}
             <input
@@ -148,15 +145,34 @@ export function IntakeForm(): React.ReactNode {
             />
           </label>
           {csvFileName ? (
-            <button
-              type="button"
-              className="dc-attach__remove"
-              onClick={clearFile}
-              disabled={submitting}
-            >
-              remove
-            </button>
-          ) : null}
+            <div className="dc-attach__actions">
+              <label className="dc-attach__action">
+                change
+                <input
+                  className="dc-file__input"
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(e) =>
+                    setCsvFileName(e.target.files?.[0]?.name ?? null)
+                  }
+                  disabled={submitting}
+                />
+              </label>
+              <span className="dc-attach__sep" aria-hidden>·</span>
+              <button
+                type="button"
+                className="dc-attach__action"
+                onClick={clearFile}
+                disabled={submitting}
+              >
+                remove
+              </button>
+            </div>
+          ) : (
+            <p className="dc-attach__hint">
+              webhook + silent-fail still run without it
+            </p>
+          )}
         </div>
         <p className="dc-help">
           Columns:{" "}
