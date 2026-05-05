@@ -26,9 +26,17 @@ jobs:
         run: npm ci
 
       - name: Install stripe-mock (Linux binary)
+        # Pinning the SHA256 of the release tarball defends against
+        # a compromised Stripe GitHub release substituting a backdoored
+        # binary. CI runs as root with GITHUB_TOKEN scope, so a
+        # compromised stripe-mock could exfiltrate secrets or inject
+        # malicious commits. Bump the SHA when bumping the version:
+        #   curl -sL <url> | shasum -a 256
         run: |
           STRIPE_MOCK_VERSION=0.198.0
+          STRIPE_MOCK_SHA256=43927045cdb46c3e3d024d68339474d3a87f9e55d56d8418eaafd1cdd94a6b60
           curl -sLO "https://github.com/stripe/stripe-mock/releases/download/v${STRIPE_MOCK_VERSION}/stripe-mock_${STRIPE_MOCK_VERSION}_linux_amd64.tar.gz"
+          echo "${STRIPE_MOCK_SHA256}  stripe-mock_${STRIPE_MOCK_VERSION}_linux_amd64.tar.gz" | sha256sum -c -
           tar -xzf "stripe-mock_${STRIPE_MOCK_VERSION}_linux_amd64.tar.gz"
           sudo mv stripe-mock /usr/local/bin/stripe-mock
           stripe-mock --version || stripe-mock -version || true
