@@ -1,0 +1,12 @@
+external_customer_id,email,plan_code,status,current_period_end,mrr_cents,is_payment_failed
+cust_001,clean1@example.com,pro,active,2026-09-01T00:00:00Z,2900,false
+cust_002,clean2@example.com,starter,active,2026-09-15T00:00:00Z,900,false
+cust_003,clean3@example.com,pro,active,2026-09-20T00:00:00Z,2900,false
+cust_010,leaked1@example.com,pro,canceled,2025-12-01T00:00:00Z,2900,false
+cust_011,leaked2@example.com,starter,canceled,2025-11-15T00:00:00Z,900,false
+cust_020,phantom1@example.com,pro,active,2026-09-01T00:00:00Z,2900,false
+cust_030,dunning1@example.com,pro,active,2026-09-01T00:00:00Z,2900,false
+cust_031,dunning2@example.com,starter,active,2026-09-01T00:00:00Z,900,false
+cust_040,known1@example.com,pro,active,2026-09-01T00:00:00Z,2900,true
+cust_050,drift1@example.com,pro,active,2026-09-15T00:00:00Z,2900,false
+cust_060,tight1@example.com,pro,active,2026-09-01T12:00:00Z,2900,false
