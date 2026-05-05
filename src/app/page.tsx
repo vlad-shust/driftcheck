@@ -112,8 +112,10 @@ export default function Home(): React.ReactNode {
               <div>
                 <p className="dc-eyebrow">Stripe-vs-DB drift detector</p>
                 <h1 id="hero-headline" className="dc-display">
-                  Stripe says you got paid. Your app says they&rsquo;re locked out.
-                  <span className="dc-display__accent">We find the gap.</span>
+                  Stripe says one thing. Your database says another.
+                  <span className="dc-display__accent">
+                    Find every disagreement, in seven kinds of evidence.
+                  </span>
                 </h1>
                 <p className="dc-lede">
                   The free <strong>Stripe Leak Audit</strong> compares 90 days
