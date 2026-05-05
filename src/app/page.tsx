@@ -114,7 +114,7 @@ export default function Home(): React.ReactNode {
                 <h1 id="hero-headline" className="dc-display">
                   Stripe says one thing. Your database says another.
                   <span className="dc-display__accent">
-                    Find every disagreement, in seven kinds of evidence.
+                    An audit, not a fix.
                   </span>
                 </h1>
                 <p className="dc-lede">

@@ -276,11 +276,11 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-display {
   font-family: var(--dc-serif);
   font-weight: 400;
-  font-size: clamp(44px, 6.6vw, 80px);
+  font-size: clamp(40px, 5vw, 60px);
   line-height: 1.1;
   letter-spacing: -0.018em;
-  font-variation-settings: "opsz" 60;
-  max-width: 16ch;
+  font-variation-settings: "opsz" 48;
+  max-width: 24ch;
   color: var(--dc-text);
   margin: 0;
 }
@@ -732,7 +732,7 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-faq__a { color: var(--dc-muted); font-size: 16px; line-height: 1.6; margin: 0; }
 .dc-faq__a strong { color: var(--dc-text); font-weight: 500; }
 
-/* footer — editorial signature, FAQ-grid aligned (iter15) */
+/* footer — editorial signature, FAQ-grid aligned (iter15.5) */
 .dc-foot { padding: 0 0 48px; }
 @media (max-width: 768px) { .dc-foot { padding: 0 0 32px; } }
 .dc-foot__row {
