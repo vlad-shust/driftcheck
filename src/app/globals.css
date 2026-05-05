@@ -247,6 +247,16 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-accent);
   outline: none;
 }
+@media (max-width: 480px) {
+  /* Tighten the header at phone widths so wordmark + nav link + theme
+     toggle fit on one line without wrapping. The page hero re-introduces
+     brand context immediately below, so a smaller wordmark is fine. */
+  .dc-nav__inner { padding: 14px 20px; }
+  .dc-nav__actions { gap: 14px; font-size: 13px; }
+  .dc-nav__link { white-space: nowrap; }
+  .dc-wordmark { font-size: 18px; }
+  .dc-theme-toggle { padding: 5px 10px; font-size: 9px; letter-spacing: 0.08em; }
+}
 
 /* hero */
 .dc-hero { padding: 96px 0 72px; }
