@@ -190,6 +190,13 @@ html[data-theme] body { background: var(--dc-bg); }
   border-bottom: 1px solid var(--dc-hairline);
   display: flex;
   justify-content: space-between;
+  gap: 24px;
+  /* width:100% + max-width keeps the strip stretched to the container
+     bounds (was shrinking to content because `margin: 0 auto` on a
+     column-flex child with no explicit width consumes available space
+     via auto margins). gap prevents the two spans from touching when
+     the strip is full-width on narrow viewports. */
+  width: 100%;
   max-width: var(--dc-container);
   margin: 0 auto;
 }
