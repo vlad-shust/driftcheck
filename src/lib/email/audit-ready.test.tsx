@@ -3,6 +3,14 @@ import { describe, expect, it } from "vitest";
 import { render } from "@react-email/render";
 import { AuditReadyEmail, type AuditReadyEmailProps } from "./audit-ready";
 
+// React inserts `<!-- -->` markers between adjacent text/expression
+// boundaries during SSR. Email clients render these as nothing, so the
+// visible text is correct, but raw substring matching against the HTML
+// fails. Strip comments before content assertions.
+function stripComments(html: string): string {
+  return html.replace(/<!--[\s\S]*?-->/g, "");
+}
+
 const baseProps: AuditReadyEmailProps = {
   variant: "happy",
   findingsCount: 23,
@@ -13,13 +21,14 @@ const baseProps: AuditReadyEmailProps = {
 
 describe("AuditReadyEmail HTML", () => {
   it("happy variant: hero $ + findings count + CTA + acct last4", async () => {
-    const html = await render(AuditReadyEmail(baseProps), { plainText: false });
+    const raw = await render(AuditReadyEmail(baseProps), { plainText: false });
+    const html = stripComments(raw);
     expect(html).toContain("Your audit is ready");
     expect(html).toContain("$14,820");
     expect(html).toContain("23 things worth looking at");
     expect(html).toContain("Download your audit (PDF)");
     expect(html).toContain("****1234");
-    expect(html).toContain("https://files.example.com/download/abc");
+    expect(raw).toContain("https://files.example.com/download/abc");
     // Methodology block (happy variant only)
     expect(html).toContain("How we got the numbers");
     // No partial-errors warn
@@ -27,10 +36,11 @@ describe("AuditReadyEmail HTML", () => {
   });
 
   it("partial variant: shows warn block + adjusted hero caveat", async () => {
-    const html = await render(
+    const raw = await render(
       AuditReadyEmail({ ...baseProps, variant: "partial", findingsCount: 11 }),
       { plainText: false },
     );
+    const html = stripComments(raw);
     expect(html).toContain("Your audit ran, but light");
     expect(html).toContain("Heads up.");
     expect(html).toContain("Partial scan");
@@ -60,10 +70,11 @@ describe("AuditReadyEmail HTML", () => {
   });
 
   it("renders single-finding copy correctly (singular vs plural)", async () => {
-    const html = await render(
+    const raw = await render(
       AuditReadyEmail({ ...baseProps, findingsCount: 1 }),
       { plainText: false },
     );
+    const html = stripComments(raw);
     expect(html).toContain("1 thing worth looking at");
     expect(html).not.toContain("1 things worth looking at");
   });

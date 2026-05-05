@@ -7,7 +7,18 @@ export default defineConfig({
     environment: "node",
     pool: "forks",
     setupFiles: ["./src/test/setup.ts"],
-    include: ["src/**/*.{test,spec}.ts", "tests/**/*.{test,spec}.ts"],
+    include: [
+      "src/**/*.{test,spec}.ts",
+      "src/**/*.{test,spec}.tsx",
+      "tests/**/*.{test,spec}.ts",
+    ],
+    // Playwright e2e specs live under tests/e2e and use @playwright/test —
+    // they're driven by `npm run test:e2e`, not vitest.
+    exclude: [
+      "**/node_modules/**",
+      "**/dist/**",
+      "tests/e2e/**",
+    ],
     coverage: {
       reporter: ["text", "html"],
       include: ["src/**/*.ts"],
