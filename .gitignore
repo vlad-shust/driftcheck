@@ -50,6 +50,10 @@ next-env.d.ts
 # playwright MCP session artifacts
 /.playwright-mcp/
 
+# Playwright test runner artifacts
+/test-results/
+/playwright-report/
+
 # editor
 .idea/
 .vscode/

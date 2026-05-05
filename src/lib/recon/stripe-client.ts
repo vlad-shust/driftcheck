@@ -18,6 +18,12 @@ export interface StripeClientDeps {
   fetch: typeof globalThis.fetch;
   apiKey: string;
   apiVersion?: string;
+  /**
+   * Override the API root. Used by integration tests that point at a
+   * locally-running `stripe-mock` (default for prod is the constant
+   * STRIPE_BASE). Must include the `/v1` suffix to match path joins.
+   */
+  baseUrl?: string;
 }
 
 interface StripeListPage<T> {
@@ -29,6 +35,7 @@ interface StripeListPage<T> {
 export class StripeClient {
   private readonly limiter: Bottleneck;
   private readonly headers: Record<string, string>;
+  private readonly baseUrl: string;
 
   constructor(private readonly deps: StripeClientDeps) {
     this.limiter = new Bottleneck({
@@ -41,6 +48,7 @@ export class StripeClient {
       Authorization: `Bearer ${deps.apiKey}`,
       ...(deps.apiVersion ? { "Stripe-Version": deps.apiVersion } : {}),
     };
+    this.baseUrl = deps.baseUrl ?? STRIPE_BASE;
   }
 
   async *paginate<T extends { id: string }>(
@@ -50,7 +58,7 @@ export class StripeClient {
     // 1000 pages × 100 rows = 100k rows. Guards against an infinite-cursor
     // bug that would otherwise spin until rate limit or process kill.
     for (let page = 0; page < MAX_PAGES; page++) {
-      const url = new URL(`${STRIPE_BASE}${pathAndQuery}`);
+      const url = new URL(`${this.baseUrl}${pathAndQuery}`);
       if (!url.searchParams.has("limit")) {
         url.searchParams.set("limit", "100");
       }
