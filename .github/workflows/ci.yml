@@ -1,0 +1,80 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Install stripe-mock (Linux binary)
+        run: |
+          STRIPE_MOCK_VERSION=0.198.0
+          curl -sLO "https://github.com/stripe/stripe-mock/releases/download/v${STRIPE_MOCK_VERSION}/stripe-mock_${STRIPE_MOCK_VERSION}_linux_amd64.tar.gz"
+          tar -xzf "stripe-mock_${STRIPE_MOCK_VERSION}_linux_amd64.tar.gz"
+          sudo mv stripe-mock /usr/local/bin/stripe-mock
+          stripe-mock --version || stripe-mock -version || true
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Vitest
+        run: npm test
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: lint-and-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright e2e
+        run: npm run test:e2e
+        env:
+          # Stub keys — sufficient for the deterministic specs (theme,
+          # landing, expired). The intake-flow happy-path requires real
+          # Stripe creds and is skipped in CI for now.
+          LIBSODIUM_RECIPIENT_PUBLIC_KEY: stub_public_key_b64
+          LIBSODIUM_RECIPIENT_SECRET_KEY: stub_secret_key_b64
+          # Vercel mode is asserted at boot in src/instrumentation.ts.
+          VERCEL: "1"
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

@@ -1,0 +1,4 @@
+external_customer_id,email,plan_code,status,current_period_end,mrr_cents
+cus_e2e_1,founder@e2e.test,pro,active,2026-08-01T00:00:00Z,2900
+cus_e2e_2,user2@e2e.test,starter,past_due,2026-07-15T00:00:00Z,900
+cus_e2e_3,user3@e2e.test,pro,canceled,2026-06-01T00:00:00Z,2900
