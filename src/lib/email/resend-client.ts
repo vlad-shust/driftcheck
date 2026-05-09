@@ -70,10 +70,12 @@ export async function sendEmail(
   const isNoop = deps.noop === true || isTest || !apiKey;
 
   if (isNoop) {
-    // eslint-disable-next-line no-console
     console.warn(
       "[resend] no-op send (test env or RESEND_API_KEY unset)",
-      loggerSafe({ to: args.to, subject: args.subject }),
+      loggerSafe({
+        recipientEmail: args.to,
+        subject: args.subject,
+      }),
     );
     return { ok: true, id: null };
   }

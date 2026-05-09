@@ -76,12 +76,15 @@ export function detectD5(input: D5Input): D5Output {
       csvValue: null,
       dollarImpactCents: agg.paidCents,
       explanation,
-      // Bucket cents by dollar so re-payments under $1 don't churn dedupe.
+      // H4: dedupe identity is (category, customerId, status-direction).
+      // Status flip (active ↔ one_time_only) is a real direction change worth
+      // a fresh ack; paidCents is excluded because every new invoice would
+      // otherwise churn the bucket and break V1.5 ack/dismiss survival.
       dedupeKey: buildDedupeKey({
         category: "D5",
         stripeObjectId: agg.customerId,
         csvRowExternalId: null,
-        normalizedValuePair: `email=${agg.email}|status=${status}|paidUsd=${Math.floor(agg.paidCents / 100)}`,
+        normalizedValuePair: `status=${status}`,
       }),
     });
   }

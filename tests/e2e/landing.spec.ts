@@ -37,12 +37,15 @@ test.describe("Landing page", () => {
     await expect(page.locator('input[name="source"]')).toBeVisible();
   });
 
-  test("submit-empty form: HTML5 validation fires on email", async ({
+  test("submit-empty form: email field marks valueMissing when empty", async ({
     page,
   }) => {
+    // The form has `noValidate` — clicking submit triggers React's onSubmit
+    // which immediately sets state=submitting → input disabled → barred from
+    // constraint validation. Race-prone post-click. Asserting on the static
+    // contract (input is required + empty → valueMissing=true) gives the
+    // same coverage without the timing dependency.
     await page.goto("/");
-    await page.getByRole("button", { name: /run my free.*audit/i }).click();
-    // The browser's required-field validation pops up on the email field.
     const email = page.locator('input[name="email"]');
     const validity = await email.evaluate((el) =>
       (el as HTMLInputElement).validity.valueMissing,

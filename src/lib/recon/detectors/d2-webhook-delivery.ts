@@ -121,11 +121,14 @@ export function detectD2(input: D2Input): D2Output {
       // fixed conservative multiple.
       dollarImpactCents: 0,
       explanation,
+      // H4: dedupe identity is (category, endpointId). No ratio/count
+      // numerics — those churn every scan as the event window shifts and
+      // would break V1.5 ack/dismiss survival across re-scans.
       dedupeKey: buildDedupeKey({
         category: "D2",
         stripeObjectId: endpoint.id,
         csvRowExternalId: null,
-        normalizedValuePair: `ratio=${successRatio.toFixed(4)}|highsev=${undrainedHighSev}`,
+        normalizedValuePair: "delivery",
       }),
     });
   }

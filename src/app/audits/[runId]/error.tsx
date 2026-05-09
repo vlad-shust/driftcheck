@@ -16,7 +16,9 @@
 // transient issues recover on a single retry.
 
 import { useEffect } from "react";
+import Link from "next/link";
 import { BRAND_NAME, BRAND_DOMAIN, SUPPORT_EMAIL } from "@/lib/brand";
+import { loggerSafe, scrubString } from "@/lib/log/safe";
 
 interface ErrorBoundaryProps {
   error: Error & { digest?: string };
@@ -28,11 +30,13 @@ export default function AuditErrorBoundary({
   reset,
 }: ErrorBoundaryProps): React.ReactNode {
   useEffect(() => {
-    // eslint-disable-next-line no-console
-    console.warn("[audit-status] render error caught by boundary", {
-      message: error.message,
-      digest: error.digest,
-    });
+    console.warn(
+      "[audit-status] render error caught by boundary",
+      loggerSafe({
+        message: scrubString(error.message),
+        digest: error.digest,
+      }),
+    );
   }, [error]);
 
   return (
@@ -46,17 +50,17 @@ export default function AuditErrorBoundary({
 
       <header className="dc-nav">
         <div className="dc-nav__inner">
-          <a
+          <Link
             className="dc-wordmark"
             href="/"
             aria-label={`${BRAND_NAME} home`}
           >
             {BRAND_NAME}
-          </a>
+          </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
-            <a className="dc-nav__link" href="/">
+            <Link className="dc-nav__link" href="/">
               Run another audit
-            </a>
+            </Link>
           </nav>
         </div>
       </header>

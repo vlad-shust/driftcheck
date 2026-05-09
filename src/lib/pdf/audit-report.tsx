@@ -14,15 +14,26 @@ import { BRAND_NAME, BRAND_URL } from "@/lib/brand";
 import { findingTypeName } from "@/lib/recon/finding-names";
 import type { Finding } from "@/lib/recon/types";
 
-const BRAND_COLOR = "#3D3D85";
+// DC tokens — DESIGN.md §Color (Light)
+const DC_BG = "#FAF8F3";
+const DC_TEXT = "#2D2A26";
+const DC_MUTED = "#6B6660";
+const DC_FAINT = "#9C968E";
+const DC_HAIRLINE = "#D4CFC5";
+const DC_ACCENT = "#3D3D85";
+const DC_CRITICAL = "#A12C2C";
+const BRAND_COLOR = DC_ACCENT;
+
 const SEVERITY_ORDER = ["critical", "high", "medium", "low"] as const;
 type Severity = (typeof SEVERITY_ORDER)[number];
 
-const SEVERITY_BADGE: Record<Severity, { bg: string; fg: string }> = {
-  critical: { bg: "#fee2e2", fg: "#991b1b" },
-  high: { bg: "#ffedd5", fg: "#9a3412" },
-  medium: { bg: "#fef3c7", fg: "#92400e" },
-  low: { bg: "#f1f5f9", fg: "#475569" },
+// DESIGN.md §Pills, severity, status: 1px border, 0 radius, no fill,
+// border + text in matching token (firebrick for loss, accent for high).
+const SEVERITY_BADGE: Record<Severity, { color: string }> = {
+  critical: { color: DC_CRITICAL },
+  high: { color: DC_ACCENT },
+  medium: { color: DC_MUTED },
+  low: { color: DC_FAINT },
 };
 
 const MAX_TABLE_ROWS = 30;
@@ -433,11 +444,15 @@ function FindingsPage({
 }
 
 function SeverityBadge({ severity }: { severity: Severity }): React.ReactNode {
-  const colors = SEVERITY_BADGE[severity];
+  const { color } = SEVERITY_BADGE[severity];
   return (
     <span
       className="badge"
-      style={{ backgroundColor: colors.bg, color: colors.fg }}
+      style={{
+        color,
+        borderColor: color,
+        backgroundColor: "transparent",
+      }}
     >
       {severity}
     </span>
@@ -617,8 +632,10 @@ const PDF_CSS = `
   html, body {
     margin: 0;
     padding: 0;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-    color: #0f172a;
+    font-family: Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+    color: #2D2A26;
+    background: #FAF8F3;
+    font-variant-numeric: tabular-nums;
     font-size: 10.5pt;
     line-height: 1.45;
     -webkit-print-color-adjust: exact;
@@ -636,7 +653,7 @@ const PDF_CSS = `
     justify-content: space-between;
     align-items: baseline;
     margin-bottom: 24pt;
-    color: #475569;
+    color: #6B6660;
     font-size: 9pt;
   }
   .wordmark {
@@ -654,51 +671,52 @@ const PDF_CSS = `
     letter-spacing: -0.01em;
   }
   .hero {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 6pt;
-    padding: 24pt;
+    border-top: 1px solid #D4CFC5;
+    border-bottom: 1px solid #D4CFC5;
+    padding: 24pt 0;
     margin-bottom: 24pt;
     text-align: center;
   }
   .hero-label {
     margin: 0;
-    color: #475569;
+    color: #6B6660;
     font-size: 9pt;
     text-transform: uppercase;
     letter-spacing: 0.08em;
     font-weight: 600;
   }
   .hero-value {
-    margin: 8pt 0 6pt 0;
-    color: ${BRAND_COLOR};
+    margin: 10pt 0 6pt 0;
+    color: #A12C2C;
+    font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 42pt;
-    font-weight: 700;
+    font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
   .hero-caveat {
     margin: 0;
-    color: #64748b;
+    color: #9C968E;
     font-size: 9pt;
   }
   .grid {
     display: grid;
     grid-template-columns: 1fr 1fr 1fr 1fr;
     gap: 1pt;
-    background: #e2e8f0;
-    border: 1px solid #e2e8f0;
-    border-radius: 6pt;
+    background: #D4CFC5;
+    border: 1px solid #D4CFC5;
+    border-radius: 0;
     overflow: hidden;
     margin-bottom: 24pt;
   }
   .cell {
-    background: #ffffff;
+    background: #FAF8F3;
     padding: 12pt;
   }
   .cell-label {
     margin: 0;
-    color: #64748b;
+    color: #9C968E;
     font-size: 8pt;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -712,32 +730,33 @@ const PDF_CSS = `
   }
   .cell-sub {
     margin: 0;
-    color: #64748b;
+    color: #9C968E;
     font-size: 8.5pt;
   }
   .warn {
-    background: #fffbeb;
-    border: 1px solid #fde68a;
-    border-radius: 4pt;
-    padding: 10pt 12pt;
-    color: #78350f;
+    border-top: 1px solid #3D3D85;
+    border-bottom: 1px solid #3D3D85;
+    border-left: 0;
+    border-right: 0;
+    padding: 10pt 0;
+    color: #2D2A26;
     font-size: 9pt;
     margin-bottom: 18pt;
   }
   .methodology {
-    color: #475569;
+    color: #6B6660;
     font-size: 9pt;
     line-height: 1.5;
-    border-top: 1px solid #e2e8f0;
+    border-top: 1px solid #D4CFC5;
     padding-top: 12pt;
   }
   .methodology strong {
-    color: #0f172a;
+    color: #2D2A26;
   }
   /* ─── Top-5 ─── */
   .top-five-intro {
     margin: 0 0 14pt 0;
-    color: #475569;
+    color: #6B6660;
     font-size: 10pt;
   }
   .top-five-table {
@@ -749,24 +768,24 @@ const PDF_CSS = `
   .top-five-table td {
     text-align: left;
     padding: 10pt 8pt;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid #D4CFC5;
     vertical-align: top;
   }
   .top-five-table th {
-    color: #64748b;
+    color: #9C968E;
     font-weight: 600;
     font-size: 8pt;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    border-bottom: 1.5px solid #cbd5e1;
+    border-bottom: 1.5px solid #D4CFC5;
   }
   .top-five-table .top-five-summary {
-    color: #1e293b;
+    color: #2D2A26;
   }
   .top-five-table .impact {
     text-align: right;
     font-variant-numeric: tabular-nums;
-    color: #0f172a;
+    color: #2D2A26;
     font-weight: 600;
   }
   .top-five-link {
@@ -784,7 +803,7 @@ const PDF_CSS = `
     justify-content: space-between;
     align-items: baseline;
     margin-bottom: 20pt;
-    color: #475569;
+    color: #6B6660;
     font-size: 9pt;
   }
   .pf-top {
@@ -809,23 +828,23 @@ const PDF_CSS = `
   }
   .pf-explanation {
     margin: 0;
-    color: #0f172a;
+    color: #2D2A26;
     font-size: 13pt;
     font-weight: 500;
     letter-spacing: -0.005em;
     line-height: 1.4;
   }
   .pf-impact-tile {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 6pt;
+    background: #FAF8F3;
+    border: 1px solid #D4CFC5;
+    border-radius: 0;
     padding: 12pt 16pt;
     text-align: right;
     min-width: 120pt;
   }
   .pf-impact-label {
     margin: 0;
-    color: #64748b;
+    color: #9C968E;
     font-size: 8pt;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -843,19 +862,19 @@ const PDF_CSS = `
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1pt;
-    background: #e2e8f0;
-    border: 1px solid #e2e8f0;
-    border-radius: 6pt;
+    background: #D4CFC5;
+    border: 1px solid #D4CFC5;
+    border-radius: 0;
     overflow: hidden;
     margin-bottom: 18pt;
   }
   .pf-id {
-    background: #ffffff;
+    background: #FAF8F3;
     padding: 10pt 12pt;
   }
   .pf-id-label {
     margin: 0;
-    color: #64748b;
+    color: #9C968E;
     font-size: 8pt;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -863,23 +882,23 @@ const PDF_CSS = `
   }
   .pf-id-value {
     margin: 4pt 0 0 0;
-    color: #0f172a;
-    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    color: #2D2A26;
+    font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 9.5pt;
     font-weight: 500;
     word-break: break-all;
   }
   .pf-id-empty {
-    color: #94a3b8;
+    color: #9C968E;
     font-style: italic;
-    font-family: 'Inter', sans-serif;
+    font-family: Geist, sans-serif;
     font-weight: 400;
     font-size: 9pt;
   }
   .pf-diff-title {
     margin: 0 0 6pt 0;
     font-size: 9pt;
-    color: #475569;
+    color: #6B6660;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     font-weight: 600;
@@ -888,9 +907,9 @@ const PDF_CSS = `
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 1pt;
-    background: #e2e8f0;
-    border: 1px solid #e2e8f0;
-    border-radius: 6pt;
+    background: #D4CFC5;
+    border: 1px solid #D4CFC5;
+    border-radius: 0;
     overflow: hidden;
     margin-bottom: 18pt;
   }
@@ -898,25 +917,25 @@ const PDF_CSS = `
     grid-template-columns: 1fr;
   }
   .pf-diff-side {
-    background: #ffffff;
+    background: #FAF8F3;
     padding: 12pt;
   }
   .pf-diff-side.stripe {
     border-left: 3pt solid ${BRAND_COLOR};
   }
   .pf-diff-side.app {
-    border-left: 3pt solid #94a3b8;
+    border-left: 3pt solid #9C968E;
   }
   .pf-diff-side h4 {
     margin: 0 0 6pt 0;
     font-size: 8.5pt;
-    color: #475569;
+    color: #6B6660;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     font-weight: 600;
   }
   .pf-diff-side h4 .source-tag {
-    color: #94a3b8;
+    color: #9C968E;
     font-weight: 500;
     margin-left: 6pt;
   }
@@ -930,46 +949,45 @@ const PDF_CSS = `
     line-height: 1.5;
   }
   .pf-kv .k {
-    color: #64748b;
+    color: #9C968E;
     min-width: 90pt;
   }
   .pf-kv .v {
-    color: #0f172a;
-    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    color: #2D2A26;
+    font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 9pt;
   }
   .pf-kv .v.diff {
-    background: #fef3c7;
-    padding: 0 4pt;
-    border-radius: 2pt;
-    color: #78350f;
+    border-bottom: 1px solid #A12C2C;
+    color: #A12C2C;
+    padding: 0 2pt;
   }
   .pf-how {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 6pt;
+    background: #FAF8F3;
+    border: 1px solid #D4CFC5;
+    border-radius: 0;
     padding: 12pt 14pt;
     margin-bottom: 18pt;
   }
   .pf-how-title {
     margin: 0 0 4pt 0;
     font-size: 8.5pt;
-    color: #475569;
+    color: #6B6660;
     text-transform: uppercase;
     letter-spacing: 0.06em;
     font-weight: 600;
   }
   .pf-how-body {
     margin: 0;
-    color: #1e293b;
+    color: #2D2A26;
     font-size: 10pt;
     line-height: 1.5;
   }
   .pf-footer {
     margin-top: 14pt;
     padding-top: 10pt;
-    border-top: 1px solid #e2e8f0;
-    color: #64748b;
+    border-top: 1px solid #D4CFC5;
+    color: #9C968E;
     font-size: 8pt;
     display: flex;
     justify-content: space-between;
@@ -999,50 +1017,52 @@ const PDF_CSS = `
   .findings-table td {
     text-align: left;
     padding: 6pt 8pt;
-    border-bottom: 1px solid #e2e8f0;
+    border-bottom: 1px solid #D4CFC5;
     vertical-align: top;
   }
   .findings-table th {
-    color: #64748b;
+    color: #9C968E;
     font-weight: 600;
     font-size: 8pt;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    border-bottom: 1.5px solid #cbd5e1;
+    border-bottom: 1.5px solid #D4CFC5;
   }
   .findings-table .desc {
-    color: #1e293b;
+    color: #2D2A26;
   }
   .findings-table .mono {
-    font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+    font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 8pt;
-    color: #475569;
+    color: #6B6660;
   }
   .findings-table .impact {
     text-align: right;
     font-variant-numeric: tabular-nums;
-    color: #0f172a;
+    color: #2D2A26;
     font-weight: 600;
   }
   .badge {
     display: inline-block;
     padding: 2pt 6pt;
-    border-radius: 3pt;
+    border: 1px solid currentColor;
+    border-radius: 0;
+    font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 7.5pt;
-    font-weight: 600;
+    font-weight: 500;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.1em;
   }
   .empty {
-    color: #475569;
+    color: #6B6660;
     font-size: 10pt;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 4pt;
+    background: #FAF8F3;
+    border: 1px solid #D4CFC5;
+    border-radius: 0;
     padding: 16pt;
   }
   .truncation-note {
-    color: #64748b;
+    color: #9C968E;
     font-size: 9pt;
     margin-top: 12pt;
     font-style: italic;
@@ -1055,9 +1075,9 @@ const PDF_CSS = `
     min-height: 100%;
   }
   .cta-card {
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
-    border-radius: 8pt;
+    background: #FAF8F3;
+    border: 1px solid #D4CFC5;
+    border-radius: 0;
     padding: 36pt 32pt;
     max-width: 460pt;
     margin: 40pt auto;
@@ -1075,7 +1095,7 @@ const PDF_CSS = `
     list-style: none;
     margin: 0 0 18pt 0;
     padding: 0;
-    color: #1e293b;
+    color: #2D2A26;
     font-size: 11pt;
     line-height: 1.7;
     text-align: left;
@@ -1093,7 +1113,7 @@ const PDF_CSS = `
   }
   .cta-price {
     margin: 0 0 20pt 0;
-    color: #0f172a;
+    color: #2D2A26;
     font-size: 11pt;
   }
   .cta-price strong {
@@ -1103,25 +1123,25 @@ const PDF_CSS = `
   .cta-button {
     display: inline-block;
     background: ${BRAND_COLOR};
-    color: #ffffff;
+    color: #FAF8F3;
     text-decoration: none;
     padding: 12pt 24pt;
-    border-radius: 6pt;
+    border-radius: 2pt;
     font-size: 12pt;
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: 0.01em;
   }
   .cta-footer {
     margin: 16pt 0 0 0;
-    color: #64748b;
+    color: #9C968E;
     font-size: 9pt;
   }
   /* ─── Footer ─── */
   .report-footer {
     margin-top: 24pt;
     padding-top: 12pt;
-    border-top: 1px solid #e2e8f0;
-    color: #64748b;
+    border-top: 1px solid #D4CFC5;
+    color: #9C968E;
     font-size: 8pt;
     text-align: center;
   }

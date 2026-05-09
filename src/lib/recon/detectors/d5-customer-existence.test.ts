@@ -158,7 +158,9 @@ describe("D5 detector — customer-existence drift", () => {
     expect(aggregates.size).toBe(0);
   });
 
-  it("dedupe key changes when paid amount crosses a $1 bucket boundary", () => {
+  it("H4: dedupe key is STABLE across re-scans when only the paid amount changes", () => {
+    // Per CLAUDE.md §4 H4: dedupe identity excludes bucketed numerics so
+    // V1.5 ack/dismiss state survives across re-scans on the same ghost.
     const idx = buildIndexedCsv([]);
     const aggA = aggregatePaidByCustomer([
       inv({ id: "i", customer: "cus_g", email: "g@x.io", amount: 100 }),
@@ -177,6 +179,30 @@ describe("D5 detector — customer-existence drift", () => {
       workspaceId: WS,
       auditRunId: RUN,
       aggregates: aggB,
+      indexedCsv: idx,
+      ghostSubStatus: new Map(),
+    });
+    expect(a.findings[0]?.dedupeKey).toBe(b.findings[0]?.dedupeKey);
+  });
+
+  it("H4: dedupe key changes when ghost direction flips (active ↔ one_time_only)", () => {
+    // Status direction IS a real direction change worth a fresh ack — it
+    // means the customer's situation in Stripe materially changed.
+    const idx = buildIndexedCsv([]);
+    const agg = aggregatePaidByCustomer([
+      inv({ id: "i", customer: "cus_g", email: "g@x.io", amount: 2900 }),
+    ]);
+    const a = detectD5({
+      workspaceId: WS,
+      auditRunId: RUN,
+      aggregates: agg,
+      indexedCsv: idx,
+      ghostSubStatus: new Map([["cus_g", "active"]]),
+    });
+    const b = detectD5({
+      workspaceId: WS,
+      auditRunId: RUN,
+      aggregates: agg,
       indexedCsv: idx,
       ghostSubStatus: new Map(),
     });

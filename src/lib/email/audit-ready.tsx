@@ -12,10 +12,11 @@
 //   - zero:    findings === 0. Reframes "nothing to flag" as a baseline
 //              and seeds the $29/mo monitor pitch (drift shows up later).
 //
-// Design tokens mirror DESIGN.md / globals.css so the email and the live
-// site feel like the same product (#3D3D85 indigo accent, Inter stack,
-// hero tile, slate border palette). 600px container, mobile-stacking via
-// @react-email component defaults.
+// Design tokens mirror DESIGN.md so the email and the live site feel like
+// the same product: warm off-white #FAF8F3 paper bg, single indigo #3D3D85
+// accent, firebrick #A12C2C reserved for loss, Geist Sans body, Geist Mono
+// for every dollar amount, 1px hairlines instead of shadows, 0–2px radii.
+// 600px container, mobile-stacking via @react-email component defaults.
 
 import {
   Body,
@@ -33,18 +34,19 @@ import {
 import { BRAND_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 import { formatDollars } from "@/lib/util/format-dollars";
 
-const BRAND_COLOR = "#3D3D85";
-const TEXT_PRIMARY = "#0f172a";
-const TEXT_MUTED = "#475569";
-const TEXT_FAINT = "#64748b";
-const HERO_BG = "#f8fafc";
-const HERO_BORDER = "#e2e8f0";
-const WARN_BG = "#fffbeb";
-const WARN_BORDER = "#fde68a";
-const WARN_FG = "#78350f";
+// DC tokens — DESIGN.md §Color (Light)
+const DC_BG = "#FAF8F3";
+const DC_TEXT = "#2D2A26";
+const DC_MUTED = "#6B6660";
+const DC_FAINT = "#9C968E";
+const DC_HAIRLINE = "#D4CFC5";
+const DC_ACCENT = "#3D3D85";
+const DC_CRITICAL = "#A12C2C";
 
 const FONT_STACK =
-  "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
+  "Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif";
+const MONO_STACK =
+  "'Geist Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace";
 
 export type AuditReadyVariant = "happy" | "partial" | "zero";
 
@@ -114,7 +116,9 @@ export function AuditReadyEmail(props: AuditReadyEmailProps): React.ReactNode {
 
           <Section>
             <Text style={footerText}>
-              Audit for acct ****{props.stripeAccountIdLast4}.
+              {props.stripeAccountIdLast4 && props.stripeAccountIdLast4 !== "????"
+                ? `Audit for acct ****${props.stripeAccountIdLast4}.`
+                : "Audit for your Stripe account."}
             </Text>
             <Text style={footerText}>
               Reply to{" "}
@@ -249,9 +253,9 @@ function pickPreview(props: AuditReadyEmailProps): string {
 const bodyStyle = {
   margin: 0,
   padding: 0,
-  backgroundColor: "#ffffff",
+  backgroundColor: DC_BG,
   fontFamily: FONT_STACK,
-  color: TEXT_PRIMARY,
+  color: DC_TEXT,
   fontSize: "15px",
   lineHeight: "1.55",
 } as const;
@@ -260,80 +264,87 @@ const containerStyle = {
   maxWidth: "600px",
   margin: "0 auto",
   padding: "32px 24px",
-  backgroundColor: "#ffffff",
+  backgroundColor: DC_BG,
 } as const;
 
 const wordmarkSection = {
   paddingBottom: "24px",
+  borderBottom: `1px solid ${DC_HAIRLINE}`,
+  marginBottom: "24px",
 } as const;
 
 const wordmarkText = {
   margin: 0,
-  color: BRAND_COLOR,
+  color: DC_ACCENT,
   fontWeight: 600,
   fontSize: "14px",
   letterSpacing: "0.02em",
+  fontFamily: MONO_STACK,
+  textTransform: "uppercase" as const,
 } as const;
 
 const headlineStyle = {
   fontSize: "26px",
-  fontWeight: 600,
+  fontWeight: 500,
   letterSpacing: "-0.01em",
   margin: "0 0 16px 0",
-  color: TEXT_PRIMARY,
+  color: DC_TEXT,
 } as const;
 
 const warnSection = {
-  backgroundColor: WARN_BG,
-  border: `1px solid ${WARN_BORDER}`,
-  borderRadius: "4px",
-  padding: "10px 12px",
+  borderTop: `1px solid ${DC_ACCENT}`,
+  borderBottom: `1px solid ${DC_ACCENT}`,
+  borderLeft: 0,
+  borderRight: 0,
+  padding: "12px 0",
   margin: "0 0 16px 0",
 } as const;
 
 const warnText = {
   margin: 0,
-  color: WARN_FG,
+  color: DC_TEXT,
   fontSize: "13px",
   lineHeight: "1.55",
 } as const;
 
 const heroSection = {
-  backgroundColor: HERO_BG,
-  border: `1px solid ${HERO_BORDER}`,
-  borderRadius: "6px",
-  padding: "24px",
+  borderTop: `1px solid ${DC_HAIRLINE}`,
+  borderBottom: `1px solid ${DC_HAIRLINE}`,
+  padding: "24px 0",
   margin: "0 0 20px 0",
   textAlign: "center" as const,
-};
+} as const;
 
 const heroLabel = {
   margin: 0,
-  color: TEXT_MUTED,
+  color: DC_MUTED,
   fontSize: "11px",
   textTransform: "uppercase" as const,
-  letterSpacing: "0.08em",
-  fontWeight: 600,
-};
+  letterSpacing: "0.1em",
+  fontWeight: 500,
+  fontFamily: MONO_STACK,
+} as const;
 
 const heroValue = {
-  margin: "8px 0 6px 0",
-  color: BRAND_COLOR,
+  margin: "10px 0 6px 0",
+  color: DC_CRITICAL,
   fontSize: "42px",
-  fontWeight: 700,
+  fontWeight: 500,
   letterSpacing: "-0.02em",
   lineHeight: "1",
+  fontFamily: MONO_STACK,
+  fontVariantNumeric: "tabular-nums" as const,
 } as const;
 
 const heroCaveatStyle = {
   margin: 0,
-  color: TEXT_FAINT,
+  color: DC_FAINT,
   fontSize: "12px",
 } as const;
 
 const paragraphStyle = {
   margin: "0 0 14px 0",
-  color: TEXT_PRIMARY,
+  color: DC_TEXT,
   fontSize: "15px",
   lineHeight: "1.55",
 } as const;
@@ -344,12 +355,12 @@ const ctaWrap = {
 
 const ctaButton = {
   display: "inline-block",
-  backgroundColor: BRAND_COLOR,
-  color: "#ffffff",
+  backgroundColor: DC_ACCENT,
+  color: DC_BG,
   textDecoration: "none",
   padding: "12px 22px",
-  borderRadius: "6px",
-  fontWeight: 600,
+  borderRadius: "2px",
+  fontWeight: 500,
   fontSize: "15px",
   letterSpacing: "0.01em",
 } as const;
@@ -357,11 +368,11 @@ const ctaButton = {
 const expiryText = {
   margin: "8px 0 0 0",
   fontSize: "13px",
-  color: TEXT_FAINT,
+  color: DC_FAINT,
 } as const;
 
 const methodSection = {
-  borderTop: `1px solid ${HERO_BORDER}`,
+  borderTop: `1px solid ${DC_HAIRLINE}`,
   paddingTop: "16px",
   marginTop: "24px",
 } as const;
@@ -369,24 +380,25 @@ const methodSection = {
 const methodText = {
   margin: 0,
   fontSize: "12px",
-  color: TEXT_FAINT,
+  color: DC_FAINT,
   lineHeight: "1.6",
 } as const;
 
 const hrStyle = {
   border: "none",
-  borderTop: `1px solid ${HERO_BORDER}`,
+  borderTop: `1px solid ${DC_HAIRLINE}`,
   margin: "24px 0 16px 0",
 } as const;
 
 const footerText = {
   margin: "0 0 4px 0",
-  color: TEXT_FAINT,
+  color: DC_FAINT,
   fontSize: "11px",
   lineHeight: "1.6",
+  fontFamily: MONO_STACK,
 } as const;
 
 const footerLink = {
-  color: TEXT_MUTED,
+  color: DC_MUTED,
   textDecoration: "underline",
 } as const;

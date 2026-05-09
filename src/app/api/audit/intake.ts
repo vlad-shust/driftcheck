@@ -11,6 +11,7 @@ import type { TokenBucket } from "@/lib/rate-limit/token-bucket";
 import type { AuditId, AuditRunId, WorkspaceId } from "@/lib/types/brand";
 import { RESTRICTED_KEY_RE, SIMPLE_EMAIL_RE } from "@/lib/validation/patterns";
 import { describeError } from "@/lib/errors/describe";
+import { loggerSafe } from "@/lib/log/safe";
 
 export const IntakeSchema = z.object({
   email: z.string().regex(SIMPLE_EMAIL_RE, "invalid email"),
@@ -236,8 +237,10 @@ export async function processAuditIntake(
       auditRunId: runIds.auditRunId,
     });
   } catch (err) {
-    // eslint-disable-next-line no-console
-    console.warn("[intake] fireAuditRequested failed:", describeError(err));
+    console.warn(
+      "[intake] fireAuditRequested failed:",
+      loggerSafe({ error: describeError(err) }),
+    );
   }
 
   return {
