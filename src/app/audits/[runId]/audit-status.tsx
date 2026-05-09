@@ -4,6 +4,7 @@
 // renders pending / running / completed / failed state.
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { formatDollars } from "@/lib/util/format-dollars";
 
 const POLL_INTERVAL_MS = 5000;
@@ -33,7 +34,10 @@ type FetchState =
 export function AuditStatus({ runId }: { runId: string }): React.ReactNode {
   const [state, setState] = useState<FetchState>({ kind: "loading" });
   const stateRef = useRef(state);
-  stateRef.current = state;
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     let cancelled = false;
@@ -130,9 +134,9 @@ function StatusView({
         <p className="dc-statement__lede">
           We couldn&rsquo;t find an audit with that id. If you just submitted
           one, the link in your email is the most reliable. Otherwise{" "}
-          <a href="/" className="dc-nav__link" style={{ color: "var(--dc-accent)" }}>
+          <Link href="/" className="dc-nav__link" style={{ color: "var(--dc-accent)" }}>
             run a new audit
-          </a>
+          </Link>
           .
         </p>
       </section>
@@ -189,7 +193,7 @@ function StatusView({
             "An unexpected error stopped the audit. We were notified."}
         </p>
         <div className="dc-statement__cta-row">
-          <a href="/" className="dc-btn">Try again →</a>
+          <Link href="/" className="dc-btn">Try again →</Link>
           <span className="dc-statement__cta-meta">No charge. Free audit.</span>
         </div>
       </section>

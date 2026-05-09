@@ -7,6 +7,7 @@
 // islands: <ThemeToggle/>, <LedgerPanel/> (4s tick), <IntakeForm/> (POST to
 // /api/audit, redirects to /audits/{auditRunId}).
 
+import Link from "next/link";
 import { IntakeForm } from "./intake-form";
 import { LedgerPanel } from "@/components/dc/ledger-panel";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
@@ -94,9 +95,9 @@ export default function Home(): React.ReactNode {
       {/* Nav */}
       <header className="dc-nav">
         <div className="dc-nav__inner">
-          <a className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
+          <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
             {BRAND_NAME}
-          </a>
+          </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
             <a className="dc-nav__link" href="#audit">Run a free audit</a>
             <ThemeToggle />
@@ -231,9 +232,9 @@ export default function Home(): React.ReactNode {
             </div>
             <div className="dc-foot__col dc-foot__col--meta">
               <nav className="dc-foot__nav" aria-label="Footer">
-                <a href="/privacy">Privacy</a>
-                <a href="/terms">Terms</a>
-                <a href="/api/healthz">Status</a>
+                <Link href="/privacy">Privacy</Link>
+                <Link href="/terms">Terms</Link>
+                <Link href="/api/healthz" prefetch={false}>Status</Link>
               </nav>
               <p className="dc-foot__colophon">
                 <span className="dc-foot__colophon-line">&copy; 2026 {BRAND_NAME}</span>

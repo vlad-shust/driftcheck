@@ -35,7 +35,7 @@ async function main(): Promise<void> {
   console.log("listSubscriptionsCreatedSince(90d)…");
   const since = Math.floor(Date.now() / 1000) - 90 * 86400;
   let subs = 0;
-  let subStatuses: Record<string, number> = {};
+  const subStatuses: Record<string, number> = {};
   for await (const s of client.listSubscriptionsCreatedSince(since)) {
     subs++;
     subStatuses[s.status] = (subStatuses[s.status] ?? 0) + 1;
@@ -54,7 +54,7 @@ async function main(): Promise<void> {
   console.log("listEventsSince(30d)…");
   const events_since = Math.floor(Date.now() / 1000) - 30 * 86400;
   let events = 0;
-  let evTypes: Record<string, number> = {};
+  const evTypes: Record<string, number> = {};
   for await (const ev of client.listEventsSince(events_since)) {
     events++;
     evTypes[ev.type] = (evTypes[ev.type] ?? 0) + 1;

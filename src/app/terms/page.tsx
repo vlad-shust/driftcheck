@@ -1,5 +1,6 @@
 // src/app/terms/page.tsx — minimal terms of service.
 
+import Link from "next/link";
 import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
 
 const BRAND_COLOR = "#3D3D85";
@@ -14,20 +15,20 @@ export default function Terms(): React.ReactNode {
     <div className="dc-page flex flex-1 flex-col">
       <header style={{ borderBottom: "1px solid var(--dc-hairline)" }}>
         <div className="mx-auto flex max-w-3xl items-center justify-between px-6 py-4">
-          <a
+          <Link
             href="/"
             className="font-semibold tracking-tight"
             style={{ color: BRAND_COLOR }}
           >
             {BRAND_NAME}
-          </a>
-          <a
+          </Link>
+          <Link
             href="/"
             className="text-sm underline-offset-4 hover:underline"
             style={{ color: "var(--dc-muted)" }}
           >
             Run a free audit
-          </a>
+          </Link>
         </div>
       </header>
 
@@ -121,13 +122,13 @@ export default function Terms(): React.ReactNode {
 
       <footer style={{ borderTop: "1px solid var(--dc-hairline)", color: "var(--dc-muted)" }} className="py-10 text-sm">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6">
-          <a href="/" className="hover:underline">
+          <Link href="/" className="hover:underline">
             ← Back to {BRAND_NAME}
-          </a>
+          </Link>
           <div className="flex gap-6">
-            <a href="/privacy" className="hover:underline">
+            <Link href="/privacy" className="hover:underline">
               Privacy
-            </a>
+            </Link>
           </div>
         </div>
       </footer>

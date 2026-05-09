@@ -5,6 +5,7 @@
 // 90 days (§7.7); the URL just rotates. Goal: explain calmly + send them
 // back to re-run for free, not punish them for clicking late.
 
+import Link from "next/link";
 import { BRAND_NAME, BRAND_DOMAIN, BRAND_URL } from "@/lib/brand";
 
 export const dynamic = "force-static";
@@ -19,11 +20,11 @@ export default function ExpiredLinkPage(): React.ReactNode {
 
       <header className="dc-nav">
         <div className="dc-nav__inner">
-          <a className="dc-wordmark" href={BRAND_URL} aria-label={`${BRAND_NAME} home`}>
+          <Link className="dc-wordmark" href={BRAND_URL} aria-label={`${BRAND_NAME} home`}>
             {BRAND_NAME}
-          </a>
+          </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
-            <a className="dc-nav__link" href={BRAND_URL}>Run another audit</a>
+            <Link className="dc-nav__link" href={BRAND_URL}>Run another audit</Link>
           </nav>
         </div>
       </header>
@@ -44,7 +45,7 @@ export default function ExpiredLinkPage(): React.ReactNode {
             Re-run your audit anytime &mdash; it stays free.
           </p>
           <div className="dc-statement__cta-row">
-            <a href={BRAND_URL} className="dc-btn">Run a new audit →</a>
+            <Link href={BRAND_URL} className="dc-btn">Run a new audit →</Link>
             <span className="dc-statement__cta-meta">Free. ~10 minutes.</span>
           </div>
         </section>

@@ -1,6 +1,7 @@
 // src/app/audits/[runId]/page.tsx — post-submit audit-status page.
 // Server shell renders the chrome; AuditStatus is the client polling island.
 
+import Link from "next/link";
 import { AuditStatus } from "./audit-status";
 import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
 
@@ -20,11 +21,11 @@ export default async function AuditStatusPage({
 
       <header className="dc-nav">
         <div className="dc-nav__inner">
-          <a className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
+          <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
             {BRAND_NAME}
-          </a>
+          </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
-            <a className="dc-nav__link" href="/">Run another audit</a>
+            <Link className="dc-nav__link" href="/">Run another audit</Link>
           </nav>
         </div>
       </header>

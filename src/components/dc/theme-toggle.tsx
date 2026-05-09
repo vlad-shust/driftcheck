@@ -1,37 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
 const STORAGE_KEY = "driftcheck-theme";
 
 export function ThemeToggle(): React.ReactNode {
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-
-  useEffect(() => {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "dark" || saved === "light") {
-      setTheme(saved);
-      document.documentElement.setAttribute("data-theme", saved);
-      return;
-    }
-    if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      setTheme("dark");
-      document.documentElement.setAttribute("data-theme", "dark");
-    }
-  }, []);
-
   function toggle(): void {
-    const next = theme === "light" ? "dark" : "light";
-    setTheme(next);
+    if (typeof document === "undefined") return;
+    const current =
+      document.documentElement.getAttribute("data-theme") === "dark"
+        ? "dark"
+        : "light";
+    const next = current === "light" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", next);
-    localStorage.setItem(STORAGE_KEY, next);
+    try {
+      localStorage.setItem(STORAGE_KEY, next);
+    } catch {
+      /* localStorage unavailable (private mode, quota) — DOM still flipped */
+    }
   }
 
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label={`Switch to ${theme === "light" ? "dark" : "light"} theme`}
+      aria-label="Toggle between light and dark theme"
       className="dc-theme-toggle"
     >
       Light · Dark
