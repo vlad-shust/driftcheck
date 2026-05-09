@@ -624,9 +624,12 @@ function renderDiffValue(v: unknown): string {
 // ─── Print CSS ───────────────────────────────────────────────────────────────
 
 const PDF_CSS = `
+  /* @page margin must be 0 so the body's cream bg paints edge-to-edge —
+     Chromium leaves @page margin areas un-painted, which renders as white.
+     We re-add the visual margin via .page padding below. */
   @page {
     size: A4;
-    margin: 18mm;
+    margin: 0;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -643,9 +646,20 @@ const PDF_CSS = `
   }
   .page {
     page-break-after: always;
+    /* min-height = A4 height so cream bg fills the full page even when
+       content is short. position:relative so .pf-footer can absolute-pin
+       to the bottom of the per-finding pages. */
+    position: relative;
+    min-height: 297mm;
+    padding: 22mm 22mm 28mm 22mm;
+    background: #FAF8F3;
   }
   .page:last-of-type {
     page-break-after: auto;
+  }
+  /* More breathing room between major sibling blocks within a page. */
+  .page > * + * {
+    margin-top: 14pt;
   }
   /* ─── Cover ─── */
   .cover-header {
@@ -654,7 +668,7 @@ const PDF_CSS = `
     align-items: baseline;
     margin-bottom: 24pt;
     color: #6B6660;
-    font-size: 9pt;
+    font-size: 10pt;
   }
   .wordmark {
     color: ${BRAND_COLOR};
@@ -680,9 +694,9 @@ const PDF_CSS = `
   .hero-label {
     margin: 0;
     color: #6B6660;
-    font-size: 9pt;
+    font-size: 10pt;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.1em;
     font-weight: 600;
   }
   .hero-value {
@@ -697,8 +711,8 @@ const PDF_CSS = `
   }
   .hero-caveat {
     margin: 0;
-    color: #9C968E;
-    font-size: 9pt;
+    color: #6B6660;
+    font-size: 10.5pt;
   }
   .grid {
     display: grid;
@@ -710,28 +724,37 @@ const PDF_CSS = `
     overflow: hidden;
     margin-bottom: 24pt;
   }
+  /* Three-row cell: label (top) / value (middle) / sub (bottom).
+     Flex column + margin-top:auto on .cell-sub pins the grey caption to
+     the bottom regardless of how the value above wraps — so 'across 7
+     detectors', 'Stripe API + webhooks', 'All 7 detectors ran', '1 med ·
+     0 low' all align on the same baseline across the four cells. */
   .cell {
     background: #FAF8F3;
-    padding: 12pt;
+    padding: 16pt 14pt;
+    display: flex;
+    flex-direction: column;
   }
   .cell-label {
     margin: 0;
-    color: #9C968E;
-    font-size: 8pt;
+    color: #6B6660;
+    font-size: 9.5pt;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     font-weight: 600;
   }
   .cell-value {
-    margin: 4pt 0 2pt 0;
+    margin: 8pt 0 0 0;
     color: ${BRAND_COLOR};
-    font-size: 14pt;
+    font-size: 15pt;
     font-weight: 600;
+    line-height: 1.25;
   }
   .cell-sub {
-    margin: 0;
-    color: #9C968E;
-    font-size: 8.5pt;
+    margin-top: auto;
+    padding-top: 14pt;
+    color: #6B6660;
+    font-size: 10pt;
   }
   .warn {
     border-top: 1px solid #3D3D85;
@@ -744,14 +767,15 @@ const PDF_CSS = `
     margin-bottom: 18pt;
   }
   .methodology {
-    color: #6B6660;
-    font-size: 9pt;
-    line-height: 1.5;
+    color: #2D2A26;
+    font-size: 10.5pt;
+    line-height: 1.55;
     border-top: 1px solid #D4CFC5;
-    padding-top: 12pt;
+    padding-top: 16pt;
   }
   .methodology strong {
     color: #2D2A26;
+    font-weight: 600;
   }
   /* ─── Top-5 ─── */
   .top-five-intro {
@@ -983,12 +1007,18 @@ const PDF_CSS = `
     font-size: 10pt;
     line-height: 1.5;
   }
+  /* Pinned to bottom of the per-finding page (regardless of content height
+     above) — gives a consistent visual rhythm: footer is always at the same
+     y-position across pages 3..N. .page is position:relative below. */
   .pf-footer {
-    margin-top: 14pt;
+    position: absolute;
+    left: 22mm;
+    right: 22mm;
+    bottom: 22mm;
     padding-top: 10pt;
     border-top: 1px solid #D4CFC5;
-    color: #9C968E;
-    font-size: 8pt;
+    color: #6B6660;
+    font-size: 9pt;
     display: flex;
     justify-content: space-between;
   }
