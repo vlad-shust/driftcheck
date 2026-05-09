@@ -1,11 +1,11 @@
-# CLAUDE.md — stripe-truth
+# CLAUDE.md — driftcheck
 
 > Read this file first when picking up the project. Iteration log appends one
 > short entry per iteration — git carries the diff, this file carries the why.
 
 ## Project pointer
 
-Stripe-truth — $29/mo continuous Stripe-vs-app-DB drift detector for solo SaaS
+Driftcheck — $29/mo continuous Stripe-vs-app-DB drift detector for solo SaaS
 founders. Free **Stripe Leak Audit** PDF as lead magnet, $29/mo monitor as
 conversion. Wedge: **detection only**, never retry / dun / predict churn
 (SaveMRR / Churnkey / Stunning lane). Soft-launch from 2026-04-25 (one-week
@@ -25,7 +25,7 @@ window); pursued in iterations, not day numbers.
 
 Folder: <https://drive.google.com/drive/folders/14YWPwtaht0a-VMGOHJw6UzuRAxs4WEMO>.
 Persistent agent memory at
-`~/.claude/projects/-Users-vladshusterman-Documents-pet-stripe-truth/memory/`.
+`~/.claude/projects/-Users-vladshusterman-Documents-pet-driftcheck/memory/`.
 
 ## Locked stack
 
@@ -86,8 +86,8 @@ npm run seed              # insert one fake workspace row
 - **PDF + email:** shipped this iteration — top-5, per-finding deep-link
   pages (3 variants), CTA upgrade page, react-email pipeline via Resend.
   Inngest function is **3 explicit steps** (recon → pdf → email).
-- **Brand:** **Driftcheck** (`driftcheck.io`). Renamed from stripetruth.app
-  on 2026-05-02. All user-visible strings route through `src/lib/brand.ts`
+- **Brand:** **Driftcheck** (`driftcheck.io`). All user-visible strings
+  route through `src/lib/brand.ts`
   — `BRAND_NAME`, `BRAND_DOMAIN`, `BRAND_URL`, `SUPPORT_EMAIL`,
   `AUDITS_FROM_EMAIL`. `BRAND_DOMAIN` env-overridable for staging.
 - **Email send:** code-complete and gated on `RESEND_API_KEY` + DNS

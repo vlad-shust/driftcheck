@@ -22,7 +22,7 @@ async function main(): Promise<void> {
   const userRow = (
     await db
       .insert(users)
-      .values({ email: "dev@stripetruth.local" })
+      .values({ email: "dev@driftcheck.local" })
       .onConflictDoUpdate({
         target: users.email,
         set: { lastLoginAt: new Date() },

@@ -1,4 +1,4 @@
-# stripe-truth
+# Driftcheck
 
 Datadog for Stripe — a $29/mo SaaS that detects when a SaaS company's app
 database drifts out of sync with Stripe (webhook silent failures, dunning
@@ -8,7 +8,7 @@ The free **Stripe Leak Audit** PDF is the lead magnet; the **$29/mo
 continuous monitor** is the conversion.
 
 Build plan + locked decisions live in
-[Drive folder `Stripe-truth`](https://drive.google.com/drive/folders/14YWPwtaht0a-VMGOHJw6UzuRAxs4WEMO)
+[Drive folder](https://drive.google.com/drive/folders/14YWPwtaht0a-VMGOHJw6UzuRAxs4WEMO)
 — `INDEX.md` is the always-open-first entry point.
 
 ## D1 status
