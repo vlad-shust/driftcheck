@@ -5,25 +5,12 @@
 // Storage with signed URLs (90d TTL per §7.7). Local-dev fallback writes
 // to `.local-storage/` so the runtime path is exercised end-to-end.
 
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { getSupabase } from "./supabase";
 
 export const PDF_BUCKET = "pdfs" as const;
 export const LOCAL_STORAGE_ROOT = ".local-storage" as const;
-
-let cachedClient: SupabaseClient | null = null;
-
-function getSupabase(): SupabaseClient | null {
-  if (cachedClient !== null) return cachedClient;
-  const url = process.env["SUPABASE_URL"];
-  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
-  if (!url || !key) return null;
-  cachedClient = createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-  return cachedClient;
-}
 
 export interface PdfUploadResult {
   /** Full storage path: `pdfs/{ws}/{run}.pdf`. */

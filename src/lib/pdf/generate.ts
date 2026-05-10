@@ -4,8 +4,14 @@
 // (the §7.2 separate Railway worker happens later when bundle weight matters).
 
 import { chromium, type Browser } from "playwright";
-import { renderToStaticMarkup } from "react-dom/server";
 import { AuditReport, type AuditReportProps } from "./audit-report";
+
+// `react-dom/server` is loaded dynamically inside `generateAuditPdf` —
+// Next 16 / Turbopack rejects a static `import` of `react-dom/server` from
+// any module reachable from a route handler (it pushes server-side HTML
+// rendering toward Server Components). Our use case is a one-shot
+// render-to-string for Playwright's `setContent`, which is legitimate
+// non-component rendering — so we hop the static check via dynamic import.
 
 export interface GeneratePdfDeps {
   /** Injected so tests can stub without launching real Chromium. */
@@ -23,6 +29,7 @@ export async function generateAuditPdf(
   deps: GeneratePdfDeps = {},
 ): Promise<Uint8Array> {
   const launch = deps.launchBrowser ?? DEFAULT_DEPS.launchBrowser;
+  const { renderToStaticMarkup } = await import("react-dom/server");
   const html = DOCTYPE + renderToStaticMarkup(AuditReport(props));
 
   const browser = await launch();

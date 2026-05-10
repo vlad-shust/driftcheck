@@ -10,7 +10,7 @@ export async function register(): Promise<void> {
   // S3: Supabase storage is required in production. The .local-storage/
   // fallback is dev-only and would silently lose CSVs on Vercel's
   // ephemeral disk across cold starts.
-  const { requireSupabaseInProd } = await import("@/lib/storage/csv");
+  const { requireSupabaseInProd } = await import("@/lib/storage/supabase");
   requireSupabaseInProd();
 
   // S4: Inngest already throws per-request when signing key is missing

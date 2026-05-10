@@ -4,9 +4,9 @@ import { rm } from "node:fs/promises";
 import {
   downloadEncryptedCsv,
   LOCAL_STORAGE_ROOT,
-  requireSupabaseInProd,
   uploadEncryptedCsv,
 } from "./csv";
+import { requireSupabaseInProd } from "./supabase";
 
 afterEach(async () => {
   await rm(LOCAL_STORAGE_ROOT, { recursive: true, force: true });
