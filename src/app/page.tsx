@@ -234,7 +234,6 @@ export default function Home(): React.ReactNode {
               <nav className="dc-foot__nav" aria-label="Footer">
                 <Link href="/privacy">Privacy</Link>
                 <Link href="/terms">Terms</Link>
-                <Link href="/api/healthz" prefetch={false}>Status</Link>
               </nav>
               <p className="dc-foot__colophon">
                 <span className="dc-foot__colophon-line">&copy; 2026 {BRAND_NAME}</span>
