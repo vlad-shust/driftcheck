@@ -29,7 +29,11 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
-  serverExternalPackages: ["libsodium-wrappers"],
+  serverExternalPackages: [
+    "libsodium-wrappers",
+    "@sparticuz/chromium",
+    "playwright-core",
+  ],
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },

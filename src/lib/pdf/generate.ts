@@ -1,25 +1,53 @@
 // src/lib/pdf/generate.ts — Playwright-based PDF rendering.
 // React tree → renderToString → page.setContent → page.pdf({format:'A4'}).
-// Single browser launch per call; we run inline as an Inngest step in V1
-// (the §7.2 separate Railway worker happens later when bundle weight matters).
+//
+// Browser selection:
+//   - On Vercel (process.env.VERCEL === "1"): use `playwright-core` +
+//     `@sparticuz/chromium`. The standard `playwright` package's bundled
+//     Chromium binary is not present in Vercel's serverless function bundle
+//     (~150MB binary, well over Vercel's function size limit). Sparticuz
+//     ships a Lambda-optimized Chromium build that fits inside the function.
+//   - Locally / in tests: use `playwright`'s bundled Chromium so dev + tests
+//     don't need the Sparticuz binary path.
+//
+// `serverExternalPackages` in next.config.ts must include both
+// `@sparticuz/chromium` and `playwright-core` so Next doesn't try to bundle
+// them — they ship native binaries that have to be require()d at runtime.
 
-import { chromium, type Browser } from "playwright";
+import { type Browser } from "playwright-core";
 import { AuditReport, type AuditReportProps } from "./audit-report";
-
-// `react-dom/server` is loaded dynamically inside `generateAuditPdf` —
-// Next 16 / Turbopack rejects a static `import` of `react-dom/server` from
-// any module reachable from a route handler (it pushes server-side HTML
-// rendering toward Server Components). Our use case is a one-shot
-// render-to-string for Playwright's `setContent`, which is legitimate
-// non-component rendering — so we hop the static check via dynamic import.
 
 export interface GeneratePdfDeps {
   /** Injected so tests can stub without launching real Chromium. */
   launchBrowser?: () => Promise<Browser>;
 }
 
+async function launchServerlessBrowser(): Promise<Browser> {
+  const { chromium: chromiumCore } = await import("playwright-core");
+  const sparticuz = (await import("@sparticuz/chromium")).default;
+  return chromiumCore.launch({
+    args: sparticuz.args,
+    executablePath: await sparticuz.executablePath(),
+    headless: true,
+  });
+}
+
+async function launchLocalBrowser(): Promise<Browser> {
+  // Dynamic import so prod bundles don't pull in the full `playwright`
+  // package (which carries the heavy bundled-browser metadata).
+  // `playwright` re-exports `playwright-core`'s `Browser`, but TS sees them
+  // as two different types from two different `node_modules/.../playwright-core`
+  // copies. The runtime shape is identical — cast through `unknown`.
+  const { chromium } = await import("playwright");
+  const browser = await chromium.launch({ headless: true });
+  return browser as unknown as Browser;
+}
+
 const DEFAULT_DEPS: Required<GeneratePdfDeps> = {
-  launchBrowser: () => chromium.launch({ headless: true }),
+  launchBrowser: () =>
+    process.env["VERCEL"] === "1"
+      ? launchServerlessBrowser()
+      : launchLocalBrowser(),
 };
 
 const DOCTYPE = "<!DOCTYPE html>";
