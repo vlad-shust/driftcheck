@@ -16,9 +16,9 @@ import type { AuditRunId, WorkspaceId } from "@/lib/types/brand";
 import type { Finding } from "@/lib/recon/types";
 import { generateAuditPdf } from "@/lib/pdf/generate";
 import { uploadPdf } from "@/lib/storage/pdf";
-import { setAuditRunPdf } from "@/lib/recon/db-adapters";
+import { appendPdfError, setAuditRunPdf } from "@/lib/recon/db-adapters";
 import { describeError } from "@/lib/errors/describe";
-import { loggerSafe } from "@/lib/log/safe";
+import { loggerSafe, scrubString } from "@/lib/log/safe";
 
 const PDF_SIGNED_URL_TTL_SECONDS = 90 * 24 * 60 * 60; // 90 days, §7.7
 
@@ -83,11 +83,16 @@ export async function generateAndStorePdf(
     await persist(args.auditRunId, uploaded.path, expiresAt);
     return { pdfPath: uploaded.path, signedUrlExpiresAt: expiresAt };
   } catch (err) {
+    const errStr = describeError(err);
     // eslint-disable-next-line no-console
     console.warn(
       "[generateAndStorePdf] failed — audit stays completed, email step will skip",
-      loggerSafe({ auditRunId: args.auditRunId, error: describeError(err) }),
+      loggerSafe({ auditRunId: args.auditRunId, error: errStr }),
     );
+    // Persist the (scrubbed) error to audit_runs.partial_errors so it's
+    // queryable via /api/audit-runs/{id} for prod diagnosis. Best-effort —
+    // a DB failure here can't recover the PDF anyway.
+    await appendPdfError(args.auditRunId, scrubString(errStr)).catch(() => {});
     return null;
   }
 }

@@ -1,6 +1,6 @@
 // src/lib/recon/db-adapters.ts
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { chunk } from "@/lib/util/chunk";
 import {
@@ -207,6 +207,25 @@ export async function setAuditRunPdf(
     .where(eq(auditRuns.id, auditRunId))
     .returning({ id: auditRuns.id });
   return rows.length === 1;
+}
+
+/**
+ * Append a PDF-step error to `audit_runs.partial_errors` so it's queryable
+ * via the polling endpoint. PDF failures don't fail the run (recon results
+ * are still valid), but we want the error surfaced for diagnosis instead of
+ * lost in console logs that may not be reachable. Scrubbed by caller.
+ */
+export async function appendPdfError(
+  auditRunId: AuditRunId,
+  errorString: string,
+): Promise<void> {
+  const db = getDb();
+  await db
+    .update(auditRuns)
+    .set({
+      partialErrors: sql`coalesce(${auditRuns.partialErrors}, '[]'::jsonb) || ${JSON.stringify([`pdf: ${errorString}`])}::jsonb`,
+    })
+    .where(eq(auditRuns.id, auditRunId));
 }
 
 /**
