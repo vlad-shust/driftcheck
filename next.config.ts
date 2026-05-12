@@ -34,6 +34,17 @@ const nextConfig: NextConfig = {
     "@sparticuz/chromium",
     "playwright-core",
   ],
+  // Next's tracer doesn't follow playwright-core's runtime require() of its
+  // `browsers.json` registry, so we have to tell it to pull the package's
+  // files into the function bundle explicitly. Same story for @sparticuz/
+  // chromium's bundled binary tarball. Scoped to /api/inngest because PDF
+  // generation runs only inside the Inngest serve handler.
+  outputFileTracingIncludes: {
+    "/api/inngest": [
+      "./node_modules/playwright-core/**",
+      "./node_modules/@sparticuz/chromium/**",
+    ],
+  },
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
