@@ -229,6 +229,24 @@ export async function appendPdfError(
 }
 
 /**
+ * Same pattern as appendPdfError but for the send-email step. Surfaces the
+ * Resend outcome (no-op skip, permanent 4xx, transient throw) into the
+ * polling response so prod diagnosis doesn't require log access.
+ */
+export async function appendEmailError(
+  auditRunId: AuditRunId,
+  errorString: string,
+): Promise<void> {
+  const db = getDb();
+  await db
+    .update(auditRuns)
+    .set({
+      partialErrors: sql`coalesce(${auditRuns.partialErrors}, '[]'::jsonb) || ${JSON.stringify([`email: ${errorString}`])}::jsonb`,
+    })
+    .where(eq(auditRuns.id, auditRunId));
+}
+
+/**
  * Stamp `audit_runs.emailed_to_user_at = now()` once the audit-ready email
  * is delivered to Resend. Idempotent at the SQL level (re-running with the
  * same id is a harmless no-op overwrite of the timestamp), but the email

@@ -18,7 +18,8 @@
 import type { AuditRunId } from "@/lib/types/brand";
 import { AUDITS_FROM_HEADER, SUPPORT_EMAIL } from "@/lib/brand";
 import { describeError } from "@/lib/errors/describe";
-import { loggerSafe } from "@/lib/log/safe";
+import { loggerSafe, scrubString } from "@/lib/log/safe";
+import { appendEmailError } from "@/lib/recon/db-adapters";
 import { pickVariant, renderAuditEmail } from "./render";
 import { sendEmail, type SendEmailResult } from "./resend-client";
 
@@ -202,6 +203,10 @@ export async function sendAuditEmail(
       message: result.message,
     }),
   );
+  await appendEmailError(
+    auditRunId,
+    `permanent ${result.status}: ${scrubString(result.message)}`,
+  ).catch(() => {});
   return {
     ok: false,
     permanent: true,
