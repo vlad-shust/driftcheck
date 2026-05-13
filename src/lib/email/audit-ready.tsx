@@ -36,6 +36,10 @@ import { formatDollars } from "@/lib/util/format-dollars";
 
 // DC tokens — DESIGN.md §Color (Light)
 const DC_BG = "#FAF8F3";
+// One step darker than DC_BG, used as the page background behind the card so
+// the cream content surface visibly separates from the frame. Only used in
+// this email — the rest of the product treats DC_BG as the page color.
+const DC_PAGE = "#EFEAE0";
 const DC_TEXT = "#2D2A26";
 const DC_MUTED = "#6B6660";
 const DC_FAINT = "#9C968E";
@@ -75,59 +79,61 @@ export function AuditReadyEmail(props: AuditReadyEmailProps): React.ReactNode {
             <Text style={wordmarkText}>{BRAND_NAME}</Text>
           </Section>
 
-          <Heading as="h1" style={headlineStyle}>
-            {headline}
-          </Heading>
+          <Section style={cardSection}>
+            <Heading as="h1" style={headlineStyle}>
+              {headline}
+            </Heading>
 
-          {variant === "partial" ? (
-            <Section style={warnSection}>
-              <Text style={warnText}>
-                <strong>Heads up.</strong> One or more inputs failed mid-scan.
-                Webhook-delivery findings ran; some other checks skipped. The
-                cover page of the PDF lists exactly which.
+            {variant === "partial" ? (
+              <Section style={warnSection}>
+                <Text style={warnText}>
+                  <strong>Heads up.</strong> One or more inputs failed mid-scan.
+                  Webhook-delivery findings ran; some other checks skipped. The
+                  cover page of the PDF lists exactly which.
+                </Text>
+              </Section>
+            ) : null}
+
+            <Section style={heroSection}>
+              <Text style={heroLabel}>Estimated leakage · last 90 days</Text>
+              <Text style={heroValue}>{dollars}</Text>
+              <Text style={heroCaveatStyle}>{heroCaveat}</Text>
+            </Section>
+
+            <BodyCopy {...props} />
+
+            <Section style={ctaWrap}>
+              <Button href={props.pdfDownloadUrl} style={ctaButton}>
+                {variant === "zero"
+                  ? "Download your clean-scan PDF"
+                  : "Download your audit (PDF)"}
+              </Button>
+              <Text style={expiryText}>
+                {variant === "zero"
+                  ? "Link expires in 7 days. Worth saving as a baseline."
+                  : "Link expires in 7 days. Save the PDF locally if you want to keep it."}
               </Text>
             </Section>
-          ) : null}
 
-          <Section style={heroSection}>
-            <Text style={heroLabel}>Estimated leakage · last 90 days</Text>
-            <Text style={heroValue}>{dollars}</Text>
-            <Text style={heroCaveatStyle}>{heroCaveat}</Text>
-          </Section>
+            <Methodology variant={variant} />
 
-          <BodyCopy {...props} />
+            <Hr style={hrStyle} />
 
-          <Section style={ctaWrap}>
-            <Button href={props.pdfDownloadUrl} style={ctaButton}>
-              {variant === "zero"
-                ? "Download your clean-scan PDF"
-                : "Download your audit (PDF)"}
-            </Button>
-            <Text style={expiryText}>
-              {variant === "zero"
-                ? "Link expires in 7 days. Worth saving as a baseline."
-                : "Link expires in 7 days. Save the PDF locally if you want to keep it."}
-            </Text>
-          </Section>
-
-          <Methodology variant={variant} />
-
-          <Hr style={hrStyle} />
-
-          <Section>
-            <Text style={footerText}>
-              {props.stripeAccountIdLast4 && props.stripeAccountIdLast4 !== "????"
-                ? `Audit for acct ****${props.stripeAccountIdLast4}.`
-                : "Audit for your Stripe account."}
-            </Text>
-            <Text style={footerText}>
-              Reply to{" "}
-              <Link href={`mailto:${SUPPORT_EMAIL}`} style={footerLink}>
-                {SUPPORT_EMAIL}
-              </Link>{" "}
-              with anything that looks wrong.
-            </Text>
-            <Text style={footerText}>One-time send. No drip, no follow-ups.</Text>
+            <Section>
+              <Text style={footerText}>
+                {props.stripeAccountIdLast4 && props.stripeAccountIdLast4 !== "????"
+                  ? `Audit for acct ****${props.stripeAccountIdLast4}.`
+                  : "Audit for your Stripe account."}
+              </Text>
+              <Text style={footerText}>
+                Reply to{" "}
+                <Link href={`mailto:${SUPPORT_EMAIL}`} style={footerLink}>
+                  {SUPPORT_EMAIL}
+                </Link>{" "}
+                with anything that looks wrong.
+              </Text>
+              <Text style={footerText}>One-time send. No drip, no follow-ups.</Text>
+            </Section>
           </Section>
         </Container>
       </Body>
@@ -253,7 +259,7 @@ function pickPreview(props: AuditReadyEmailProps): string {
 const bodyStyle = {
   margin: 0,
   padding: 0,
-  backgroundColor: DC_BG,
+  backgroundColor: DC_PAGE,
   fontFamily: FONT_STACK,
   color: DC_TEXT,
   fontSize: "15px",
@@ -263,8 +269,19 @@ const bodyStyle = {
 const containerStyle = {
   maxWidth: "600px",
   margin: "0 auto",
-  padding: "32px 24px",
+  padding: "24px 16px",
+  backgroundColor: DC_PAGE,
+} as const;
+
+// Card wrapping the main content (headline through footer) so the cream
+// surface separates from the darker page bg. Hairline + 2px radius keep the
+// editorial-statement aesthetic — no shadows, no rounded corners > 2px.
+const cardSection = {
   backgroundColor: DC_BG,
+  border: `1px solid ${DC_HAIRLINE}`,
+  borderRadius: "2px",
+  padding: "32px 28px",
+  margin: "0",
 } as const;
 
 const wordmarkSection = {

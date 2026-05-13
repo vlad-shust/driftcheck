@@ -1027,6 +1027,11 @@ const PDF_CSS = `
     margin: 0 0 16pt 0;
     font-size: 18pt;
     font-weight: 600;
+    /* Keep the heading on the same page as the first .group below it.
+       Without this, .group's page-break-inside:avoid bumps the whole table
+       to the next page and orphans the heading on an otherwise-empty page. */
+    break-after: avoid;
+    page-break-after: avoid;
   }
   .group {
     margin-bottom: 18pt;
