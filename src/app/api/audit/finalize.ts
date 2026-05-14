@@ -6,7 +6,13 @@
 // audit_runs row. Idempotent on auditId.
 
 import type { ParseResult } from "@/lib/csv/parser";
+import { MAX_CSV_BYTES } from "@/lib/csv/parser";
 import type { IntentPayload } from "@/lib/auth/intent-token";
+
+// sealed_box overhead = ephemeral pubkey (32) + box auth tag (16) = 48 bytes.
+// Hard cap before decrypt, so an attacker who PUTs up to Supabase's 50MB
+// ceiling can't make us decrypt arbitrarily large garbage.
+const MAX_CIPHERTEXT_BYTES = MAX_CSV_BYTES + 1024;
 import type {
   AuditId,
   AuditRunId,
@@ -90,6 +96,20 @@ export async function processAuditFinalize(
         kind: "internal",
         status: 500,
         detail: `csv download failed: ${describeError(err)}`,
+      };
+    }
+
+    if (cipher.byteLength > MAX_CIPHERTEXT_BYTES) {
+      return {
+        kind: "csv_malformed",
+        status: 422,
+        detail: `Encrypted CSV exceeds ${MAX_CIPHERTEXT_BYTES} bytes (got ${cipher.byteLength}).`,
+        errors: [
+          {
+            row: 0,
+            message: `Encrypted upload too large (${cipher.byteLength} bytes).`,
+          },
+        ],
       };
     }
 

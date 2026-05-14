@@ -3,12 +3,13 @@
 // `<payloadB64url>.<sigB64url>` with HMAC-SHA256 over SESSION_COOKIE_SECRET.
 //
 // The token rides in the JSON body — not a cookie — so we don't touch
-// next/headers here. Default TTL: 15 minutes (presign URL TTL + browser
-// encrypt-and-upload time + one retry window).
+// next/headers here. Default TTL: 5 minutes — enough for a 10MB encrypt +
+// upload + finalize round trip on a slow connection, short enough to shrink
+// the bearer-credential capture window.
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 
-const TTL_MS = 15 * 60 * 1000;
+const TTL_MS = 5 * 60 * 1000;
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

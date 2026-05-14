@@ -1,9 +1,24 @@
 import type { NextConfig } from "next";
 
 // S5: defense-in-depth security headers. CSP allows `'unsafe-inline'`
-// for scripts/styles until we audit Tailwind v4 + Next 16 inline output;
-// connect-src whitelists Stripe for the probe call. Future tightening
-// (nonces, frame-src for Stripe Checkout) deferred to V1.5.
+// for scripts/styles until we audit Tailwind v4 + Next 16 inline output.
+// connect-src whitelists Stripe (probe) and the project's Supabase URL
+// (browser-direct encrypted-CSV PUT). Future tightening (nonces,
+// frame-src for Stripe Checkout) deferred to V1.5.
+
+// Build connect-src dynamically so we pin to the specific Supabase project
+// host when SUPABASE_URL is set (prod / preview), and fall back to the
+// wildcard only when it isn't (local dev without a configured stack).
+function supabaseConnectSrc(): string {
+  const raw = process.env["SUPABASE_URL"] ?? "";
+  try {
+    const u = new URL(raw);
+    return `https://${u.host}`;
+  } catch {
+    return "https://*.supabase.co";
+  }
+}
+
 const SECURITY_HEADERS = [
   {
     key: "Content-Security-Policy",
@@ -12,7 +27,7 @@ const SECURITY_HEADERS = [
       "script-src 'self' 'unsafe-inline'; " +
       "style-src 'self' 'unsafe-inline'; " +
       "img-src 'self' data:; " +
-      "connect-src 'self' https://api.stripe.com https://*.supabase.co; " +
+      `connect-src 'self' https://api.stripe.com ${supabaseConnectSrc()}; ` +
       "frame-ancestors 'none'",
   },
   {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { processAuditFinalize, type FinalizeDeps } from "./finalize";
-import { CsvParseError } from "@/lib/csv/parser";
+import { CsvParseError, MAX_CSV_BYTES } from "@/lib/csv/parser";
 import type { IntentPayload } from "@/lib/auth/intent-token";
 import {
   AuditId,
@@ -124,6 +124,19 @@ describe("processAuditFinalize", () => {
     });
     const out = await processAuditFinalize({ intent: intentWithCsv() }, deps);
     expect(out.kind).toBe("internal");
+    expect(deps.upsertWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("422 csv_malformed when downloaded ciphertext exceeds MAX_CSV_BYTES + overhead", async () => {
+    const oversized = new Uint8Array(MAX_CSV_BYTES + 2048);
+    const deps = makeDeps({
+      downloadInboxCsv: vi.fn().mockResolvedValue(oversized),
+    });
+    const out = await processAuditFinalize({ intent: intentWithCsv() }, deps);
+    expect(out.kind).toBe("csv_malformed");
+    if (out.kind !== "csv_malformed") return;
+    expect(out.detail).toMatch(/Encrypted CSV exceeds/);
+    expect(deps.decryptCsv).not.toHaveBeenCalled();
     expect(deps.upsertWorkspace).not.toHaveBeenCalled();
   });
 

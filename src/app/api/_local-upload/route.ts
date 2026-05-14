@@ -11,7 +11,10 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest): Promise<Response> {
-  if (process.env["NODE_ENV"] === "production") {
+  // Belt-and-suspenders: NODE_ENV=production blocks the obvious case;
+  // VERCEL=1 catches preview/development envs that still run on Vercel
+  // infrastructure where this route must never accept anonymous uploads.
+  if (process.env["NODE_ENV"] === "production" || process.env["VERCEL"]) {
     return new Response("not found", { status: 404 });
   }
   const path = req.nextUrl.searchParams.get("path") ?? "";
