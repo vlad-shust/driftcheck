@@ -1,10 +1,15 @@
 "use client";
 
-// Client island for the audit intake form. POSTs to /api/audit via fetch,
-// renders inline errors mapped from the API's discriminated error codes,
-// and redirects to /audits/{auditRunId} on 202.
+// Client island for the audit intake form. Two-phase flow:
+//   1. POST /api/audit/presign with {email, stripeKey, source?, hasCsv}.
+//   2. If CSV: client-side encrypt with sealed_box + PUT cipher direct to
+//      the Supabase signed upload URL (bypasses Vercel's request body limit).
+//   3. POST /api/audit with {intentToken}.
+// Redirects to /audits/{auditRunId} on 202.
 
 import { useRef, useState } from "react";
+import { encryptBytesBrowser } from "@/lib/crypto/sealed-box-browser";
+import { MAX_CSV_BYTES } from "@/lib/csv/parser";
 
 interface ErrorPayload {
   code: string;
@@ -15,6 +20,21 @@ type SubmitState =
   | { kind: "idle" }
   | { kind: "submitting" }
   | { kind: "error"; error: ErrorPayload; status: number };
+
+interface SignedUpload {
+  url: string;
+  path: string;
+  token: string | null;
+  local: boolean;
+}
+
+interface PresignResponse {
+  ok: true;
+  intentToken: string;
+  libsodiumPublicKey: string;
+  signedUpload: SignedUpload | null;
+  csvBlobRef: string | null;
+}
 
 export function IntakeForm(): React.ReactNode {
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
@@ -29,11 +49,41 @@ export function IntakeForm(): React.ReactNode {
   async function onSubmit(e: React.FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
+    const email = String(form.get("email") ?? "");
+    const stripeKey = String(form.get("stripeKey") ?? "");
+    const sourceField = form.get("source");
+    const source =
+      typeof sourceField === "string" && sourceField.trim() !== ""
+        ? sourceField
+        : undefined;
+    const file = fileInputRef.current?.files?.[0] ?? null;
+
+    if (file && file.size > MAX_CSV_BYTES) {
+      setState({
+        kind: "error",
+        status: 413,
+        error: {
+          code: "csv_too_large",
+          detail: `CSV is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is ${(MAX_CSV_BYTES / 1024 / 1024).toFixed(0)} MB.`,
+        },
+      });
+      return;
+    }
+
     setState({ kind: "submitting" });
 
-    let res: Response;
+    let presignRes: Response;
     try {
-      res = await fetch("/api/audit", { method: "POST", body: form });
+      presignRes = await fetch("/api/audit/presign", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          email,
+          stripeKey,
+          ...(source !== undefined ? { source } : {}),
+          hasCsv: !!file,
+        }),
+      });
     } catch (err) {
       setState({
         kind: "error",
@@ -49,8 +99,90 @@ export function IntakeForm(): React.ReactNode {
       return;
     }
 
-    if (res.status === 202) {
-      const body = (await res.json().catch(() => null)) as
+    if (!presignRes.ok) {
+      const body = (await presignRes.json().catch(() => null)) as
+        | { error?: ErrorPayload }
+        | null;
+      setState({
+        kind: "error",
+        status: presignRes.status,
+        error: body?.error ?? {
+          code: "unknown",
+          detail: `HTTP ${presignRes.status}`,
+        },
+      });
+      return;
+    }
+    const presign = (await presignRes.json()) as PresignResponse;
+
+    if (file && presign.signedUpload) {
+      try {
+        const plaintext = new Uint8Array(await file.arrayBuffer());
+        const cipher = await encryptBytesBrowser(
+          plaintext,
+          presign.libsodiumPublicKey,
+        );
+        const blob = new Blob([new Uint8Array(cipher)], {
+          type: "application/octet-stream",
+        });
+        const putRes = await fetch(presign.signedUpload.url, {
+          method: presign.signedUpload.local ? "POST" : "PUT",
+          body: blob,
+        });
+        if (!putRes.ok) {
+          setState({
+            kind: "error",
+            status: putRes.status,
+            error: {
+              code: putRes.status === 413 ? "csv_too_large" : "network",
+              detail:
+                putRes.status === 413
+                  ? "CSV upload was rejected as too large."
+                  : `Upload failed (HTTP ${putRes.status}).`,
+            },
+          });
+          return;
+        }
+      } catch (err) {
+        setState({
+          kind: "error",
+          status: 0,
+          error: {
+            code: "network",
+            detail:
+              err instanceof Error
+                ? err.message
+                : "Failed to encrypt/upload the CSV.",
+          },
+        });
+        return;
+      }
+    }
+
+    let finalizeRes: Response;
+    try {
+      finalizeRes = await fetch("/api/audit", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ intentToken: presign.intentToken }),
+      });
+    } catch (err) {
+      setState({
+        kind: "error",
+        status: 0,
+        error: {
+          code: "network",
+          detail:
+            err instanceof Error
+              ? err.message
+              : "Network error. Check your connection and try again.",
+        },
+      });
+      return;
+    }
+
+    if (finalizeRes.status === 202) {
+      const body = (await finalizeRes.json().catch(() => null)) as
         | { auditRunId?: string }
         | null;
       if (body?.auditRunId) {
@@ -60,18 +192,25 @@ export function IntakeForm(): React.ReactNode {
       setState({
         kind: "error",
         status: 202,
-        error: { code: "accepted_no_id", detail: "Audit accepted but the link is unavailable. Check your inbox in a few minutes — your PDF will arrive there." },
+        error: {
+          code: "accepted_no_id",
+          detail:
+            "Audit accepted but the link is unavailable. Check your inbox in a few minutes — your PDF will arrive there.",
+        },
       });
       return;
     }
 
-    const body = (await res.json().catch(() => null)) as
+    const body = (await finalizeRes.json().catch(() => null)) as
       | { error?: ErrorPayload }
       | null;
     setState({
       kind: "error",
-      status: res.status,
-      error: body?.error ?? { code: "unknown", detail: `HTTP ${res.status}` },
+      status: finalizeRes.status,
+      error: body?.error ?? {
+        code: "unknown",
+        detail: `HTTP ${finalizeRes.status}`,
+      },
     });
   }
 

@@ -12,7 +12,7 @@ const SECURITY_HEADERS = [
       "script-src 'self' 'unsafe-inline'; " +
       "style-src 'self' 'unsafe-inline'; " +
       "img-src 'self' data:; " +
-      "connect-src 'self' https://api.stripe.com; " +
+      "connect-src 'self' https://api.stripe.com https://*.supabase.co; " +
       "frame-ancestors 'none'",
   },
   {

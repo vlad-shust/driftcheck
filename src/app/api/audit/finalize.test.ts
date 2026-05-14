@@ -1,0 +1,189 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { processAuditFinalize, type FinalizeDeps } from "./finalize";
+import { CsvParseError } from "@/lib/csv/parser";
+import type { IntentPayload } from "@/lib/auth/intent-token";
+import {
+  AuditId,
+  AuditRunId,
+  StripeAccountId,
+  WorkspaceId,
+} from "@/lib/types/brand";
+
+const AUDIT_ID_STR = "11111111-2222-3333-4444-555555555555";
+const AUDIT_ID = AuditId(AUDIT_ID_STR);
+const WORKSPACE_ID = WorkspaceId("ws_1");
+const RUN_ID = AuditRunId("run_1");
+
+function intentWithCsv(): IntentPayload {
+  return {
+    email: "v@x.io",
+    stripeAccountId: StripeAccountId("acct_123"),
+    encryptedKey: "ENCRYPTED",
+    auditId: AUDIT_ID_STR,
+    csvBlobRef: `inbox/${AUDIT_ID_STR}.csv.enc`,
+    source: "test",
+    exp: Date.now() + 60_000,
+  };
+}
+
+function intentNoCsv(): IntentPayload {
+  return { ...intentWithCsv(), csvBlobRef: null };
+}
+
+function makeDeps(overrides: Partial<FinalizeDeps> = {}): FinalizeDeps {
+  return {
+    downloadInboxCsv: vi.fn().mockResolvedValue(new Uint8Array([9, 9, 9])),
+    decryptCsv: vi.fn().mockResolvedValue(
+      new TextEncoder().encode(
+        "external_customer_id,email,plan_code,status\ncust_1,a@b.c,pro,active\n",
+      ),
+    ),
+    parseCsv: vi.fn().mockReturnValue({
+      rows: [],
+      warnings: [],
+      totalRows: 200,
+      malformedRows: 0,
+      malformedPct: 0,
+    }),
+    upsertWorkspace: vi.fn().mockResolvedValue({ workspaceId: WORKSPACE_ID }),
+    moveInboxToWorkspace: vi
+      .fn()
+      .mockResolvedValue(`csv-uploads/${WORKSPACE_ID}/${AUDIT_ID_STR}.csv.enc`),
+    createAuditRun: vi
+      .fn()
+      .mockResolvedValue({ auditId: AUDIT_ID, auditRunId: RUN_ID, replayed: false }),
+    fireAuditRequested: vi.fn().mockResolvedValue(undefined),
+    ...overrides,
+  };
+}
+
+describe("processAuditFinalize", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("happy path no-CSV skips download/decrypt/parse/move", async () => {
+    const deps = makeDeps();
+    const out = await processAuditFinalize({ intent: intentNoCsv() }, deps);
+    expect(out.kind).toBe("ok");
+    if (out.kind !== "ok") return;
+    expect(out.csvRowCount).toBeNull();
+    expect(deps.downloadInboxCsv).not.toHaveBeenCalled();
+    expect(deps.decryptCsv).not.toHaveBeenCalled();
+    expect(deps.parseCsv).not.toHaveBeenCalled();
+    expect(deps.moveInboxToWorkspace).not.toHaveBeenCalled();
+    expect(deps.createAuditRun).toHaveBeenCalledWith(
+      expect.objectContaining({ csvBlobRef: null, csvRowCount: null }),
+    );
+    expect(deps.fireAuditRequested).toHaveBeenCalledTimes(1);
+  });
+
+  it("happy path with CSV: downloads, decrypts, parses, moves, fires", async () => {
+    const deps = makeDeps();
+    const out = await processAuditFinalize({ intent: intentWithCsv() }, deps);
+    expect(out.kind).toBe("ok");
+    if (out.kind !== "ok") return;
+    expect(out.csvRowCount).toBe(200);
+    expect(deps.downloadInboxCsv).toHaveBeenCalledWith(AUDIT_ID_STR);
+    expect(deps.decryptCsv).toHaveBeenCalledTimes(1);
+    expect(deps.parseCsv).toHaveBeenCalledTimes(1);
+    expect(deps.moveInboxToWorkspace).toHaveBeenCalledWith(
+      AUDIT_ID_STR,
+      WORKSPACE_ID,
+    );
+    expect(deps.createAuditRun).toHaveBeenCalledWith(
+      expect.objectContaining({
+        csvBlobRef: `csv-uploads/${WORKSPACE_ID}/${AUDIT_ID_STR}.csv.enc`,
+        csvRowCount: 200,
+      }),
+    );
+  });
+
+  it("422 csv_malformed forwards errors[]", async () => {
+    const deps = makeDeps({
+      parseCsv: vi.fn().mockImplementation(() => {
+        throw new CsvParseError(
+          [{ row: 2, field: "email", message: "bad" }],
+          0.5,
+          10,
+        );
+      }),
+    });
+    const out = await processAuditFinalize({ intent: intentWithCsv() }, deps);
+    expect(out.kind).toBe("csv_malformed");
+    if (out.kind !== "csv_malformed") return;
+    expect(out.errors).toHaveLength(1);
+    expect(deps.upsertWorkspace).not.toHaveBeenCalled();
+    expect(deps.moveInboxToWorkspace).not.toHaveBeenCalled();
+    expect(deps.fireAuditRequested).not.toHaveBeenCalled();
+  });
+
+  it("500 when inbox download fails (browser closed tab before PUT)", async () => {
+    const deps = makeDeps({
+      downloadInboxCsv: vi.fn().mockRejectedValue(new Error("404 not found")),
+    });
+    const out = await processAuditFinalize({ intent: intentWithCsv() }, deps);
+    expect(out.kind).toBe("internal");
+    expect(deps.upsertWorkspace).not.toHaveBeenCalled();
+  });
+
+  it("500 when decrypt fails (garbage uploaded to signed URL)", async () => {
+    const deps = makeDeps({
+      decryptCsv: vi.fn().mockRejectedValue(new Error("bad sealed box")),
+    });
+    const out = await processAuditFinalize({ intent: intentWithCsv() }, deps);
+    expect(out.kind).toBe("internal");
+    expect(deps.parseCsv).not.toHaveBeenCalled();
+  });
+
+  it("500 when move fails — no audit_run created", async () => {
+    const deps = makeDeps({
+      moveInboxToWorkspace: vi
+        .fn()
+        .mockRejectedValue(new Error("supabase copy failed")),
+    });
+    const out = await processAuditFinalize({ intent: intentWithCsv() }, deps);
+    expect(out.kind).toBe("internal");
+    expect(deps.createAuditRun).not.toHaveBeenCalled();
+  });
+
+  it("replay idempotency: same auditId twice returns same runId, second call doesn't re-fire", async () => {
+    const createAuditRun = vi.fn().mockImplementationOnce(async () => ({
+      auditId: AUDIT_ID,
+      auditRunId: RUN_ID,
+      replayed: false,
+    }));
+    createAuditRun.mockImplementationOnce(async () => ({
+      auditId: AUDIT_ID,
+      auditRunId: RUN_ID,
+      replayed: true,
+    }));
+    const fire = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({ createAuditRun, fireAuditRequested: fire });
+    const out1 = await processAuditFinalize({ intent: intentNoCsv() }, deps);
+    const out2 = await processAuditFinalize({ intent: intentNoCsv() }, deps);
+    expect(out1.kind).toBe("ok");
+    expect(out2.kind).toBe("ok");
+    if (out1.kind !== "ok" || out2.kind !== "ok") return;
+    expect(out1.auditRunId).toBe(out2.auditRunId);
+    expect(fire).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns ok even if fireAuditRequested rejects (best-effort)", async () => {
+    const deps = makeDeps({
+      fireAuditRequested: vi.fn().mockRejectedValue(new Error("inngest down")),
+    });
+    const out = await processAuditFinalize({ intent: intentNoCsv() }, deps);
+    expect(out.kind).toBe("ok");
+  });
+
+  it("500 when upsertWorkspace fails (CSV already in inbox, no leftover state)", async () => {
+    const deps = makeDeps({
+      upsertWorkspace: vi.fn().mockRejectedValue(new Error("DB down")),
+    });
+    const out = await processAuditFinalize({ intent: intentWithCsv() }, deps);
+    expect(out.kind).toBe("internal");
+    expect(deps.moveInboxToWorkspace).not.toHaveBeenCalled();
+    expect(deps.createAuditRun).not.toHaveBeenCalled();
+  });
+});
