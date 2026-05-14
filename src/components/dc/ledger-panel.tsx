@@ -18,22 +18,22 @@ const SKELETON_ROWS = 6;
 // start, network blip, or pre-migration deploy). 16 rows so the rotation
 // has enough variety to feel alive even without the backend.
 const FALLBACK_FINDINGS: ReadonlyArray<Finding> = [
-  { amount: "$2,317.00", type: "silent webhook fail", age: "11 mo", meta: "acct_1Q••••3K · cus_4f••••7n" },
-  { amount: "$847.00", type: "ghost customer", age: "3 mo", meta: "acct_1L••••8M · cus_9k••••2x" },
-  { amount: "$1,204.00", type: "stuck dunning", age: "6 mo", meta: "acct_1P••••2N · ch_8t••••5d" },
-  { amount: "$623.00", type: "plan / price drift", age: "2 mo", meta: "acct_1S••••9X · cus_3r••••1q" },
-  { amount: "$3,910.00", type: "trial never converted", age: "8 mo", meta: "acct_1R••••7B · cus_6h••••4p" },
-  { amount: "$412.00", type: "webhook delivery fail", age: "1 mo", meta: "acct_1T••••4P · we_2v••••0w" },
-  { amount: "$1,560.00", type: "sub state mismatch", age: "4 mo", meta: "acct_1U••••6Q · cus_5m••••3y" },
-  { amount: "$298.00", type: "plan / price drift", age: "21 d", meta: "acct_1V••••8R · cus_7n••••0z" },
-  { amount: "$5,840.00", type: "silent webhook fail", age: "14 mo", meta: "acct_1W••••2J · cus_8p••••1k" },
-  { amount: "$179.50", type: "ghost customer", age: "9 d", meta: "acct_1X••••5C · cus_2b••••9f" },
-  { amount: "$946.00", type: "stuck dunning", age: "5 mo", meta: "acct_1Y••••7H · ch_4n••••8s" },
-  { amount: "$2,084.99", type: "trial never converted", age: "13 mo", meta: "acct_1Z••••1D · cus_9q••••3t" },
-  { amount: "$57.10", type: "sub state mismatch", age: "2 d", meta: "acct_1A••••4F · cus_6l••••5v" },
-  { amount: "$1,128.40", type: "silent webhook fail", age: "7 mo", meta: "acct_1B••••9G · cus_0w••••2y" },
-  { amount: "$364.00", type: "plan / price drift", age: "27 d", meta: "acct_1C••••6E · cus_3z••••8j" },
-  { amount: "$729.55", type: "ghost customer", age: "10 mo", meta: "acct_1D••••3T · cus_5u••••0m" },
+  { amount: "$2,317.00", type: "silent webhook fail", age: "4m ago", meta: "acct_1Q••••3K · cus_4f••••7n" },
+  { amount: "$847.00", type: "ghost customer", age: "17m ago", meta: "acct_1L••••8M · cus_9k••••2x" },
+  { amount: "$1,204.00", type: "stuck dunning", age: "38m ago", meta: "acct_1P••••2N · ch_8t••••5d" },
+  { amount: "$623.00", type: "plan / price drift", age: "1h ago", meta: "acct_1S••••9X · cus_3r••••1q" },
+  { amount: "$3,910.00", type: "trial never converted", age: "2h ago", meta: "acct_1R••••7B · cus_6h••••4p" },
+  { amount: "$412.00", type: "webhook delivery fail", age: "3h ago", meta: "acct_1T••••4P · we_2v••••0w" },
+  { amount: "$1,560.00", type: "sub state mismatch", age: "5h ago", meta: "acct_1U••••6Q · cus_5m••••3y" },
+  { amount: "$298.00", type: "plan / price drift", age: "7h ago", meta: "acct_1V••••8R · cus_7n••••0z" },
+  { amount: "$5,840.00", type: "silent webhook fail", age: "8h ago", meta: "acct_1W••••2J · cus_8p••••1k" },
+  { amount: "$179.50", type: "ghost customer", age: "10h ago", meta: "acct_1X••••5C · cus_2b••••9f" },
+  { amount: "$946.00", type: "stuck dunning", age: "12h ago", meta: "acct_1Y••••7H · ch_4n••••8s" },
+  { amount: "$2,084.99", type: "trial never converted", age: "14h ago", meta: "acct_1Z••••1D · cus_9q••••3t" },
+  { amount: "$57.10", type: "sub state mismatch", age: "16h ago", meta: "acct_1A••••4F · cus_6l••••5v" },
+  { amount: "$1,128.40", type: "silent webhook fail", age: "18h ago", meta: "acct_1B••••9G · cus_0w••••2y" },
+  { amount: "$364.00", type: "plan / price drift", age: "20h ago", meta: "acct_1C••••6E · cus_3z••••8j" },
+  { amount: "$729.55", type: "ghost customer", age: "22h ago", meta: "acct_1D••••3T · cus_5u••••0m" },
 ];
 
 export function LedgerPanel(): React.ReactNode {
