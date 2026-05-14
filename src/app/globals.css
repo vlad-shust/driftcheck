@@ -581,6 +581,25 @@ html[data-theme] body { background: var(--dc-bg); }
   align-items: flex-start;
   gap: 10px;
   font-family: var(--dc-mono);
+  padding: 12px;
+  margin: -12px;
+  border: 1px dashed transparent;
+  border-radius: 2px;
+  transition: border-color 150ms ease-out, background 150ms ease-out;
+}
+.dc-attach--dragging {
+  border-color: var(--dc-accent);
+  background: color-mix(in srgb, var(--dc-accent) 6%, transparent);
+}
+.dc-attach--dragging .dc-attach__btn {
+  border-color: var(--dc-accent);
+  color: var(--dc-accent);
+}
+.dc-attach--dragging .dc-attach__plus {
+  color: var(--dc-accent);
+}
+.dc-attach__hint--err {
+  color: var(--dc-critical, var(--dc-text));
 }
 .dc-attach__btn {
   display: inline-flex;
@@ -707,6 +726,23 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-error__h { font-weight: 500; color: var(--dc-critical); margin-bottom: 4px; }
 
+/* page-level banners (e.g., /upgrade canceled / error state). hairline-only,
+   no fill, mono — matches the editorial-statement design. */
+.dc-notice {
+  border-top: 1px solid var(--dc-hairline);
+  border-bottom: 1px solid var(--dc-hairline);
+  padding: 12px 0;
+  margin: 24px 0;
+  font-family: var(--dc-mono);
+  font-size: 13px;
+  color: var(--dc-text);
+}
+.dc-notice--alert {
+  border-top-color: var(--dc-critical);
+  border-bottom-color: var(--dc-critical);
+  color: var(--dc-critical);
+}
+
 .dc-intake-side dl { font-family: var(--dc-sans); margin: 0; }
 .dc-intake-side dt {
   font-family: var(--dc-mono);
@@ -748,6 +784,16 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-faq__a { color: var(--dc-muted); font-size: 16px; line-height: 1.6; margin: 0; }
 .dc-faq__a strong { color: var(--dc-text); font-weight: 500; }
+.dc-faq__link {
+  color: var(--dc-text);
+  border-bottom: 1px solid var(--dc-hairline);
+  transition: border-color 150ms ease-out, color 150ms ease-out;
+}
+.dc-faq__link:hover,
+.dc-faq__link:focus-visible {
+  color: var(--dc-accent);
+  border-color: var(--dc-accent);
+}
 
 /* footer — editorial signature, FAQ-grid aligned (iter15.5) */
 .dc-foot { padding: 0 0 48px; }

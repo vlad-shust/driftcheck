@@ -39,11 +39,63 @@ interface PresignResponse {
 export function IntakeForm(): React.ReactNode {
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
   const [csvFileName, setCsvFileName] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [dropError, setDropError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   function clearFile(): void {
     if (fileInputRef.current) fileInputRef.current.value = "";
     setCsvFileName(null);
+    setDropError(null);
+  }
+
+  function acceptDroppedFile(file: File): void {
+    const isCsv =
+      file.type === "text/csv" ||
+      file.type === "application/vnd.ms-excel" ||
+      /\.csv$/i.test(file.name);
+    if (!isCsv) {
+      setDropError("Only .csv files are accepted.");
+      setCsvFileName(null);
+      return;
+    }
+    if (file.size > MAX_CSV_BYTES) {
+      setDropError(
+        `CSV is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is ${(MAX_CSV_BYTES / 1024 / 1024).toFixed(0)} MB.`,
+      );
+      setCsvFileName(null);
+      return;
+    }
+    // Mirror the dropped file into the hidden <input type="file"> so the
+    // existing onSubmit flow (which reads from fileInputRef) picks it up.
+    if (fileInputRef.current) {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      fileInputRef.current.files = dt.files;
+    }
+    setCsvFileName(file.name);
+    setDropError(null);
+  }
+
+  function onAttachDragOver(e: React.DragEvent<HTMLDivElement>): void {
+    if (state.kind === "submitting") return;
+    if (!Array.from(e.dataTransfer.types).includes("Files")) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "copy";
+    if (!isDragging) setIsDragging(true);
+  }
+  function onAttachDragLeave(e: React.DragEvent<HTMLDivElement>): void {
+    // Only clear when leaving the drop zone itself, not a child.
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+    setIsDragging(false);
+  }
+  function onAttachDrop(e: React.DragEvent<HTMLDivElement>): void {
+    e.preventDefault();
+    setIsDragging(false);
+    if (state.kind === "submitting") return;
+    const file = e.dataTransfer.files?.[0];
+    if (!file) return;
+    acceptDroppedFile(file);
   }
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>): Promise<void> {
@@ -257,7 +309,15 @@ export function IntakeForm(): React.ReactNode {
 
       <div className="dc-field">
         <label className="dc-field__lbl" htmlFor="csv">App-DB CSV (optional)</label>
-        <div className={`dc-attach${csvFileName ? " dc-attach--chosen" : ""}`}>
+        <div
+          className={`dc-attach${csvFileName ? " dc-attach--chosen" : ""}${
+            isDragging ? " dc-attach--dragging" : ""
+          }`}
+          onDragEnter={onAttachDragOver}
+          onDragOver={onAttachDragOver}
+          onDragLeave={onAttachDragLeave}
+          onDrop={onAttachDrop}
+        >
           <label className="dc-attach__btn">
             {csvFileName ? (
               <>
@@ -267,7 +327,7 @@ export function IntakeForm(): React.ReactNode {
             ) : (
               <>
                 <span className="dc-attach__plus" aria-hidden>+</span>
-                <span>Attach CSV</span>
+                <span>{isDragging ? "Drop to attach" : "Attach or drop CSV"}</span>
               </>
             )}
             <input
@@ -277,9 +337,15 @@ export function IntakeForm(): React.ReactNode {
               name="csv"
               type="file"
               accept=".csv,text/csv"
-              onChange={(e) =>
-                setCsvFileName(e.target.files?.[0]?.name ?? null)
-              }
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (!f) {
+                  setCsvFileName(null);
+                  setDropError(null);
+                  return;
+                }
+                acceptDroppedFile(f);
+              }}
               disabled={submitting}
             />
           </label>
@@ -291,9 +357,10 @@ export function IntakeForm(): React.ReactNode {
                   className="dc-file__input"
                   type="file"
                   accept=".csv,text/csv"
-                  onChange={(e) =>
-                    setCsvFileName(e.target.files?.[0]?.name ?? null)
-                  }
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) acceptDroppedFile(f);
+                  }}
                   disabled={submitting}
                 />
               </label>
@@ -307,9 +374,11 @@ export function IntakeForm(): React.ReactNode {
                 remove
               </button>
             </div>
+          ) : dropError ? (
+            <p className="dc-attach__hint dc-attach__hint--err">{dropError}</p>
           ) : (
             <p className="dc-attach__hint">
-              webhook + silent-fail still run without it
+              Drop a .csv here, or browse. Webhook + silent-fail still run without it.
             </p>
           )}
         </div>

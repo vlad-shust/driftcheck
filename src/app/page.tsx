@@ -45,10 +45,13 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     a: (
       <>
         Yes. We require a{" "}
-        <strong>restricted key with read-only scopes</strong> and reject
-        anything else on submit. Keys are encrypted at rest with libsodium
-        sealed_box; only the worker that runs your audit can decrypt. You can
-        revoke the key in your Stripe dashboard at any moment.
+        <strong>restricted key with read-only scopes</strong> on eight
+        resources (customers, subscriptions, invoices, charges, events,
+        webhook_endpoints, prices, products) and reject anything else on
+        submit. Keys are encrypted at rest with libsodium sealed_box; only
+        the worker that runs your audit can decrypt them. You can revoke the
+        key from your Stripe dashboard at any moment — even mid-audit. We
+        never read, write, or move money.
       </>
     ),
   },
@@ -56,9 +59,12 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     q: "Will you store my CSV?",
     a: (
       <>
-        We encrypt the CSV blob before it touches storage and{" "}
-        <strong>hard-delete it after 30 days</strong>. We never share or analyse
-        it for any purpose other than your own audit.
+        Your CSV is encrypted in your browser with sealed_box before it
+        leaves the page. We{" "}
+        <strong>hard-delete it after 30 days</strong> on a Supabase lifecycle
+        rule. We never share it, analyse it for anything other than your
+        audit, or use it to train models. To delete it sooner, remove the
+        workspace from your dashboard — the purge runs within 7 days.
       </>
     ),
   },
@@ -66,8 +72,49 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     q: "How long does the audit take?",
     a: (
       <>
-        Under ten minutes for the typical 1,000-subscriber Stripe account. We
-        email a link as soon as the PDF is ready.
+        Under <strong>ten minutes</strong> for the typical 1,000-subscriber
+        Stripe account. Larger accounts (10k+ subscribers) can take up to
+        45 minutes; the page shows live status while you wait. The PDF is
+        emailed via Resend with SPF + DKIM set, so it should land in your
+        inbox — if it doesn't appear in 15 minutes, check spam, and the
+        link on the audit-status page works regardless.
+      </>
+    ),
+  },
+  {
+    q: "What if the audit fails partway through?",
+    a: (
+      <>
+        Each step (Stripe pull, detectors, PDF, email) retries automatically
+        up to three times. If a non-critical input fails (e.g. a single
+        invoice page errored), the audit completes in{" "}
+        <strong>partial-confidence</strong> mode and the PDF labels the
+        affected findings. If the whole run fails, we email you a diagnostic
+        and you can re-run the audit free from the same form — no charge,
+        no penalty.
+      </>
+    ),
+  },
+  {
+    q: "How is the dollar leakage figure calculated?",
+    a: (
+      <>
+        Per finding: subscriber MRR (from Stripe) × time elapsed since the
+        drift started × a confidence multiplier (0.10–0.65 depending on the
+        detector). We document the formula on the PDF's methodology page
+        and every figure is traceable to a Stripe row you can verify.{" "}
+        <strong>We never invent numbers.</strong>
+      </>
+    ),
+  },
+  {
+    q: "Will my data be used to train AI?",
+    a: (
+      <>
+        No. We do not train models on customer data, share it with any
+        third party (Stripe and your email provider are the only external
+        systems we hit), or use it for marketing. Audit-only — purged on
+        schedule, and you can delete on demand.
       </>
     ),
   },
@@ -75,9 +122,25 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     q: "What does $29/mo get me on top of the free audit?",
     a: (
       <>
-        Continuous monitoring: hourly delta scans for new findings, nightly full
-        reconcile, Slack + email digests, dashboard with ack/dismiss, and a
-        14-day free trial.
+        Continuous monitoring: hourly delta scans for new findings, nightly
+        full reconcile, Slack + email digests, dashboard with ack/dismiss,
+        and a <strong>14-day free trial</strong>. Cancel anytime from your
+        account page — no charge before the trial ends, and we'll refund
+        any month on request if the monitor finds zero new leakage.
+      </>
+    ),
+  },
+  {
+    q: "My Stripe account has 50,000+ subscribers — can I still use this?",
+    a: (
+      <>
+        The free audit handles up to ~25,000 subscribers comfortably (CSV
+        cap is 10 MB). For enterprise-scale Stripe accounts, email us at{" "}
+        <a className="dc-faq__link" href="mailto:support@driftcheck.io">
+          support@driftcheck.io
+        </a>
+        {" "}— we offer a deeper paid audit with extended pagination and a
+        per-detector confidence breakdown.
       </>
     ),
   },
