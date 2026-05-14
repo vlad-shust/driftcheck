@@ -74,6 +74,11 @@ jobs:
           # Stub keys — sufficient for the deterministic specs (theme,
           # landing, expired). The intake-flow happy-path requires real
           # Stripe creds and is skipped in CI for now.
+          # The deterministic specs don't open DB connections, but the
+          # boot guard in src/lib/db/client.ts throws unconditionally
+          # when DATABASE_URL is unset. Stub URL satisfies the guard
+          # without handing CI prod credentials.
+          DATABASE_URL: postgres://ci_stub:ci_stub@localhost:5432/ci_stub
           LIBSODIUM_RECIPIENT_PUBLIC_KEY: stub_public_key_b64
           LIBSODIUM_RECIPIENT_SECRET_KEY: stub_secret_key_b64
           # Vercel mode is asserted at boot in src/instrumentation.ts.
