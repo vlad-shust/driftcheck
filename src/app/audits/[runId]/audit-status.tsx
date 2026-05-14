@@ -74,17 +74,24 @@ export function AuditStatus({ runId }: { runId: string }): React.ReactNode {
     void tick();
     const handle = setInterval(() => {
       const current = stateRef.current;
-      if (
-        current.kind === "ok" &&
-        (current.snapshot.status === "completed" ||
-          current.snapshot.status === "failed")
-      ) {
-        clearInterval(handle);
-        return;
-      }
       if (current.kind === "not_found") {
         clearInterval(handle);
         return;
+      }
+      if (current.kind === "ok") {
+        const s = current.snapshot;
+        // Failed runs are terminal — stop polling.
+        if (s.status === "failed") {
+          clearInterval(handle);
+          return;
+        }
+        // Completed but PDF is still rendering (later Inngest step) — keep
+        // polling so the "Download PDF" CTA shows up when the blob lands.
+        // Stop once the PDF has been minted AND a signed URL came back.
+        if (s.status === "completed" && s.hasPdf && s.pdfDownloadUrl) {
+          clearInterval(handle);
+          return;
+        }
       }
       void tick();
     }, POLL_INTERVAL_MS);

@@ -322,6 +322,32 @@ export function IntakeForm(): React.ReactNode {
 
       <div className="dc-field">
         <label className="dc-field__lbl" htmlFor="csv">App-DB CSV (optional)</label>
+        {/*
+          The hidden <input ref={fileInputRef}> stays mounted across empty
+          and chosen states. If you nest it inside one branch of the
+          conditional below, switching states unmounts the input, clears
+          the ref, and the form submits with hasCsv=false even when the
+          user just dropped a file. Both clickable surfaces use
+          htmlFor="csv" to open the same input.
+        */}
+        <input
+          ref={fileInputRef}
+          className="dc-file__input"
+          id="csv"
+          name="csv"
+          type="file"
+          accept=".csv,text/csv"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (!f) {
+              setCsvFileName(null);
+              setDropError(null);
+              return;
+            }
+            acceptDroppedFile(f);
+          }}
+          disabled={submitting}
+        />
         <div
           className={`dc-dropzone${csvFileName ? " dc-dropzone--chosen" : ""}${
             isDragging ? " dc-dropzone--dragging" : ""
@@ -340,18 +366,8 @@ export function IntakeForm(): React.ReactNode {
               </span>
               <span className="dc-dropzone__name" title={csvFileName}>{csvFileName}</span>
               <span className="dc-dropzone__actions">
-                <label className="dc-dropzone__action">
+                <label className="dc-dropzone__action" htmlFor="csv">
                   change
-                  <input
-                    className="dc-file__input"
-                    type="file"
-                    accept=".csv,text/csv"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) acceptDroppedFile(f);
-                    }}
-                    disabled={submitting}
-                  />
                 </label>
                 <span className="dc-dropzone__sep" aria-hidden>·</span>
                 <button
@@ -365,7 +381,7 @@ export function IntakeForm(): React.ReactNode {
               </span>
             </div>
           ) : (
-            <label className="dc-dropzone__empty">
+            <label className="dc-dropzone__empty" htmlFor="csv">
               <span className="dc-dropzone__icon" aria-hidden>
                 <svg viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M22 18a5 5 0 0 0 1-9.9A7 7 0 0 0 9 9.5 4.5 4.5 0 0 0 9.5 18" />
@@ -379,24 +395,6 @@ export function IntakeForm(): React.ReactNode {
               <span className="dc-dropzone__sub">
                 {isDragging ? "Release to upload" : "or click to browse · 10 MB max"}
               </span>
-              <input
-                ref={fileInputRef}
-                className="dc-file__input"
-                id="csv"
-                name="csv"
-                type="file"
-                accept=".csv,text/csv"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (!f) {
-                    setCsvFileName(null);
-                    setDropError(null);
-                    return;
-                  }
-                  acceptDroppedFile(f);
-                }}
-                disabled={submitting}
-              />
             </label>
           )}
           {dropError ? (
