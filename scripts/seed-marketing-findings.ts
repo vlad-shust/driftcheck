@@ -11,6 +11,9 @@
 // Idempotent: TRUNCATEs + re-inserts every time. Re-running produces a
 // fresh batch (PRNG is time-seeded so each run differs).
 
+import { config } from "dotenv";
+config({ path: ".env.local" });
+
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
