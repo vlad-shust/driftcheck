@@ -60,7 +60,14 @@ export const auditRunStatus = pgEnum("audit_run_status", [
 ]);
 
 export const subscriptionStatus = pgEnum("subscription_status", [
-  "trialing", "active", "past_due", "canceled",
+  "trialing",
+  "active",
+  "past_due",
+  "canceled",
+  "incomplete",
+  "incomplete_expired",
+  "unpaid",
+  "paused",
 ]);
 
 export const monitorJobKind = pgEnum("monitor_job_kind", [
@@ -240,11 +247,31 @@ export const subscriptions = pgTable("subscriptions", {
   status: subscriptionStatus("status").notNull(),
   currentPeriodEnd: timestamp("current_period_end", { withTimezone: true }),
   trialEnd: timestamp("trial_end", { withTimezone: true }),
+  cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
   priceId: text("price_id").$type<PriceId>(),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
 });
+
+export const stripeBillingEvents = pgTable(
+  "stripe_billing_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    stripeEventId: text("stripe_event_id").notNull().unique().$type<StripeEventId>(),
+    eventType: text("event_type").notNull(),
+    receivedAt: timestamp("received_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+    payload: jsonb("payload").$type<unknown>(),
+  },
+  (t) => [
+    index("stripe_billing_events_unprocessed_idx")
+      .on(t.receivedAt)
+      .where(sql`${t.processedAt} IS NULL`),
+  ],
+);
 
 export const monitorJobs = pgTable(
   "monitor_jobs",
@@ -258,6 +285,7 @@ export const monitorJobs = pgTable(
     inngestRunId: text("inngest_run_id"),
     newFindingsCount: integer("new_findings_count").notNull().default(0),
     status: monitorJobStatus("status").notNull().default("pending"),
+    digestSentAt: timestamp("digest_sent_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -342,6 +370,29 @@ export const eventsSynced = pgTable(
   ],
 );
 
+// ─── Marketing surface (landing page widget only) ─────────────────────────
+
+/**
+ * Seed table that backs the public "Recent findings · last 24h" ledger on
+ * the landing page. Rows here are synthetic — NOT customer data — so there
+ * is no privacy surface. Populated by `scripts/seed-marketing-findings.ts`.
+ */
+export const marketingFindings = pgTable(
+  "marketing_findings",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    amountCents: integer("amount_cents").notNull(),
+    category: driftCategory("category").$type<DriftCategory>().notNull(),
+    accountMask: text("account_mask").notNull(),
+    objectMask: text("object_mask").notNull(),
+    ageDays: integer("age_days").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("marketing_findings_created_at_idx").on(t.createdAt)],
+);
+
 // ─── Inferred row types ───────────────────────────────────────────────────
 
 export type User = typeof users.$inferSelect;
@@ -356,6 +407,8 @@ export type DriftFinding = typeof driftFindings.$inferSelect;
 export type NewDriftFinding = typeof driftFindings.$inferInsert;
 export type Subscription = typeof subscriptions.$inferSelect;
 export type NewSubscription = typeof subscriptions.$inferInsert;
+export type StripeBillingEvent = typeof stripeBillingEvents.$inferSelect;
+export type NewStripeBillingEvent = typeof stripeBillingEvents.$inferInsert;
 export type MonitorJob = typeof monitorJobs.$inferSelect;
 export type NewMonitorJob = typeof monitorJobs.$inferInsert;
 export type EventLogEntry = typeof eventLog.$inferSelect;
@@ -364,3 +417,5 @@ export type WebhookEndpointObserved = typeof webhookEndpointsObserved.$inferSele
 export type NewWebhookEndpointObserved = typeof webhookEndpointsObserved.$inferInsert;
 export type EventSynced = typeof eventsSynced.$inferSelect;
 export type NewEventSynced = typeof eventsSynced.$inferInsert;
+export type MarketingFinding = typeof marketingFindings.$inferSelect;
+export type NewMarketingFinding = typeof marketingFindings.$inferInsert;

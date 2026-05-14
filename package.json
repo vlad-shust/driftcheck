@@ -20,7 +20,8 @@
     "db:push": "drizzle-kit push",
     "gen-keypair": "tsx scripts/gen-keypair.ts",
     "gen-session-secret": "tsx scripts/gen-session-secret.ts",
-    "seed": "tsx scripts/dev-seed.ts"
+    "seed": "tsx scripts/dev-seed.ts",
+    "seed:marketing": "tsx scripts/seed-marketing-findings.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.4.1",

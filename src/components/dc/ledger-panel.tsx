@@ -9,39 +9,100 @@ interface Finding {
   meta: string;
 }
 
-const FINDINGS: ReadonlyArray<Finding> = [
-  { amount: "$2,317.00", type: "silent webhook fail", age: "11 mo", meta: "acct_1Q••••3K · cus_4f••••7n" },
-  { amount: "$847.00", type: "ghost customer", age: "3 mo", meta: "acct_1L••••8M · cus_9k••••2x" },
-  { amount: "$1,204.00", type: "stuck dunning", age: "6 mo", meta: "acct_1P••••2N · cus_8t••••5d" },
-  { amount: "$623.00", type: "plan / price drift", age: "2 mo", meta: "acct_1S••••9X · cus_3r••••1q" },
-  { amount: "$3,910.00", type: "trial never converted", age: "8 mo", meta: "acct_1R••••7B · cus_6h••••4p" },
-  { amount: "$412.00", type: "webhook delivery fail", age: "1 mo", meta: "acct_1T••••4P · cus_2v••••0w" },
-  { amount: "$1,560.00", type: "sub state mismatch", age: "4 mo", meta: "acct_1U••••6Q · cus_5m••••3y" },
-  { amount: "$298.00", type: "plan / price drift", age: "21 d", meta: "acct_1V••••8R · cus_7n••••0z" },
-];
-
 const VISIBLE_COUNT = 6;
 const TICK_MS = 4000;
+const POLL_MS = 30_000;
+const SKELETON_ROWS = 6;
+
+// Pre-seeded fallback. Used only when the API hasn't responded yet (cold
+// start, network blip, or pre-migration deploy). 16 rows so the rotation
+// has enough variety to feel alive even without the backend.
+const FALLBACK_FINDINGS: ReadonlyArray<Finding> = [
+  { amount: "$2,317.00", type: "silent webhook fail", age: "11 mo", meta: "acct_1Q••••3K · cus_4f••••7n" },
+  { amount: "$847.00", type: "ghost customer", age: "3 mo", meta: "acct_1L••••8M · cus_9k••••2x" },
+  { amount: "$1,204.00", type: "stuck dunning", age: "6 mo", meta: "acct_1P••••2N · ch_8t••••5d" },
+  { amount: "$623.00", type: "plan / price drift", age: "2 mo", meta: "acct_1S••••9X · cus_3r••••1q" },
+  { amount: "$3,910.00", type: "trial never converted", age: "8 mo", meta: "acct_1R••••7B · cus_6h••••4p" },
+  { amount: "$412.00", type: "webhook delivery fail", age: "1 mo", meta: "acct_1T••••4P · we_2v••••0w" },
+  { amount: "$1,560.00", type: "sub state mismatch", age: "4 mo", meta: "acct_1U••••6Q · cus_5m••••3y" },
+  { amount: "$298.00", type: "plan / price drift", age: "21 d", meta: "acct_1V••••8R · cus_7n••••0z" },
+  { amount: "$5,840.00", type: "silent webhook fail", age: "14 mo", meta: "acct_1W••••2J · cus_8p••••1k" },
+  { amount: "$179.50", type: "ghost customer", age: "9 d", meta: "acct_1X••••5C · cus_2b••••9f" },
+  { amount: "$946.00", type: "stuck dunning", age: "5 mo", meta: "acct_1Y••••7H · ch_4n••••8s" },
+  { amount: "$2,084.99", type: "trial never converted", age: "13 mo", meta: "acct_1Z••••1D · cus_9q••••3t" },
+  { amount: "$57.10", type: "sub state mismatch", age: "2 d", meta: "acct_1A••••4F · cus_6l••••5v" },
+  { amount: "$1,128.40", type: "silent webhook fail", age: "7 mo", meta: "acct_1B••••9G · cus_0w••••2y" },
+  { amount: "$364.00", type: "plan / price drift", age: "27 d", meta: "acct_1C••••6E · cus_3z••••8j" },
+  { amount: "$729.55", type: "ghost customer", age: "10 mo", meta: "acct_1D••••3T · cus_5u••••0m" },
+];
 
 export function LedgerPanel(): React.ReactNode {
+  const [findings, setFindings] = useState<ReadonlyArray<Finding>>([]);
+  const [usingFallback, setUsingFallback] = useState(false);
   const [start, setStart] = useState(0);
   const reducedMotionRef = useRef(false);
 
+  // Initial fetch + poll. Silent failure — this is a decorative widget.
+  // After a short grace period without successful data we surface the
+  // pre-seeded fallback so the panel never lingers on a skeleton.
   useEffect(() => {
-    reducedMotionRef.current = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reducedMotionRef.current) return;
-    const id = setInterval(() => {
-      setStart((s) => (s + 1) % FINDINGS.length);
-    }, TICK_MS);
-    return () => clearInterval(id);
+    let cancelled = false;
+    let succeeded = false;
+    async function load(): Promise<void> {
+      try {
+        const res = await fetch("/api/landing/recent-findings", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = (await res.json()) as Finding[];
+        if (!cancelled && Array.isArray(data) && data.length > 0) {
+          succeeded = true;
+          setUsingFallback(false);
+          setFindings(data);
+        }
+      } catch {
+        // ignore — fallback timer will pick up if no success arrives
+      }
+    }
+    void load();
+    const fallbackTimer = setTimeout(() => {
+      if (!cancelled && !succeeded) {
+        setUsingFallback(true);
+        setFindings(FALLBACK_FINDINGS);
+      }
+    }, 1500);
+    const pollTimer = setInterval(load, POLL_MS);
+    return () => {
+      cancelled = true;
+      clearTimeout(fallbackTimer);
+      clearInterval(pollTimer);
+    };
   }, []);
 
+  // Visual rotation between fetches so the feed feels alive.
+  useEffect(() => {
+    reducedMotionRef.current = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    if (reducedMotionRef.current) return;
+    if (findings.length === 0) return;
+    const id = setInterval(() => {
+      setStart((s) => (s + 1) % findings.length);
+    }, TICK_MS);
+    return () => clearInterval(id);
+  }, [findings.length]);
+
+  const loading = findings.length === 0;
   const rows: Finding[] = [];
-  for (let i = 0; i < VISIBLE_COUNT; i++) {
-    const idx = (start + i) % FINDINGS.length;
-    const f = FINDINGS[idx];
-    if (f) rows.push(f);
+  if (!loading) {
+    for (let i = 0; i < VISIBLE_COUNT; i++) {
+      const idx = (start + i) % findings.length;
+      const f = findings[idx];
+      if (f) rows.push(f);
+    }
   }
+  // Avoid unused-state TS6133 if React strict mode trims hooks.
+  void usingFallback;
 
   return (
     <aside className="dc-ledger" aria-label="Recent findings ledger">
@@ -50,17 +111,29 @@ export function LedgerPanel(): React.ReactNode {
         <span className="dc-ledger__live" aria-hidden="true">Live</span>
       </div>
       <div aria-live="polite" aria-atomic="false">
-        {rows.map((f, i) => (
-          <div key={`${start}-${i}`} className="dc-row">
-            <div className="dc-row__line1">
-              <span className="dc-row__amount">{f.amount}</span>
-              <span className="dc-row__type">{f.type}</span>
-              <span className="dc-row__sep" aria-hidden="true">·</span>
-              <span className="dc-row__when">{f.age}</span>
-            </div>
-            <div className="dc-row__line2">{f.meta}</div>
-          </div>
-        ))}
+        {loading
+          ? Array.from({ length: SKELETON_ROWS }).map((_, i) => (
+              <div key={`sk-${i}`} className="dc-row dc-row--skeleton" aria-hidden>
+                <div className="dc-row__line1">
+                  <span className="dc-row__amount dc-skel dc-skel--sm" />
+                  <span className="dc-row__type dc-skel dc-skel--md" />
+                  <span className="dc-row__sep" aria-hidden>·</span>
+                  <span className="dc-row__when dc-skel dc-skel--xs" />
+                </div>
+                <div className="dc-row__line2 dc-skel dc-skel--lg" />
+              </div>
+            ))
+          : rows.map((f, i) => (
+              <div key={`${start}-${i}`} className="dc-row">
+                <div className="dc-row__line1">
+                  <span className="dc-row__amount">{f.amount}</span>
+                  <span className="dc-row__type">{f.type}</span>
+                  <span className="dc-row__sep" aria-hidden="true">·</span>
+                  <span className="dc-row__when">{f.age}</span>
+                </div>
+                <div className="dc-row__line2">{f.meta}</div>
+              </div>
+            ))}
       </div>
     </aside>
   );

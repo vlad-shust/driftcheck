@@ -49,21 +49,32 @@ export function IntakeForm(): React.ReactNode {
     setDropError(null);
   }
 
+  function raiseDropError(code: string, detail: string): void {
+    setDropError(detail);
+    setCsvFileName(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    // Mirror to the global ErrorBanner so the failure is impossible to miss
+    // even if the user is scrolled past the drop zone.
+    setState({ kind: "error", status: 413, error: { code, detail } });
+  }
+
   function acceptDroppedFile(file: File): void {
     const isCsv =
       file.type === "text/csv" ||
       file.type === "application/vnd.ms-excel" ||
       /\.csv$/i.test(file.name);
     if (!isCsv) {
-      setDropError("Only .csv files are accepted.");
-      setCsvFileName(null);
+      raiseDropError(
+        "csv_malformed",
+        `That looks like a ${file.type || "non-CSV"} file. Only .csv is accepted.`,
+      );
       return;
     }
     if (file.size > MAX_CSV_BYTES) {
-      setDropError(
-        `CSV is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is ${(MAX_CSV_BYTES / 1024 / 1024).toFixed(0)} MB.`,
+      raiseDropError(
+        "csv_too_large",
+        `CSV is ${(file.size / 1024 / 1024).toFixed(1)} MB. The limit is ${(MAX_CSV_BYTES / 1024 / 1024).toFixed(0)} MB. Trim rows or split the file and re-upload.`,
       );
-      setCsvFileName(null);
       return;
     }
     // Mirror the dropped file into the hidden <input type="file"> so the
@@ -75,6 +86,8 @@ export function IntakeForm(): React.ReactNode {
     }
     setCsvFileName(file.name);
     setDropError(null);
+    // Clear any previous global error since we now have a valid file.
+    if (state.kind === "error") setState({ kind: "idle" });
   }
 
   function onAttachDragOver(e: React.DragEvent<HTMLDivElement>): void {
@@ -310,77 +323,88 @@ export function IntakeForm(): React.ReactNode {
       <div className="dc-field">
         <label className="dc-field__lbl" htmlFor="csv">App-DB CSV (optional)</label>
         <div
-          className={`dc-attach${csvFileName ? " dc-attach--chosen" : ""}${
-            isDragging ? " dc-attach--dragging" : ""
-          }`}
+          className={`dc-dropzone${csvFileName ? " dc-dropzone--chosen" : ""}${
+            isDragging ? " dc-dropzone--dragging" : ""
+          }${dropError ? " dc-dropzone--error" : ""}`}
           onDragEnter={onAttachDragOver}
           onDragOver={onAttachDragOver}
           onDragLeave={onAttachDragLeave}
           onDrop={onAttachDrop}
         >
-          <label className="dc-attach__btn">
-            {csvFileName ? (
-              <>
-                <span className="dc-attach__check" aria-hidden>✓</span>
-                <span className="dc-attach__name">{csvFileName}</span>
-              </>
-            ) : (
-              <>
-                <span className="dc-attach__plus" aria-hidden>+</span>
-                <span>{isDragging ? "Drop to attach" : "Attach or drop CSV"}</span>
-              </>
-            )}
-            <input
-              ref={fileInputRef}
-              className="dc-file__input"
-              id="csv"
-              name="csv"
-              type="file"
-              accept=".csv,text/csv"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (!f) {
-                  setCsvFileName(null);
-                  setDropError(null);
-                  return;
-                }
-                acceptDroppedFile(f);
-              }}
-              disabled={submitting}
-            />
-          </label>
           {csvFileName ? (
-            <div className="dc-attach__actions">
-              <label className="dc-attach__action">
-                change
-                <input
-                  className="dc-file__input"
-                  type="file"
-                  accept=".csv,text/csv"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) acceptDroppedFile(f);
-                  }}
+            <div className="dc-dropzone__chosen">
+              <span className="dc-dropzone__check" aria-hidden>
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 8.5l3.5 3.5L13 5" />
+                </svg>
+              </span>
+              <span className="dc-dropzone__name" title={csvFileName}>{csvFileName}</span>
+              <span className="dc-dropzone__actions">
+                <label className="dc-dropzone__action">
+                  change
+                  <input
+                    className="dc-file__input"
+                    type="file"
+                    accept=".csv,text/csv"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) acceptDroppedFile(f);
+                    }}
+                    disabled={submitting}
+                  />
+                </label>
+                <span className="dc-dropzone__sep" aria-hidden>·</span>
+                <button
+                  type="button"
+                  className="dc-dropzone__action"
+                  onClick={clearFile}
                   disabled={submitting}
-                />
-              </label>
-              <span className="dc-attach__sep" aria-hidden>·</span>
-              <button
-                type="button"
-                className="dc-attach__action"
-                onClick={clearFile}
-                disabled={submitting}
-              >
-                remove
-              </button>
+                >
+                  remove
+                </button>
+              </span>
             </div>
-          ) : dropError ? (
-            <p className="dc-attach__hint dc-attach__hint--err">{dropError}</p>
           ) : (
-            <p className="dc-attach__hint">
-              Drop a .csv here, or browse. Webhook + silent-fail still run without it.
-            </p>
+            <label className="dc-dropzone__empty">
+              <span className="dc-dropzone__icon" aria-hidden>
+                <svg viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M22 18a5 5 0 0 0 1-9.9A7 7 0 0 0 9 9.5 4.5 4.5 0 0 0 9.5 18" />
+                  <path d="M16 10v9" />
+                  <path d="M12.5 13.5L16 10l3.5 3.5" />
+                </svg>
+              </span>
+              <span className="dc-dropzone__heading">
+                {isDragging ? "Drop to attach" : "Drop a CSV here"}
+              </span>
+              <span className="dc-dropzone__sub">
+                {isDragging ? "Release to upload" : "or click to browse · 10 MB max"}
+              </span>
+              <input
+                ref={fileInputRef}
+                className="dc-file__input"
+                id="csv"
+                name="csv"
+                type="file"
+                accept=".csv,text/csv"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) {
+                    setCsvFileName(null);
+                    setDropError(null);
+                    return;
+                  }
+                  acceptDroppedFile(f);
+                }}
+                disabled={submitting}
+              />
+            </label>
           )}
+          {dropError ? (
+            <div className="dc-dropzone__alert" role="alert" aria-live="assertive">
+              <span className="dc-dropzone__alert-icon" aria-hidden>!</span>
+              <span>{dropError}</span>
+            </div>
+          ) : null}
         </div>
         <p className="dc-help">
           Columns:{" "}
