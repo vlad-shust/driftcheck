@@ -17,6 +17,8 @@ const baseProps: AuditReadyEmailProps = {
   totalLeakageCents: 1_482_000,
   pdfDownloadUrl: "https://files.example.com/download/abc",
   stripeAccountIdLast4: "1234",
+  upgradeUrl:
+    "https://driftcheck.io/upgrade?email=founder%40example.com&audit_run=run-abc",
 };
 
 describe("AuditReadyEmail HTML", () => {
@@ -48,7 +50,7 @@ describe("AuditReadyEmail HTML", () => {
     expect(html).toContain("What");
   });
 
-  it("zero variant: 'Nothing to flag' headline + reply-to-be-notified offer", async () => {
+  it("zero variant: 'Nothing to flag' headline + monitor upgrade CTA", async () => {
     const html = await render(
       AuditReadyEmail({
         ...baseProps,
@@ -62,11 +64,26 @@ describe("AuditReadyEmail HTML", () => {
     expect(html).toContain("$0");
     expect(html).toContain("All seven checks ran clean");
     expect(html).toContain("clean-scan PDF");
-    expect(html).toContain("monitor ships soon");
-    // Billing + dashboard are V1.5 — must not link to nonexistent /monitor
-    // route or promise a price we can't take payment for yet.
-    expect(html).not.toContain("/monitor");
-    expect(html).not.toContain("$29");
+    // Spec 7: monitor is live. Email links zero-finding users into the
+    // $29/mo continuous monitor (the only sane upsell for a clean scan).
+    expect(html).toContain("Start the monitor");
+    expect(html).toContain("/upgrade");
+    expect(html).toContain("$29");
+  });
+
+  it("happy + partial variants both render the monitor upgrade CTA", async () => {
+    for (const variant of ["happy", "partial"] as const) {
+      const html = await render(
+        AuditReadyEmail({ ...baseProps, variant }),
+        { plainText: false },
+      );
+      expect(html).toContain("Start the trial");
+      expect(html).toContain("Catch the next one");
+      // React/react-email HTML-encodes `&` in href attrs to `&amp;`. Match
+      // the encoded form; verify the underlying query parts independently.
+      expect(html).toContain("/upgrade?email=founder%40example.com");
+      expect(html).toContain("audit_run=run-abc");
+    }
   });
 
   it("renders single-finding copy correctly (singular vs plural)", async () => {
@@ -99,7 +116,7 @@ describe("AuditReadyEmail plain text", () => {
     expect(text).toContain("****1234");
   });
 
-  it("plain text for zero variant offers reply-to-be-notified", async () => {
+  it("plain text for zero variant pitches the monitor upgrade", async () => {
     const text = await render(
       AuditReadyEmail({
         ...baseProps,
@@ -110,9 +127,8 @@ describe("AuditReadyEmail plain text", () => {
       { plainText: true },
     );
     expect(text.toLowerCase()).toContain("nothing to flag");
-    expect(text).toContain("monitor ships soon");
-    expect(text).not.toContain("/monitor");
-    expect(text).not.toContain("$29");
+    expect(text).toContain("Start the monitor");
+    expect(text).toContain("$29");
   });
 
   it("plain text for partial variant includes warn copy", async () => {

@@ -16,7 +16,7 @@
 //      step with exponential backoff (default 4 attempts).
 
 import type { AuditRunId } from "@/lib/types/brand";
-import { AUDITS_FROM_HEADER, SUPPORT_EMAIL } from "@/lib/brand";
+import { AUDITS_FROM_HEADER, SUPPORT_EMAIL, buildUpgradeUrl } from "@/lib/brand";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
 import { appendEmailError } from "@/lib/recon/db-adapters";
@@ -132,6 +132,10 @@ export async function sendAuditEmail(
     totalLeakageCents: ctx.totalLeakageCents,
     pdfDownloadUrl: downloadUrl,
     stripeAccountIdLast4: ctx.stripeAccountIdLast4,
+    upgradeUrl: buildUpgradeUrl({
+      email: ctx.recipientEmail,
+      auditRunId,
+    }),
   });
 
   const sender = deps.send ?? sendEmail;
