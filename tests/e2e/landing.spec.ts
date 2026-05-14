@@ -14,9 +14,8 @@ test.describe("Landing page", () => {
     await page.goto("/");
     await expect(page).toHaveTitle(/Driftcheck/);
 
-    // H1 dialogue (current copy from iter15.5)
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "Stripe says one thing.",
+      "Some customers stopped paying you months ago.",
     );
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
       "An audit, not a fix.",

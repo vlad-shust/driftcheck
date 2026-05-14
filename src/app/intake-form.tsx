@@ -321,7 +321,15 @@ export function IntakeForm(): React.ReactNode {
       </div>
 
       <div className="dc-field">
-        <label className="dc-field__lbl" htmlFor="csv">App-DB CSV (optional)</label>
+        <label className="dc-field__lbl" htmlFor="csv">
+          Add your app database — optional, unlocks 5 more checks
+        </label>
+        <p className="dc-help dc-help--lead">
+          Leave this blank and the audit still runs on D1 + D2 (stuck-event
+          silent failures and webhook delivery health). Attach a CSV to also
+          check ghost customers, subscription state, plan / price, dunning,
+          and trial / period drift against your own DB.
+        </p>
         {/*
           The hidden <input ref={fileInputRef}> stays mounted across empty
           and chosen states. If you nest it inside one branch of the
@@ -404,15 +412,20 @@ export function IntakeForm(): React.ReactNode {
             </div>
           ) : null}
         </div>
-        <p className="dc-help">
-          Columns:{" "}
-          <code>
-            external_customer_id, email, plan_code, status, current_period_end,
-            created_at
-          </code>
-          . Without it we still surface webhook delivery and silent-fail
-          findings.
-        </p>
+        <details className="dc-help dc-help--details">
+          <summary>What columns should the CSV have?</summary>
+          <p>
+            We expect these headers exactly:{" "}
+            <code>
+              external_customer_id, email, plan_code, status,
+              current_period_end, created_at
+            </code>
+            . If your DB uses different names (<code>user_id</code>,{" "}
+            <code>tier</code>, <code>subscribed</code>, …) rename the columns
+            in your export, or skip the upload — the audit still runs on the
+            Stripe-only detectors.
+          </p>
+        </details>
       </div>
 
       <div className="dc-field">

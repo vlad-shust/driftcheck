@@ -28,9 +28,9 @@ const ANCHORS: ReadonlyArray<{
     label: "revenue leak per 1,000 subscribers at a 5% webhook-fail rate",
   },
   {
-    num: "7",
+    num: "2 of 7",
     label:
-      "detectors: silent-fail, delivery, sub state, plan/price, ghost customer, dunning, trial",
+      "detectors run from your Stripe key alone — webhook delivery, stuck-event silent-fail. Attach a CSV to unlock the other 5.",
   },
   {
     num: "Read-only",
@@ -131,16 +131,17 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     ),
   },
   {
-    q: "My Stripe account has 50,000+ subscribers — can I still use this?",
+    q: "Do I need to upload my app database as a CSV?",
     a: (
       <>
-        The free audit handles up to ~25,000 subscribers comfortably (CSV
-        cap is 10 MB). For enterprise-scale Stripe accounts, email us at{" "}
-        <a className="dc-faq__link" href="mailto:support@driftcheck.io">
-          support@driftcheck.io
-        </a>
-        {" "}— we offer a deeper paid audit with extended pagination and a
-        per-detector confidence breakdown.
+        <strong>No</strong> — but the no-CSV path is narrower. Two of the
+        seven detectors run from your Stripe restricted key alone: webhook
+        delivery failure (D2, workspace-wide success ratio) and stuck-event
+        silent failure (D1, partial confidence — events Stripe fired that
+        haven&rsquo;t drained). The five cross-DB detectors (ghost customer,
+        subscription state, plan / price, dunning, trial / period drift) need
+        the CSV to compare against. If you don&rsquo;t have one handy, leave
+        the field blank and the audit still runs on D1 + D2.
       </>
     ),
   },
@@ -176,24 +177,27 @@ export default function Home(): React.ReactNode {
               <div>
                 <p className="dc-eyebrow">Stripe-vs-DB drift detector</p>
                 <h1 id="hero-headline" className="dc-display">
-                  Stripe says one thing. Your database says another.
+                  Some customers stopped paying you months ago. You haven&rsquo;t noticed.
                   <span className="dc-display__accent">
                     An audit, not a fix.
                   </span>
                 </h1>
                 <p className="dc-lede">
-                  The free <strong>Stripe Leak Audit</strong> compares 90 days
-                  of your Stripe data against your application database and
-                  emails a branded PDF of every silent failure, ghost customer,
-                  plan mismatch, and dunning miss it found, typically in under
-                  10 minutes.
+                  Paste a read-only Stripe key and the free{" "}
+                  <strong>Stripe Leak Audit</strong> emails a branded PDF of
+                  every webhook delivery failure and stuck event in 90 days of
+                  your account — typically in under ten minutes. No database
+                  required.{" "}
+                  <em>Optionally</em>{" "}attach a CSV of your app&rsquo;s
+                  subscription state to unlock five more checks
+                  (ghost customer, plan, period, dunning, trial drift).
                 </p>
                 <div className="dc-cta-row">
                   <a href="#audit" className="dc-btn">
                     Paste your Stripe read-only key →
                   </a>
                   <span className="dc-cta-meta">
-                    $29/mo continuous monitor · 14-day trial
+                    No CSV needed to start · $29/mo monitor · 14-day trial
                   </span>
                 </div>
               </div>
@@ -227,7 +231,14 @@ export default function Home(): React.ReactNode {
                 Get a statement of every silent leak in 90 days of your Stripe data.
               </h2>
               <p className="dc-block__sub">
-                Paste a Stripe restricted key with read-only scopes and (optionally) upload a CSV of your application&rsquo;s subscription state. We&rsquo;ll email the PDF when the scan is done — typically under ten minutes for a 1,000-subscriber account.
+                One field is required: a Stripe restricted key with read-only
+                scopes. That&rsquo;s enough to surface webhook delivery
+                failures and stuck-event silent failures. The CSV field is an{" "}
+                <em>optional unlock</em>{" "}for founders who mirror Stripe state
+                into their own database — five additional cross-DB detectors
+                light up if you attach one. Leave it blank and the audit
+                still runs. We&rsquo;ll email the PDF when the scan is done —
+                typically under ten minutes for a 1,000-subscriber account.
               </p>
             </div>
 
@@ -236,12 +247,20 @@ export default function Home(): React.ReactNode {
 
               <div className="dc-intake-side">
                 <dl>
-                  <dt>What you get</dt>
+                  <dt>From your Stripe key alone</dt>
                   <dd>
-                    A branded PDF listing every silent failure, ghost customer,
-                    plan mismatch, and dunning miss with a directional dollar
-                    impact. Top-five summary, per-finding deep-link pages,
-                    severity rubric.
+                    Webhook delivery failures (D2) and stuck-event silent
+                    failures in partial-confidence mode (D1) — events Stripe
+                    fired that your endpoints never acknowledged. Two of seven
+                    detectors. No CSV needed.
+                  </dd>
+                  <dt>Unlocked by attaching a CSV</dt>
+                  <dd>
+                    Ghost customers (D5), subscription state mismatch (D3),
+                    plan / price drift (D4), failed-payment / dunning drift
+                    (D6), trial / period-end drift (D7). Five more detectors
+                    that compare your app database against Stripe. Optional —
+                    leave the CSV blank to skip.
                   </dd>
                   <dt>How long</dt>
                   <dd>
