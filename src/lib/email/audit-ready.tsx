@@ -61,6 +61,9 @@ export interface AuditReadyEmailProps {
   pdfDownloadUrl: string;
   /** Last 4 of the audited Stripe acct, surfaced in the footer for trust. */
   stripeAccountIdLast4: string;
+  /** Deep-link target for the secondary "Start the trial" CTA. Built
+   *  upstream via `buildUpgradeUrl({ email, auditRunId })`. */
+  upgradeUrl: string;
 }
 
 export function AuditReadyEmail(props: AuditReadyEmailProps): React.ReactNode {
@@ -116,6 +119,8 @@ export function AuditReadyEmail(props: AuditReadyEmailProps): React.ReactNode {
             </Section>
 
             <Methodology variant={variant} />
+
+            <UpgradeCta variant={variant} upgradeUrl={props.upgradeUrl} />
 
             <Hr style={hrStyle} />
 
@@ -190,8 +195,10 @@ function Methodology({ variant }: { variant: AuditReadyVariant }): React.ReactNo
     return (
       <Section style={methodSection}>
         <Text style={methodText}>
-          <strong>Don&rsquo;t want to babysit it?</strong> The continuous
-          monitor ships soon. Reply to this email and we&rsquo;ll let you know.
+          <strong>Worth re-running monthly.</strong> Drift tends to show up
+          after pricing changes, webhook endpoint moves, or migration
+          cleanups. If you&rsquo;d rather not babysit it, the continuous
+          monitor below catches the next one automatically.
         </Text>
       </Section>
     );
@@ -217,6 +224,35 @@ function Methodology({ variant }: { variant: AuditReadyVariant }): React.ReactNo
         period-end drift, dunning, subscription state, silent webhooks. Numbers
         are directional, not accounting-precise.
       </Text>
+    </Section>
+  );
+}
+
+// Spec 7: secondary CTA for the $29/mo monitor. Sits below the
+// Methodology block and above the footer. Distinct copy per variant —
+// "zero" leans into "be alerted when it shows up later"; "happy" /
+// "partial" lean into "catch the next one before it costs you". The
+// button is intentionally ghost-styled (border + accent text, no fill)
+// so it doesn't compete with the primary "Download your audit" PDF CTA.
+function UpgradeCta({
+  variant,
+  upgradeUrl,
+}: {
+  variant: AuditReadyVariant;
+  upgradeUrl: string;
+}): React.ReactNode {
+  const copy =
+    variant === "zero"
+      ? "Want to be alerted the moment drift appears? The $29/mo monitor scans nightly. 14-day free trial — no card required."
+      : "Catch the next one before it costs you. $29/mo monitor, 14-day free trial, no card required.";
+  const buttonLabel =
+    variant === "zero" ? "Start the monitor" : "Start the trial";
+  return (
+    <Section style={upgradeSection}>
+      <Text style={upgradeCopy}>{copy}</Text>
+      <Button href={upgradeUrl} style={upgradeButton}>
+        {buttonLabel} &rarr;
+      </Button>
     </Section>
   );
 }
@@ -368,6 +404,7 @@ const paragraphStyle = {
 
 const ctaWrap = {
   margin: "24px 0 12px 0",
+  textAlign: "center" as const,
 } as const;
 
 const ctaButton = {
@@ -386,12 +423,39 @@ const expiryText = {
   margin: "8px 0 0 0",
   fontSize: "13px",
   color: DC_FAINT,
+  textAlign: "center" as const,
 } as const;
 
 const methodSection = {
   borderTop: `1px solid ${DC_HAIRLINE}`,
   paddingTop: "16px",
   marginTop: "24px",
+} as const;
+
+const upgradeSection = {
+  borderTop: `1px solid ${DC_HAIRLINE}`,
+  paddingTop: "20px",
+  marginTop: "20px",
+} as const;
+
+const upgradeCopy = {
+  margin: "0 0 12px 0",
+  fontSize: "14px",
+  lineHeight: "1.55",
+  color: DC_TEXT,
+} as const;
+
+const upgradeButton = {
+  display: "inline-block",
+  backgroundColor: "transparent",
+  color: DC_ACCENT,
+  textDecoration: "none",
+  padding: "10px 18px",
+  borderRadius: "2px",
+  border: `1px solid ${DC_ACCENT}`,
+  fontWeight: 500,
+  fontSize: "14px",
+  letterSpacing: "0.01em",
 } as const;
 
 const methodText = {
