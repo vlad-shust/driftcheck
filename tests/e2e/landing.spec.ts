@@ -69,14 +69,15 @@ test.describe("Landing page", () => {
     expect(validity).toBe(true);
   });
 
-  test("file attach UI: choose CSV button + hint render in empty state", async ({
+  test("file attach UI: drop zone heading + subline render in empty state", async ({
     page,
   }) => {
     await page.goto("/");
-    // Pin iter15.3 markup
-    await expect(page.locator(".dc-attach__btn")).toContainText(/Attach CSV/i);
-    await expect(page.locator(".dc-attach__hint")).toContainText(
-      /webhook \+ silent-fail still run/i,
+    await expect(page.locator(".dc-dropzone__heading")).toContainText(
+      /Drop a CSV here/i,
+    );
+    await expect(page.locator(".dc-dropzone__sub")).toContainText(
+      /click to browse · 10 MB max/i,
     );
   });
 
@@ -87,31 +88,32 @@ test.describe("Landing page", () => {
     const csvPath = "tests/e2e/fixtures/customers.csv";
     await page.locator('input[name="csv"]').setInputFiles(csvPath);
 
-    await expect(page.locator(".dc-attach__name")).toContainText(
+    await expect(page.locator(".dc-dropzone__name")).toContainText(
       "customers.csv",
     );
-    await expect(page.locator(".dc-attach__check")).toBeVisible();
-    // change + remove are both rendered with .dc-attach__action class.
-    await expect(page.locator(".dc-attach__actions")).toContainText(/change/i);
-    await expect(page.locator(".dc-attach__actions")).toContainText(/remove/i);
+    await expect(page.locator(".dc-dropzone__check")).toBeVisible();
+    await expect(page.locator(".dc-dropzone__actions")).toContainText(/change/i);
+    await expect(page.locator(".dc-dropzone__actions")).toContainText(/remove/i);
   });
 
   test("file attach: remove resets to empty state", async ({ page }) => {
     await page.goto("/");
     const csvPath = "tests/e2e/fixtures/customers.csv";
     await page.locator('input[name="csv"]').setInputFiles(csvPath);
-    await expect(page.locator(".dc-attach__name")).toContainText(
+    await expect(page.locator(".dc-dropzone__name")).toContainText(
       "customers.csv",
     );
 
     await page.getByRole("button", { name: /^remove$/i }).click();
-    await expect(page.locator(".dc-attach__btn")).toContainText(/Attach CSV/i);
-    await expect(page.locator(".dc-attach__name")).toHaveCount(0);
+    await expect(page.locator(".dc-dropzone__heading")).toContainText(
+      /Drop a CSV here/i,
+    );
+    await expect(page.locator(".dc-dropzone__name")).toHaveCount(0);
   });
 
-  test("FAQ section renders with all 4 questions", async ({ page }) => {
+  test("FAQ section renders with all 8 questions", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator(".dc-faq__item")).toHaveCount(4);
+    await expect(page.locator(".dc-faq__item")).toHaveCount(8);
     await expect(page.locator("#faq-h2")).toContainText(
       "Questions founders ask",
     );
