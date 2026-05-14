@@ -35,17 +35,18 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      data-theme="light"
+      data-theme="dark"
       className={`${geistSans.variable} ${geistMono.variable} ${sourceSerif.variable} h-full antialiased`}
     >
       <head>
-        {/* Set data-theme before paint to avoid a light-mode flash on
-            navigation. Mirrors the logic in ThemeToggle. Failures are
-            swallowed because localStorage may be unavailable. */}
+        {/* Dark is the default. Only override to light if the user explicitly
+            picked light via ThemeToggle (saved to localStorage). OS
+            preference is intentionally ignored — brand chooses dark. Runs
+            pre-paint to avoid a flash. */}
         <script
           dangerouslySetInnerHTML={{
             __html:
-              "(function(){try{var s=localStorage.getItem('driftcheck-theme');if(s==='dark'||s==='light'){document.documentElement.setAttribute('data-theme',s);return;}if(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches){document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();",
+              "(function(){try{var s=localStorage.getItem('driftcheck-theme');if(s==='light'){document.documentElement.setAttribute('data-theme','light');}}catch(e){}})();",
           }}
         />
       </head>
