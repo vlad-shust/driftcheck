@@ -432,9 +432,14 @@ export function IntakeForm(): React.ReactNode {
         className="dc-btn dc-btn--block"
         disabled={submitting}
       >
-        {submitting
-          ? "Queueing your audit…"
-          : "Run my free Stripe Leak Audit →"}
+        {submitting ? (
+          <>
+            <span aria-hidden className="dc-spinner dc-spinner--on-accent" />
+            <span>Queueing your audit…</span>
+          </>
+        ) : (
+          "Run my free Stripe Leak Audit →"
+        )}
       </button>
       <p className="dc-form-foot">
         We never see card data. The key never leaves our worker unencrypted.

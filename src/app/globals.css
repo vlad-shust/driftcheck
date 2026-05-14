@@ -942,16 +942,16 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-statement {
   background: var(--dc-surface);
   border: 1px solid var(--dc-hairline);
-  padding: 48px 40px;
+  padding: 64px 56px;
 }
-@media (max-width: 640px) { .dc-statement { padding: 32px 24px; } }
+@media (max-width: 640px) { .dc-statement { padding: 40px 28px; } }
 .dc-statement__eyebrow {
   font-family: var(--dc-mono);
   font-size: 11px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--dc-accent);
-  margin-bottom: 20px;
+  margin-bottom: 32px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -971,14 +971,14 @@ html[data-theme] body { background: var(--dc-bg); }
   line-height: 1.12;
   letter-spacing: -0.018em;
   font-variation-settings: "opsz" 40;
-  margin: 0 0 16px;
+  margin: 0 0 28px;
   color: var(--dc-text);
 }
 .dc-statement__lede {
   font-size: 17px;
-  line-height: 1.55;
+  line-height: 1.6;
   color: var(--dc-muted);
-  margin: 0 0 8px;
+  margin: 0 0 16px;
   max-width: 60ch;
 }
 .dc-statement__lede strong { color: var(--dc-text); font-weight: 500; }
@@ -987,7 +987,7 @@ html[data-theme] body { background: var(--dc-bg); }
   font-size: 12px;
   color: var(--dc-muted);
   letter-spacing: 0.02em;
-  margin-top: 12px;
+  margin-top: 16px;
 }
 .dc-statement__stat {
   font-family: var(--dc-serif);
@@ -996,7 +996,7 @@ html[data-theme] body { background: var(--dc-bg); }
   line-height: 1.3;
   letter-spacing: -0.012em;
   font-variation-settings: "opsz" 28;
-  margin: 0 0 8px;
+  margin: 0 0 20px;
   color: var(--dc-text);
 }
 .dc-statement__stat .dc-amount {
@@ -1009,9 +1009,10 @@ html[data-theme] body { background: var(--dc-bg); }
   display: flex;
   gap: 16px;
   align-items: center;
+  justify-content: center;
   flex-wrap: wrap;
-  margin-top: 28px;
-  padding-top: 24px;
+  margin-top: 40px;
+  padding-top: 32px;
   border-top: 1px solid var(--dc-hairline);
 }
 .dc-statement__cta-meta {
@@ -1064,6 +1065,11 @@ html[data-theme] body { background: var(--dc-bg); }
   border-radius: 50%;
   animation: dc-spin 800ms linear infinite;
   vertical-align: -1px;
+}
+/* spinner on a filled-accent button — invert tones for contrast */
+.dc-spinner--on-accent {
+  border-color: color-mix(in srgb, var(--dc-bg) 35%, transparent);
+  border-top-color: var(--dc-bg);
 }
 @keyframes dc-spin {
   to { transform: rotate(360deg); }
