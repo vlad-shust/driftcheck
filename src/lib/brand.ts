@@ -26,3 +26,35 @@ export const AUDITS_FROM_EMAIL = `audits@${BRAND_DOMAIN}`;
 
 /** Composed From header for Resend (display name + address). */
 export const AUDITS_FROM_HEADER = `${BRAND_NAME} <${AUDITS_FROM_EMAIL}>`;
+
+/** Monitor product price in whole USD. PDF CTA + /upgrade copy. */
+export const MONITOR_PRICE_USD = 29;
+
+/** Trial length surfaced on /upgrade + email digest copy. */
+export const MONITOR_TRIAL_DAYS = 14;
+
+/** Canonical upgrade URL (deep-linked from PDF CTA + audit-ready email). */
+export const UPGRADE_URL = `${BRAND_URL}/upgrade`;
+
+/** Account/billing landing after a successful Stripe Checkout. Built by Spec 6. */
+export const ACCOUNT_URL = `${BRAND_URL}/account`;
+
+/**
+ * Build an /upgrade URL deep-linked from a free-audit deliverable.
+ *
+ * Passing `email` and `auditRunId` lets /upgrade prefill the email field
+ * (Spec 2) and lets the Stripe webhook bind the resulting subscription
+ * back to the originating audit's workspace via `client_reference_id`
+ * (Spec 3). Omit either arg for non-audit-attributed CTAs (e.g., a
+ * marketing-page link).
+ */
+export function buildUpgradeUrl(args: {
+  email?: string | null;
+  auditRunId?: string | null;
+}): string {
+  const params = new URLSearchParams();
+  if (args.email) params.set("email", args.email);
+  if (args.auditRunId) params.set("audit_run", args.auditRunId);
+  const qs = params.toString();
+  return qs ? `${UPGRADE_URL}?${qs}` : UPGRADE_URL;
+}
