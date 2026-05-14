@@ -76,7 +76,7 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
         Stripe account. Larger accounts (10k+ subscribers) can take up to
         45 minutes; the page shows live status while you wait. The PDF is
         emailed via Resend with SPF + DKIM set, so it should land in your
-        inbox — if it doesn't appear in 15 minutes, check spam, and the
+        inbox — if it doesn&apos;t appear in 15 minutes, check spam, and the
         link on the audit-status page works regardless.
       </>
     ),
@@ -101,7 +101,7 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
       <>
         Per finding: subscriber MRR (from Stripe) × time elapsed since the
         drift started × a confidence multiplier (0.10–0.65 depending on the
-        detector). We document the formula on the PDF's methodology page
+        detector). We document the formula on the PDF&apos;s methodology page
         and every figure is traceable to a Stripe row you can verify.{" "}
         <strong>We never invent numbers.</strong>
       </>
@@ -125,7 +125,7 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
         Continuous monitoring: hourly delta scans for new findings, nightly
         full reconcile, Slack + email digests, dashboard with ack/dismiss,
         and a <strong>14-day free trial</strong>. Cancel anytime from your
-        account page — no charge before the trial ends, and we'll refund
+        account page — no charge before the trial ends, and we&apos;ll refund
         any month on request if the monitor finds zero new leakage.
       </>
     ),

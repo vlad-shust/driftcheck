@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
 import { signIntent, verifyIntent, INTENT_TOKEN_TTL_MS } from "./intent-token";
 
 const TEST_SECRET_B64 = Buffer.alloc(32, 7).toString("base64");
@@ -102,7 +103,6 @@ describe("intent-token", () => {
         .replace(/\+/g, "-")
         .replace(/\//g, "_")
         .replace(/=+$/, "");
-      const { createHmac } = require("node:crypto");
       const sig = createHmac("sha256", Buffer.from(TEST_SECRET_B64, "base64"))
         .update(payloadB64)
         .digest()
