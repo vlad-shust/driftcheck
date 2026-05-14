@@ -33,6 +33,9 @@ export interface GenerateAndStorePdfArgs {
   findingsCount: number;
   totalLeakageCents: number;
   partialErrors: string[] | null;
+  /** Spec 7: deep-link target for the PDF's last-page CTA. Built upstream
+   *  via `buildUpgradeUrl({ email, auditRunId })`. */
+  upgradeUrl: string;
 }
 
 export interface GenerateAndStorePdfDeps {
@@ -75,6 +78,7 @@ export async function generateAndStorePdf(
       findingsCount: args.findingsCount,
       totalLeakageCents: args.totalLeakageCents,
       partialErrors: args.partialErrors,
+      upgradeUrl: args.upgradeUrl,
     });
     const uploaded = await upload(args.workspaceId, args.auditRunId, buffer);
     const expiresAt = new Date(

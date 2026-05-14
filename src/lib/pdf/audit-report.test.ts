@@ -42,6 +42,7 @@ function render(props: Partial<Parameters<typeof AuditReport>[0]> = {}): string 
       findingsCount: 0,
       totalLeakageCents: 0,
       partialErrors: null,
+      upgradeUrl: `${BRAND_URL}/upgrade`,
       ...props,
     }),
   );
@@ -321,15 +322,30 @@ describe("AuditReport — per-finding deep-link pages", () => {
 });
 
 describe("AuditReport — CTA page", () => {
-  it("renders headline, value props, price, and link to BRAND_URL/monitor", () => {
+  it("renders bare /upgrade URL when caller passes it (preview / system test path)", () => {
     const html = render();
     expect(html).toContain("Catch the next one before it costs you.");
     expect(html).toContain("Nightly scans");
-    expect(html).toContain("Slack alerts");
+    expect(html).toContain("Email digest");
     expect(html).toContain("$29/month");
-    expect(html).toContain(`${BRAND_URL}/monitor`);
-    expect(html).toContain("Start the monitor");
+    expect(html).toContain(`${BRAND_URL}/upgrade`);
+    expect(html).toContain("Start the trial");
     expect(html).toContain("re-run the audit anytime");
+    // Spec 7 deliberately killed the /monitor href (it 404'd).
+    expect(html).not.toContain(`${BRAND_URL}/monitor`);
+  });
+
+  it("renders the threaded upgradeUrl when provided (email + audit_run prefill)", () => {
+    const url =
+      "https://driftcheck.io/upgrade?email=founder%40x.io&audit_run=run-42";
+    const html = render({ upgradeUrl: url });
+    // React HTML-encodes `&` in href attrs to `&amp;` (and then
+    // `renderToStaticMarkup` re-escapes the entity to `&amp;amp;` in the
+    // attribute value). Chromium / PDF readers decode both layers back to
+    // a raw `&` when the user clicks the link. Verify each query part
+    // independently rather than matching the literal string.
+    expect(html).toContain("/upgrade?email=founder%40x.io");
+    expect(html).toContain("audit_run=run-42");
   });
 });
 

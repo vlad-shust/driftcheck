@@ -12,20 +12,11 @@
 // findings. Inngest persists step results so retries resume from the failed
 // step.
 
-import { decryptBytes, decryptString } from "@/lib/crypto/sealed-box";
 import { runScan } from "@/lib/recon/run-scan";
-import { StripeClient } from "@/lib/recon/stripe-client";
 import {
-  buildLoadCsv,
   loadAuditRunForEmail,
   loadAuditRunForPdf,
-  loadContext,
-  markCompleted,
   markEmailSent,
-  markFailed,
-  markRunning,
-  persistFindings,
-  setAuditPlanMap,
 } from "@/lib/recon/db-adapters";
 import { AuditRunId } from "@/lib/types/brand";
 import { inngest } from "./inngest-client";
@@ -35,6 +26,12 @@ import { generateAndStorePdf } from "./generate-pdf-step";
 import { sendAuditEmail } from "@/lib/email/send";
 import { getPdfSignedUrl } from "@/lib/storage/pdf";
 import { loggerSafe } from "@/lib/log/safe";
+import { buildUpgradeUrl } from "@/lib/brand";
+import { buildReconDeps } from "./recon-deps";
+import {
+  monitorNightlyTick,
+  monitorScanRequested,
+} from "./monitor";
 
 // Inngest v4 createFunction takes (config, handler) — triggers live inside config.
 export const auditRunRequested = inngest.createFunction(
@@ -50,41 +47,7 @@ export const auditRunRequested = inngest.createFunction(
     // drift_findings DB writes (markRunning, persistFindings, markCompleted).
     // Returns the recon result; PDF + email steps run only on `ok: true`.
     const result = await step.run("runScan", async () => {
-      const pubKey = process.env["LIBSODIUM_RECIPIENT_PUBLIC_KEY"];
-      const secKey = process.env["LIBSODIUM_RECIPIENT_SECRET_KEY"];
-      const stripeApiVersion = process.env["STRIPE_API_VERSION"];
-      if (!pubKey || !secKey) {
-        throw new Error(
-          "LIBSODIUM_RECIPIENT_{PUBLIC,SECRET}_KEY are required to decrypt the Stripe key. Set them in .env.local.",
-        );
-      }
-      return runScan(auditRunId, {
-        loadContext,
-        decryptKey: (cipher) => decryptString(cipher, pubKey, secKey),
-        loadCsv: buildLoadCsv((cipher) => decryptBytes(cipher, pubKey, secKey)),
-        buildStripeClient: (apiKey) => {
-          const client = new StripeClient({
-            fetch: globalThis.fetch,
-            apiKey,
-            ...(stripeApiVersion ? { apiVersion: stripeApiVersion } : {}),
-          });
-          return {
-            listWebhookEndpoints: () => client.listWebhookEndpoints(),
-            listEventsSince: (since) => client.listEventsSince(since),
-            listPaidInvoicesSince: (since) =>
-              client.listPaidInvoicesSince(since),
-            listSubscriptionsForCustomer: (id) =>
-              client.listSubscriptionsForCustomer(id),
-            listSubscriptionsCreatedSince: (since) =>
-              client.listSubscriptionsCreatedSince(since),
-          };
-        },
-        markRunning,
-        persistFindings,
-        markCompleted,
-        markFailed,
-        setAuditPlanMap,
-      });
+      return runScan(auditRunId, buildReconDeps());
     });
 
     if (!result.ok) return result;
@@ -115,6 +78,10 @@ export const auditRunRequested = inngest.createFunction(
         findingsCount: ctx.findingsCount,
         totalLeakageCents: ctx.totalLeakageCents,
         partialErrors: ctx.partialErrors,
+        upgradeUrl: buildUpgradeUrl({
+          email: ctx.ownerEmail,
+          auditRunId,
+        }),
       });
     });
 
@@ -159,4 +126,10 @@ export const auditRunRequested = inngest.createFunction(
   },
 );
 
-export const allFunctions = [auditRunRequested];
+export { monitorNightlyTick, monitorScanRequested } from "./monitor";
+
+export const allFunctions = [
+  auditRunRequested,
+  monitorNightlyTick,
+  monitorScanRequested,
+];

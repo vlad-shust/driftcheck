@@ -1,0 +1,95 @@
+// src/lib/billing/checkout.test.ts
+
+import { describe, expect, it, vi } from "vitest";
+import type Stripe from "stripe";
+import { createCheckoutSession } from "./checkout";
+
+function stubStripe(
+  url: string | null = "https://checkout.stripe.com/c/test_123",
+): {
+  stripe: Pick<Stripe, "checkout">;
+  create: ReturnType<typeof vi.fn>;
+} {
+  const create = vi.fn(
+    async (
+      params: Stripe.Checkout.SessionCreateParams,
+    ): Promise<Stripe.Checkout.Session> => {
+      void params;
+      return {
+        id: "cs_test_session_abc",
+        url,
+      } as unknown as Stripe.Checkout.Session;
+    },
+  );
+  const stripe = {
+    checkout: { sessions: { create } },
+  } as unknown as Pick<Stripe, "checkout">;
+  return { stripe, create };
+}
+
+const BASE_ARGS = {
+  email: "founder@example.com",
+  priceId: "price_test_monthly",
+  origin: "https://driftcheck.io",
+};
+
+describe("createCheckoutSession", () => {
+  it("returns the url + session id from Stripe", async () => {
+    const { stripe } = stubStripe();
+    const out = await createCheckoutSession(BASE_ARGS, { stripe });
+    expect(out.url).toBe("https://checkout.stripe.com/c/test_123");
+    expect(out.sessionId).toBe("cs_test_session_abc");
+  });
+
+  it("builds a subscription session with 14-day trial and no-card collection", async () => {
+    const { stripe, create } = stubStripe();
+    await createCheckoutSession(BASE_ARGS, { stripe });
+    const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+    expect(params.mode).toBe("subscription");
+    expect(params.payment_method_collection).toBe("if_required");
+    expect(params.subscription_data?.trial_period_days).toBe(14);
+    expect(params.customer_email).toBe("founder@example.com");
+    expect(params.line_items?.[0]?.price).toBe("price_test_monthly");
+    expect(params.line_items?.[0]?.quantity).toBe(1);
+  });
+
+  it("threads audit_run_id into subscription metadata + client_reference_id", async () => {
+    const { stripe, create } = stubStripe();
+    await createCheckoutSession(
+      { ...BASE_ARGS, auditRunId: "11111111-2222-3333-4444-555555555555" },
+      { stripe },
+    );
+    const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+    expect(params.client_reference_id).toBe(
+      "audit_run:11111111-2222-3333-4444-555555555555",
+    );
+    expect(params.subscription_data?.metadata?.["audit_run_id"]).toBe(
+      "11111111-2222-3333-4444-555555555555",
+    );
+  });
+
+  it("omits audit_run binding when not provided", async () => {
+    const { stripe, create } = stubStripe();
+    await createCheckoutSession(BASE_ARGS, { stripe });
+    const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+    expect(params.client_reference_id).toBeUndefined();
+    expect(params.subscription_data?.metadata).toBeUndefined();
+  });
+
+  it("builds success/cancel URLs against the origin", async () => {
+    const { stripe, create } = stubStripe();
+    await createCheckoutSession(BASE_ARGS, { stripe });
+    const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+    expect(params.success_url).toBe(
+      "https://driftcheck.io/account?welcome=1&session_id={CHECKOUT_SESSION_ID}",
+    );
+    expect(params.cancel_url).toBe("https://driftcheck.io/upgrade?canceled=1");
+  });
+
+  it("throws if Stripe returns no URL", async () => {
+    const { stripe } = stubStripe(null);
+    await expect(
+      createCheckoutSession(BASE_ARGS, { stripe }),
+    ).rejects.toThrow(/no URL/i);
+  });
+});

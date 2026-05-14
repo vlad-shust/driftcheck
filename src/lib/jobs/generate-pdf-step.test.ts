@@ -18,6 +18,7 @@ const baseArgs = {
   findingsCount: 0,
   totalLeakageCents: 0,
   partialErrors: null as string[] | null,
+  upgradeUrl: "https://driftcheck.io/upgrade",
 };
 
 describe("generateAndStorePdf", () => {

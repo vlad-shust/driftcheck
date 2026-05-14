@@ -52,6 +52,7 @@ describe("generateAuditPdf", () => {
         findingsCount: 0,
         totalLeakageCents: 0,
         partialErrors: null,
+        upgradeUrl: "https://driftcheck.io/upgrade",
       },
       { launchBrowser },
     );
@@ -98,6 +99,7 @@ describe("generateAuditPdf", () => {
           findingsCount: 0,
           totalLeakageCents: 0,
           partialErrors: null,
+          upgradeUrl: "https://driftcheck.io/upgrade",
         },
         { launchBrowser },
       ),
@@ -122,6 +124,7 @@ describe("generateAuditPdf", () => {
           findingsCount: 0,
           totalLeakageCents: 0,
           partialErrors: null,
+          upgradeUrl: "https://driftcheck.io/upgrade",
         },
         { launchBrowser },
       ),

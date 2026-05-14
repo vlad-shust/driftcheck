@@ -19,6 +19,7 @@ export type StripeCustomerId = Brand<string, "StripeCustomerId">;
 export type StripeSubscriptionId = Brand<string, "StripeSubscriptionId">;
 export type StripeAccountId = Brand<string, "StripeAccountId">;
 export type StripeEventId = Brand<string, "StripeEventId">;
+export type StripeBillingEventId = Brand<string, "StripeBillingEventId">;
 export type PriceId = Brand<string, "PriceId">;
 export type ProductId = Brand<string, "ProductId">;
 export type WebhookEndpointId = Brand<string, "WebhookEndpointId">;
@@ -39,6 +40,8 @@ export const StripeSubscriptionId = (s: string): StripeSubscriptionId =>
 export const StripeAccountId = (s: string): StripeAccountId =>
   s as StripeAccountId;
 export const StripeEventId = (s: string): StripeEventId => s as StripeEventId;
+export const StripeBillingEventId = (s: string): StripeBillingEventId =>
+  s as StripeBillingEventId;
 export const PriceId = (s: string): PriceId => s as PriceId;
 export const ProductId = (s: string): ProductId => s as ProductId;
 export const WebhookEndpointId = (s: string): WebhookEndpointId =>

@@ -1,0 +1,216 @@
+// src/app/account/account-data.ts
+//
+// Pure loader for the /account snapshot. One round-trip-per-field DB
+// reads — Phase 1 doesn't have enough rows to justify a JOIN sprawl, and
+// each query is itself indexed (workspace_id, then a small ORDER BY).
+//
+// Stub-workspace safe: a workspace that paid before running an audit has
+// no audit row + no findings; this returns sensible nulls so the page
+// can render a "run your first audit" prompt instead of a blank slate.
+
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { getDb } from "@/lib/db/client";
+import {
+  auditRuns,
+  audits,
+  driftFindings,
+  monitorJobs,
+  subscriptions,
+  workspaces,
+  type DriftFinding,
+  type MonitorJob,
+  type Subscription,
+  type Workspace,
+} from "@/lib/db/schema";
+import {
+  AuditId,
+  AuditRunId,
+  WorkspaceId,
+  type UserId,
+} from "@/lib/types/brand";
+
+export interface AccountSnapshot {
+  workspace: Workspace;
+  subscription: Subscription | null;
+  hasAudit: boolean;
+  /** Most recent successful monitor scan, if any. */
+  lastMonitorJob: MonitorJob | null;
+  /** Next nightly tick from `now`. Cron is `0 6 * * *` UTC. */
+  nextScanAt: Date;
+  /** AuditRunId of the most recent successful run — V1 free audit or cron. */
+  latestAuditRunId: AuditRunId | null;
+  /** Top 5 unack'd, undismissed findings, severity DESC then createdAt DESC. */
+  topFindings: DriftFinding[];
+}
+
+export interface AccountDataDeps {
+  getWorkspace: (userId: UserId) => Promise<Workspace | null>;
+  getSubscription: (workspaceId: WorkspaceId) => Promise<Subscription | null>;
+  getLatestAuditId: (workspaceId: WorkspaceId) => Promise<AuditId | null>;
+  getLastMonitorJob: (
+    workspaceId: WorkspaceId,
+  ) => Promise<MonitorJob | null>;
+  getLatestCompletedRunId: (
+    workspaceId: WorkspaceId,
+  ) => Promise<AuditRunId | null>;
+  getTopFindings: (
+    workspaceId: WorkspaceId,
+    limit: number,
+  ) => Promise<DriftFinding[]>;
+}
+
+export class NoWorkspaceError extends Error {
+  constructor() {
+    super("no workspace for user");
+    this.name = "NoWorkspaceError";
+  }
+}
+
+const TOP_FINDINGS_LIMIT = 5;
+
+export function nextNightlyTickFrom(now: Date): Date {
+  const next = new Date(
+    Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate(),
+      6,
+      0,
+      0,
+      0,
+    ),
+  );
+  if (next.getTime() <= now.getTime()) {
+    next.setUTCDate(next.getUTCDate() + 1);
+  }
+  return next;
+}
+
+export async function loadAccountSnapshot(
+  userId: UserId,
+  deps: AccountDataDeps,
+  now: Date = new Date(),
+): Promise<AccountSnapshot> {
+  const workspace = await deps.getWorkspace(userId);
+  if (!workspace) throw new NoWorkspaceError();
+  const workspaceId = WorkspaceId(workspace.id);
+
+  const [subscription, latestAuditId, lastMonitorJob, latestRunId] =
+    await Promise.all([
+      deps.getSubscription(workspaceId),
+      deps.getLatestAuditId(workspaceId),
+      deps.getLastMonitorJob(workspaceId),
+      deps.getLatestCompletedRunId(workspaceId),
+    ]);
+
+  const topFindings = latestAuditId
+    ? await deps.getTopFindings(workspaceId, TOP_FINDINGS_LIMIT)
+    : [];
+
+  return {
+    workspace,
+    subscription,
+    hasAudit: latestAuditId !== null,
+    lastMonitorJob,
+    nextScanAt: nextNightlyTickFrom(now),
+    latestAuditRunId: latestRunId,
+    topFindings,
+  };
+}
+
+/** Drizzle-backed defaults. Page imports these; tests pass mocks. */
+export function defaultAccountDataDeps(): AccountDataDeps {
+  return {
+    getWorkspace: async (userId) => {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(workspaces)
+        .where(
+          and(eq(workspaces.ownerUserId, userId), isNull(workspaces.deletedAt)),
+        )
+        .orderBy(desc(workspaces.createdAt))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    getSubscription: async (workspaceId) => {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(subscriptions)
+        .where(eq(subscriptions.workspaceId, workspaceId))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    getLatestAuditId: async (workspaceId) => {
+      const db = getDb();
+      const rows = await db
+        .select({ id: audits.id })
+        .from(audits)
+        .where(eq(audits.workspaceId, workspaceId))
+        .orderBy(desc(audits.createdAt))
+        .limit(1);
+      const r = rows[0];
+      return r ? AuditId(r.id) : null;
+    },
+    getLastMonitorJob: async (workspaceId) => {
+      const db = getDb();
+      const rows = await db
+        .select()
+        .from(monitorJobs)
+        .where(
+          and(
+            eq(monitorJobs.workspaceId, workspaceId),
+            eq(monitorJobs.kind, "nightly_full_scan"),
+          ),
+        )
+        .orderBy(desc(monitorJobs.createdAt))
+        .limit(1);
+      return rows[0] ?? null;
+    },
+    getLatestCompletedRunId: async (workspaceId) => {
+      const db = getDb();
+      const rows = await db
+        .select({ id: auditRuns.id })
+        .from(auditRuns)
+        .innerJoin(audits, eq(audits.id, auditRuns.auditId))
+        .where(
+          and(
+            eq(audits.workspaceId, workspaceId),
+            eq(auditRuns.status, "completed"),
+          ),
+        )
+        .orderBy(desc(auditRuns.createdAt))
+        .limit(1);
+      const r = rows[0];
+      return r ? AuditRunId(r.id) : null;
+    },
+    getTopFindings: async (workspaceId, limit) => {
+      const db = getDb();
+      // severity ordered numerically (critical>high>medium>low). CASE is
+      // index-friendly enough at our row counts; if the findings table
+      // grows we add a `severity_rank smallint` column.
+      return db
+        .select()
+        .from(driftFindings)
+        .where(
+          and(
+            eq(driftFindings.workspaceId, workspaceId),
+            isNull(driftFindings.acknowledgedAt),
+            isNull(driftFindings.dismissedAt),
+          ),
+        )
+        .orderBy(
+          sql`CASE ${driftFindings.severity}
+                WHEN 'critical' THEN 4
+                WHEN 'high' THEN 3
+                WHEN 'medium' THEN 2
+                WHEN 'low' THEN 1
+                ELSE 0
+              END DESC`,
+          desc(driftFindings.createdAt),
+        )
+        .limit(limit);
+    },
+  };
+}

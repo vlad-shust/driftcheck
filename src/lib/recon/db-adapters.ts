@@ -36,6 +36,8 @@ import { parseCsv } from "@/lib/csv/parser";
 export async function loadAuditRunForPdf(auditRunId: AuditRunId): Promise<{
   workspaceId: ReturnType<typeof toWorkspaceId>;
   workspaceDisplayName: string | null;
+  /** Owner-user email — threaded into the PDF CTA upgrade URL (Spec 7). */
+  ownerEmail: string;
   stripeAccountIdLast4: string;
   csvProvided: boolean;
   findings: Finding[];
@@ -50,6 +52,7 @@ export async function loadAuditRunForPdf(auditRunId: AuditRunId): Promise<{
     .select({
       workspaceId: workspaces.id,
       workspaceDisplayName: workspaces.displayName,
+      ownerEmail: users.email,
       stripeAccountId: workspaces.stripeAccountId,
       csvBlobRef: audits.csvBlobRef,
       findingsCount: auditRuns.findingsCount,
@@ -60,6 +63,7 @@ export async function loadAuditRunForPdf(auditRunId: AuditRunId): Promise<{
     .from(auditRuns)
     .innerJoin(audits, eq(audits.id, auditRuns.auditId))
     .innerJoin(workspaces, eq(workspaces.id, audits.workspaceId))
+    .innerJoin(users, eq(users.id, workspaces.ownerUserId))
     .where(eq(auditRuns.id, auditRunId))
     .limit(1);
   const row = rows[0];
@@ -88,6 +92,7 @@ export async function loadAuditRunForPdf(auditRunId: AuditRunId): Promise<{
   return {
     workspaceId: toWorkspaceId(row.workspaceId),
     workspaceDisplayName: row.workspaceDisplayName,
+    ownerEmail: row.ownerEmail,
     stripeAccountIdLast4: acct.slice(-4) || "????",
     csvProvided: row.csvBlobRef !== null,
     findings,
@@ -142,6 +147,30 @@ export async function loadAuditRunForEmail(auditRunId: AuditRunId): Promise<{
     stripeAccountIdLast4: acct.slice(-4) || "????",
     pdfBlobRef: row.pdfBlobRef,
   };
+}
+
+/**
+ * Owner-email lookup keyed by audit_run id. Used by the /upgrade Server
+ * Action to enforce that the email reaching Stripe Checkout is the one
+ * we stamped on the audit, regardless of what the form posted. Closes
+ * the client-side-readonly bypass identified by the Spec 7 review.
+ *
+ * Returns null when the audit_run id doesn't exist (caller falls back to
+ * the form-posted email + logs the discrepancy).
+ */
+export async function getAuditRunOwnerEmail(
+  auditRunId: AuditRunId,
+): Promise<string | null> {
+  const db = getDb();
+  const rows = await db
+    .select({ email: users.email })
+    .from(auditRuns)
+    .innerJoin(audits, eq(audits.id, auditRuns.auditId))
+    .innerJoin(workspaces, eq(workspaces.id, audits.workspaceId))
+    .innerJoin(users, eq(users.id, workspaces.ownerUserId))
+    .where(eq(auditRuns.id, auditRunId))
+    .limit(1);
+  return rows[0]?.email ?? null;
 }
 
 export async function loadContext(auditRunId: AuditRunId): Promise<{

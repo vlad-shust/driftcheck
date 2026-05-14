@@ -49,6 +49,18 @@ export interface AuditReportProps {
   findingsCount: number;
   totalLeakageCents: number;
   partialErrors: readonly string[] | null;
+  /**
+   * Deep-link target for the CTA on the last page. Caller builds it via
+   * `buildUpgradeUrl({ email, auditRunId })` so the user lands on /upgrade
+   * with their email pre-filled and the originating audit_run threaded
+   * into Stripe's `client_reference_id` (Spec 3 webhook reads it). For
+   * the "no context" case (preview scripts, system tests), pass
+   * `buildUpgradeUrl({})` — it returns the bare `/upgrade` URL.
+   *
+   * Required — symmetric with `AuditReadyEmailProps.upgradeUrl` so the
+   * two surfaces can't drift on default behavior.
+   */
+  upgradeUrl: string;
 }
 
 export function AuditReport(props: AuditReportProps): React.ReactNode {
@@ -90,7 +102,7 @@ export function AuditReport(props: AuditReportProps): React.ReactNode {
           truncated={truncated}
           totalCount={sortedFindings.length}
         />
-        <CtaPage />
+        <CtaPage upgradeUrl={props.upgradeUrl} />
         <Footer scanAt={props.scanAt} />
       </body>
     </html>
@@ -461,7 +473,7 @@ function SeverityBadge({ severity }: { severity: Severity }): React.ReactNode {
 
 // ─── CTA page ────────────────────────────────────────────────────────────────
 
-function CtaPage(): React.ReactNode {
+function CtaPage({ upgradeUrl }: { upgradeUrl: string }): React.ReactNode {
   return (
     <section className="page cta-page">
       <div className="cta-card">
@@ -470,14 +482,14 @@ function CtaPage(): React.ReactNode {
         </h2>
         <ul className="cta-value">
           <li>Nightly scans of the same 7 detectors.</li>
-          <li>Slack alerts when new findings show up.</li>
-          <li>Acknowledged &amp; dismissed state survives across runs.</li>
+          <li>Email digest when new findings show up.</li>
+          <li>14-day free trial. No card required to start.</li>
         </ul>
         <p className="cta-price">
           <strong>$29/month</strong>, cancel anytime, no long-term contract.
         </p>
-        <a className="cta-button" href={`${BRAND_URL}/monitor`}>
-          Start the monitor &rarr;
+        <a className="cta-button" href={upgradeUrl}>
+          Start the trial &rarr;
         </a>
         <p className="cta-footer">
           or just re-run the audit anytime &mdash; it stays free.

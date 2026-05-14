@@ -18,4 +18,14 @@ export interface AuditRunRequestedEvent {
   };
 }
 
+/** Fan-out target of the nightly monitor cron — one event per eligible
+ *  workspace. Idempotency is enforced by the per-day Inngest event id
+ *  (`monitor-nightly-<workspaceId>-<YYYY-MM-DD>`). */
+export interface MonitorScanRequestedEvent {
+  name: "monitor.scan.requested";
+  data: {
+    workspaceId: WorkspaceId;
+  };
+}
+
 export const inngest = new Inngest({ id: "driftcheck" });

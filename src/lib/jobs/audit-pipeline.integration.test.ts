@@ -95,6 +95,7 @@ describe("Audit pipeline — recon → pdf → email integration contract", () =
         findingsCount: 2,
         totalLeakageCents: 12_800,
         partialErrors: null,
+        upgradeUrl: "https://driftcheck.io/upgrade",
       },
       { generate, upload, persist: persistPdf },
     );
@@ -168,6 +169,7 @@ describe("Audit pipeline — recon → pdf → email integration contract", () =
         findingsCount: 2,
         totalLeakageCents: 0,
         partialErrors: null,
+        upgradeUrl: "https://driftcheck.io/upgrade",
       },
       { generate, upload, persist: persistPdf },
     );
@@ -224,6 +226,7 @@ describe("Audit pipeline — recon → pdf → email integration contract", () =
         findingsCount: 0,
         totalLeakageCents: 0,
         partialErrors: null,
+        upgradeUrl: "https://driftcheck.io/upgrade",
       },
       { generate, upload, persist: persistPdf },
     );
@@ -289,6 +292,7 @@ describe("Audit pipeline — recon → pdf → email integration contract", () =
       findingsCount: 2,
       totalLeakageCents: 12_800,
       partialErrors: null,
+      upgradeUrl: "https://driftcheck.io/upgrade",
     };
 
     const firstAttempt = await generateAndStorePdf(args, {

@@ -1,0 +1,395 @@
+// src/lib/billing/webhook.ts
+//
+// Stripe billing webhook handler (Driftcheck's own merchant account).
+// Dispatches on event type after signature verification (done at the
+// route boundary) and event-ID-based idempotency (done here against the
+// `stripe_billing_events` table from Spec 1).
+//
+// Events handled:
+//   - checkout.session.completed     → bind workspace, upsert sub, plan→monitor
+//   - customer.subscription.updated  → update status / periods / cancel flag
+//   - customer.subscription.created  → same upsert path as `.updated`
+//   - customer.subscription.deleted  → status=canceled, plan→free_audit
+//   - invoice.payment_failed         → log only (Stripe handles dunning)
+//   - everything else                → "ignored" result, no DB write
+//
+// On any handler exception, returns `{ kind: "error" }`. The route maps
+// that to a 500 so Stripe retries with exponential backoff.
+
+import { and, eq } from "drizzle-orm";
+import type Stripe from "stripe";
+import { getDb } from "@/lib/db/client";
+import {
+  stripeBillingEvents,
+  subscriptions,
+  workspaces,
+  type Subscription,
+} from "@/lib/db/schema";
+import {
+  PriceId,
+  StripeCustomerId,
+  StripeSubscriptionId,
+  StripeEventId,
+  WorkspaceId,
+  type WorkspacePlan,
+} from "@/lib/types/brand";
+import { loggerSafe, scrubString } from "@/lib/log/safe";
+import {
+  bindWorkspaceForCheckout,
+  defaultBindingDeps,
+  type BindWorkspaceDeps,
+} from "./workspace-binding";
+
+export type SubscriptionStatus = Subscription["status"];
+
+export interface UpsertSubscriptionArgs {
+  workspaceId: WorkspaceId;
+  stripeCustomerId: StripeCustomerId;
+  stripeSubscriptionId: StripeSubscriptionId;
+  status: SubscriptionStatus;
+  currentPeriodEnd: Date | null;
+  trialEnd: Date | null;
+  priceId: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export interface UpdateSubscriptionByStripeIdArgs {
+  stripeSubscriptionId: StripeSubscriptionId;
+  status: SubscriptionStatus;
+  currentPeriodEnd: Date | null;
+  trialEnd: Date | null;
+  priceId: string | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export interface WebhookDeps {
+  /** Returns true if this event_id was newly claimed; false if already seen. */
+  tryClaimEvent: (
+    eventId: StripeEventId,
+    eventType: string,
+    payload: unknown,
+  ) => Promise<boolean>;
+  markEventProcessed: (eventId: StripeEventId) => Promise<void>;
+  bindingDeps: BindWorkspaceDeps;
+  upsertSubscription: (args: UpsertSubscriptionArgs) => Promise<void>;
+  updateSubscriptionByStripeId: (
+    args: UpdateSubscriptionByStripeIdArgs,
+  ) => Promise<{ workspaceId: WorkspaceId | null }>;
+  setWorkspacePlan: (
+    workspaceId: WorkspaceId,
+    plan: WorkspacePlan,
+  ) => Promise<void>;
+}
+
+export type WebhookResult =
+  | { kind: "duplicate" }
+  | { kind: "ignored"; eventType: string }
+  | {
+      kind: "processed";
+      eventType: string;
+      details: Record<string, string | number | boolean>;
+    }
+  | { kind: "error"; eventType: string; message: string };
+
+const TRIAL_DAYS = 14;
+
+function stripeStatusToOurs(s: Stripe.Subscription.Status): SubscriptionStatus {
+  // Direct mapping — our enum matches Stripe's set (widened in 0003).
+  return s as SubscriptionStatus;
+}
+
+function epochToDate(seconds: number | null | undefined): Date | null {
+  if (!seconds) return null;
+  return new Date(seconds * 1000);
+}
+
+function priceIdFromSubscription(
+  sub: Stripe.Subscription,
+): string | null {
+  const item = sub.items.data[0];
+  if (!item) return null;
+  const p = item.price;
+  return typeof p === "string" ? p : (p?.id ?? null);
+}
+
+function asString(v: string | { id: string } | null | undefined): string | null {
+  if (!v) return null;
+  return typeof v === "string" ? v : v.id;
+}
+
+// `current_period_end` lives on the first subscription item in Stripe's
+// newer schema (older events sometimes still report it at the sub level).
+// We probe both shapes so the handler is resilient to API version drift.
+function currentPeriodEndFromSubscription(
+  sub: Stripe.Subscription,
+): Date | null {
+  const sLevel = (sub as unknown as { current_period_end?: number })
+    .current_period_end;
+  if (typeof sLevel === "number") return epochToDate(sLevel);
+  const iLevel = (sub.items.data[0] as unknown as { current_period_end?: number } | undefined)
+    ?.current_period_end;
+  return epochToDate(iLevel);
+}
+
+export async function handleBillingWebhook(
+  event: Stripe.Event,
+  deps: WebhookDeps,
+): Promise<WebhookResult> {
+  const eventId = StripeEventId(event.id);
+  const eventType = event.type;
+
+  let claimed: boolean;
+  try {
+    claimed = await deps.tryClaimEvent(eventId, eventType, event);
+  } catch (err) {
+    return {
+      kind: "error",
+      eventType,
+      message: scrubString(err instanceof Error ? err.message : String(err)),
+    };
+  }
+  if (!claimed) return { kind: "duplicate" };
+
+  try {
+    const result = await dispatch(event, deps);
+    if (result.kind === "processed" || result.kind === "ignored") {
+      await deps.markEventProcessed(eventId);
+    }
+    return result;
+  } catch (err) {
+    // Handler exception. processed_at stays NULL so a retry sweep (V1.5)
+    // or Stripe's own redelivery picks it up. Return error → route returns
+    // 500 → Stripe retries.
+    return {
+      kind: "error",
+      eventType,
+      message: scrubString(err instanceof Error ? err.message : String(err)),
+    };
+  }
+}
+
+async function dispatch(
+  event: Stripe.Event,
+  deps: WebhookDeps,
+): Promise<WebhookResult> {
+  switch (event.type) {
+    case "checkout.session.completed":
+      return handleCheckoutCompleted(
+        event.data.object as Stripe.Checkout.Session,
+        deps,
+      );
+    case "customer.subscription.created":
+    case "customer.subscription.updated":
+      return handleSubscriptionUpdated(
+        event.data.object as Stripe.Subscription,
+        event.type,
+        deps,
+      );
+    case "customer.subscription.deleted":
+      return handleSubscriptionDeleted(
+        event.data.object as Stripe.Subscription,
+        deps,
+      );
+    case "invoice.payment_failed":
+      // V1: log only. Stripe drives the dunning sequence; Spec 5 digest
+      // surfaces "your card was declined — update via portal".
+      // eslint-disable-next-line no-console
+      console.warn(
+        "[billing] invoice.payment_failed (no-op in V1)",
+        loggerSafe({ eventId: event.id }),
+      );
+      return { kind: "ignored", eventType: event.type };
+    default:
+      return { kind: "ignored", eventType: event.type };
+  }
+}
+
+async function handleCheckoutCompleted(
+  session: Stripe.Checkout.Session,
+  deps: WebhookDeps,
+): Promise<WebhookResult> {
+  const email = session.customer_details?.email?.toLowerCase();
+  const customerId = asString(session.customer);
+  const subscriptionId = asString(session.subscription);
+
+  if (!email || !customerId || !subscriptionId) {
+    return {
+      kind: "error",
+      eventType: "checkout.session.completed",
+      message: `missing required fields (email=${!!email}, customer=${!!customerId}, subscription=${!!subscriptionId})`,
+    };
+  }
+
+  const binding = await bindWorkspaceForCheckout(
+    {
+      email,
+      clientReferenceId: session.client_reference_id ?? null,
+    },
+    deps.bindingDeps,
+  );
+
+  const trialEnd = new Date(Date.now() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+
+  await deps.upsertSubscription({
+    workspaceId: binding.workspaceId,
+    stripeCustomerId: StripeCustomerId(customerId),
+    stripeSubscriptionId: StripeSubscriptionId(subscriptionId),
+    // Optimistic — subsequent customer.subscription.created/updated event
+    // will refine to Stripe's actual status (`trialing`, or `active` if
+    // the line item had no trial).
+    status: "trialing",
+    currentPeriodEnd: null,
+    trialEnd,
+    priceId: null,
+    cancelAtPeriodEnd: false,
+  });
+
+  await deps.setWorkspacePlan(binding.workspaceId, "monitor");
+
+  return {
+    kind: "processed",
+    eventType: "checkout.session.completed",
+    details: {
+      workspaceId: binding.workspaceId,
+      via: binding.via,
+    },
+  };
+}
+
+async function handleSubscriptionUpdated(
+  sub: Stripe.Subscription,
+  eventType: string,
+  deps: WebhookDeps,
+): Promise<WebhookResult> {
+  const result = await deps.updateSubscriptionByStripeId({
+    stripeSubscriptionId: StripeSubscriptionId(sub.id),
+    status: stripeStatusToOurs(sub.status),
+    currentPeriodEnd: currentPeriodEndFromSubscription(sub),
+    trialEnd: epochToDate(sub.trial_end),
+    priceId: priceIdFromSubscription(sub),
+    cancelAtPeriodEnd: sub.cancel_at_period_end === true,
+  });
+  if (!result.workspaceId) {
+    // No subscription row yet — checkout.session.completed hasn't been
+    // processed (out-of-order delivery). Skip with a log; Stripe will
+    // re-deliver this event later, by which time the row should exist.
+    // eslint-disable-next-line no-console
+    console.warn(
+      "[billing] subscription update before checkout — deferred",
+      loggerSafe({ stripeSubscriptionId: sub.id, eventType }),
+    );
+    return { kind: "ignored", eventType };
+  }
+  return {
+    kind: "processed",
+    eventType,
+    details: { status: sub.status, workspaceId: result.workspaceId },
+  };
+}
+
+async function handleSubscriptionDeleted(
+  sub: Stripe.Subscription,
+  deps: WebhookDeps,
+): Promise<WebhookResult> {
+  const result = await deps.updateSubscriptionByStripeId({
+    stripeSubscriptionId: StripeSubscriptionId(sub.id),
+    status: "canceled",
+    currentPeriodEnd: currentPeriodEndFromSubscription(sub),
+    trialEnd: epochToDate(sub.trial_end),
+    priceId: priceIdFromSubscription(sub),
+    cancelAtPeriodEnd: true,
+  });
+  if (!result.workspaceId) {
+    return {
+      kind: "ignored",
+      eventType: "customer.subscription.deleted",
+    };
+  }
+  await deps.setWorkspacePlan(result.workspaceId, "free_audit");
+  return {
+    kind: "processed",
+    eventType: "customer.subscription.deleted",
+    details: { workspaceId: result.workspaceId },
+  };
+}
+
+/** Default drizzle-backed deps. Webhook route wires these in. */
+export function defaultWebhookDeps(): WebhookDeps {
+  return {
+    tryClaimEvent: async (eventId, eventType, payload) => {
+      const db = getDb();
+      const rows = await db
+        .insert(stripeBillingEvents)
+        .values({
+          stripeEventId: eventId,
+          eventType,
+          payload,
+        })
+        .onConflictDoNothing({ target: stripeBillingEvents.stripeEventId })
+        .returning({ id: stripeBillingEvents.id });
+      return rows.length > 0;
+    },
+    markEventProcessed: async (eventId) => {
+      const db = getDb();
+      await db
+        .update(stripeBillingEvents)
+        .set({ processedAt: new Date() })
+        .where(eq(stripeBillingEvents.stripeEventId, eventId));
+    },
+    bindingDeps: defaultBindingDeps(),
+    upsertSubscription: async (args) => {
+      const db = getDb();
+      const priceIdBranded = args.priceId ? PriceId(args.priceId) : null;
+      await db
+        .insert(subscriptions)
+        .values({
+          workspaceId: args.workspaceId,
+          stripeCustomerId: args.stripeCustomerId,
+          stripeSubscriptionId: args.stripeSubscriptionId,
+          status: args.status,
+          currentPeriodEnd: args.currentPeriodEnd,
+          trialEnd: args.trialEnd,
+          priceId: priceIdBranded,
+          cancelAtPeriodEnd: args.cancelAtPeriodEnd,
+        })
+        .onConflictDoUpdate({
+          target: subscriptions.workspaceId,
+          set: {
+            stripeCustomerId: args.stripeCustomerId,
+            stripeSubscriptionId: args.stripeSubscriptionId,
+            status: args.status,
+            currentPeriodEnd: args.currentPeriodEnd,
+            trialEnd: args.trialEnd,
+            priceId: priceIdBranded,
+            cancelAtPeriodEnd: args.cancelAtPeriodEnd,
+          },
+        });
+    },
+    updateSubscriptionByStripeId: async (args) => {
+      const db = getDb();
+      const priceIdBranded = args.priceId ? PriceId(args.priceId) : null;
+      const rows = await db
+        .update(subscriptions)
+        .set({
+          status: args.status,
+          currentPeriodEnd: args.currentPeriodEnd,
+          trialEnd: args.trialEnd,
+          priceId: priceIdBranded,
+          cancelAtPeriodEnd: args.cancelAtPeriodEnd,
+        })
+        .where(
+          eq(subscriptions.stripeSubscriptionId, args.stripeSubscriptionId),
+        )
+        .returning({ workspaceId: subscriptions.workspaceId });
+      const r = rows[0];
+      return { workspaceId: r ? WorkspaceId(r.workspaceId) : null };
+    },
+    setWorkspacePlan: async (workspaceId, plan) => {
+      const db = getDb();
+      await db
+        .update(workspaces)
+        .set({ plan })
+        .where(and(eq(workspaces.id, workspaceId)));
+    },
+  };
+}
