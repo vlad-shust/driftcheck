@@ -110,16 +110,68 @@ full-chain CSV pipeline (golden findings), 10MB CSV perf canary (5s cap),
 8. **Total leakage rollup:** group by `stripeObjectId`, take max impact per
    group. D2 endpoint findings keep simple Σ.
 
-## What's left for V1.5
+## V1.5 status (2026-05-14)
 
-### Product
+**Code shipped to main** (commit `90fd6a8`): Stripe Checkout billing,
+post-checkout `/account` dashboard, nightly `monitor.tick.nightly` cron
++ digest email, cookie session via `lib/auth/{session,identity}.ts`,
+workspace binding for one-user/multi-workspace cases.
+
+**Manual steps before `/upgrade` works in prod** (in order):
+
+1. **Apply migrations** to Supabase (session pooler URL):
+   ```bash
+   DRIZZLE_DATABASE_URL=postgres://...:5432/... npm run db:push
+   ```
+   `0003_billing_foundation.sql` widens `subscription_status`, adds
+   `cancel_at_period_end`, creates `stripe_billing_events`.
+   `0004_monitor_job_digest_sent_at.sql` adds the digest-idempotency
+   column on `monitor_jobs`.
+
+2. **Stripe Dashboard setup** (test mode first, then live):
+   - Products → New product "Driftcheck Monitor"
+   - Add recurring price: $29/mo, USD. Copy the `price_…` id.
+   - Developers → Webhooks → Add endpoint
+     `https://driftcheck.io/api/billing/webhook`. Subscribe to:
+     `checkout.session.completed`, `customer.subscription.{created,
+     updated,deleted}`, `invoice.payment_failed`. Copy the `whsec_…`
+     signing secret.
+
+3. **Vercel env vars** (Production env, redeploy after):
+   - `STRIPE_PRICE_ID_MONTHLY=price_…`
+   - `STRIPE_WEBHOOK_SECRET=whsec_…`
+   - `STRIPE_SECRET_KEY` (already exists for free-audit Stripe reads)
+   - `SESSION_COOKIE_SECRET` — 32+ byte random string (generate with
+     `npm run gen-session-secret`)
+
+4. **End-to-end smoke** (test mode):
+   1. Run a free audit → grab the audit_run UUID from the PDF/email
+      CTA URL
+   2. Visit `/upgrade?audit_run=<uuid>&email=<owner>` → email locked
+      → Start trial → Stripe-hosted Checkout
+   3. Complete with test card `4242 4242 4242 4242` → success URL
+      redirects to `/account?welcome=1&session_id=…`
+   4. `/account` renders with `trialing` status + Customer Portal link
+   5. Cancel via portal → webhook fires → DB row updates to
+      `canceled` → `/account` reflects
+   6. Confirm `stripe_billing_events` has rows for each event (no
+      duplicates if Stripe re-delivers)
+
+**Carry-overs / known risks:**
+- **H3 workspace-upsert auth-rotation** still deferred. Session_id has
+  a ~24h bearer window. Land magic-link verification as V1.5.1 before
+  scaling monitor enrollment.
+- **CSV re-upload on /account** mirrors the free-audit intake; the
+  redo runs the same encrypt → upload → recon path.
+- **Hourly delta scans** mentioned in the original V1.5 scope are
+  deferred; current cron is once per UTC day at 06:00.
+
+### Product still TODO
 - **D8 metered-usage drift** detector (deferred from V1).
-- **Magic-link email verification** before audit run — closes the
-  unverified-email spam vector (medium risk in pre-launch CSO audit).
+- **Magic-link email verification** (H3) before workspace mutation.
 - **Dashboard with ack/dismiss** per finding. Survives re-scans via the H4
   dedupe key already in place.
-- **$29/mo continuous monitor** — hourly delta scans + nightly full reconcile
-  + Slack/email digests. 14-day trial. Stripe Checkout for billing.
+- **Hourly delta scans** for the monitor (currently nightly only).
 - **Custom-domain support** so customers don't have to send their own audit
   emails from `audits@driftcheck.io`.
 
