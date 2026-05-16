@@ -81,7 +81,7 @@ describe("createCheckoutSession", () => {
     await createCheckoutSession(BASE_ARGS, { stripe });
     const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
     expect(params.success_url).toBe(
-      "https://driftcheck.io/account?welcome=1&session_id={CHECKOUT_SESSION_ID}",
+      "https://driftcheck.io/api/billing/redeem-success?welcome=1&session_id={CHECKOUT_SESSION_ID}",
     );
     expect(params.cancel_url).toBe("https://driftcheck.io/upgrade?canceled=1");
   });

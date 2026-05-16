@@ -1,18 +1,14 @@
 // src/app/account/page.tsx
 //
-// /account — the post-checkout landing page. Two entry paths:
+// /account — the post-checkout landing page. Entry paths:
 //
-//  1. From Stripe Checkout success URL: `/account?welcome=1&session_id=cs_…`.
-//     `session_id` is one-time-redeemed against the Stripe API to learn the
-//     paying email, the user row is looked up, the session cookie is set,
-//     and the URL is rewritten to clean `/account?welcome=1` so a refresh
-//     doesn't replay the redemption (and so the bearer-leak window is
-//     bounded by the redirect itself).
+//  1. From Stripe Checkout: the success_url is /api/billing/redeem-success
+//     (Route Handler), which redeems session_id, sets the session cookie,
+//     and 302s here with ?welcome=1 already authenticated.
 //
 //  2. Direct visit with a valid cookie: render the snapshot.
 //
-// No-auth, no-session_id visitors are bounced to /upgrade. Magic-link
-// sign-in is a V1.5 affordance.
+// No-auth visitors are bounced to /upgrade. Magic-link sign-in is V1.5.1.
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -24,8 +20,6 @@ import {
   SUPPORT_EMAIL,
 } from "@/lib/brand";
 import { getCurrentUser } from "@/lib/auth/identity";
-import { setSessionCookie } from "@/lib/auth/session";
-import { redeemCheckoutSession } from "@/lib/billing/redeem-session";
 import {
   defaultAccountDataDeps,
   loadAccountSnapshot,
@@ -39,7 +33,6 @@ import {
 import type { DriftFinding, Subscription } from "@/lib/db/schema";
 
 type SearchParams = Promise<{
-  session_id?: string;
   welcome?: string;
   reuploaded?: string;
   error?: string;
@@ -88,28 +81,10 @@ export default async function AccountPage({
 }): Promise<React.ReactNode> {
   const sp = await searchParams;
 
-  // ── 1. session_id redemption ────────────────────────────────────────────
-  if (sp.session_id) {
-    const result = await redeemCheckoutSession({ sessionId: sp.session_id });
-    if (result.kind === "ok") {
-      await setSessionCookie(result.userId);
-      const keepWelcome = sp.welcome === "1" ? "?welcome=1" : "";
-      redirect(`/account${keepWelcome}`);
-    }
-    if (result.kind === "user_not_found") {
-      // Structurally unreachable in production — `defaultResolveUserIdByEmail`
-      // upserts, so a non-null user is always returned. This branch only
-      // fires if a test mock returns null. Keep a sane redirect for
-      // belt-and-suspenders. NEVER bounce to /upgrade with checkout_failed
-      // copy — the user already paid Stripe and would double-subscribe on
-      // a retry.
-      redirect(`/account?error=webhook_pending`);
-    }
-    // Any other failure mode (invalid session, Stripe outage, wrong mode).
-    redirect(`/account?error=session_redeem_failed`);
-  }
+  // session_id redemption now lives in /api/billing/redeem-success (Route
+  // Handler) — by the time the browser lands here, the cookie is set.
 
-  // ── 2. require authenticated user ───────────────────────────────────────
+  // ── require authenticated user ──────────────────────────────────────────
   const user = await getCurrentUser();
   if (!user) {
     // No magic-link sign-in yet. Send unauth visitors to /upgrade where

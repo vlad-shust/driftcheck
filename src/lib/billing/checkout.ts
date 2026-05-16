@@ -68,7 +68,10 @@ export async function createCheckoutSession(
       ? { client_reference_id: `audit_run:${args.auditRunId}` }
       : {}),
     allow_promotion_codes: true,
-    success_url: `${args.origin}/account?welcome=1&session_id={CHECKOUT_SESSION_ID}`,
+    // success_url MUST land on a Route Handler, not the /account page —
+    // Next.js 16 forbids `cookies().set()` during Server Component render,
+    // and we need to issue the session cookie before /account loads.
+    success_url: `${args.origin}/api/billing/redeem-success?welcome=1&session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${args.origin}/upgrade?canceled=1`,
   };
 
