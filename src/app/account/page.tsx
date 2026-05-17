@@ -95,23 +95,64 @@ export default async function AccountPage({
   }
 
   // ── 3. load snapshot ────────────────────────────────────────────────────
-  let snapshot;
+  let snapshot: Awaited<ReturnType<typeof loadAccountSnapshot>> | null = null;
+  let noWorkspace = false;
   try {
     snapshot = await loadAccountSnapshot(user.id, defaultAccountDataDeps());
   } catch (err) {
     if (err instanceof NoWorkspaceError) {
-      redirect(`/account?error=no_workspace`);
+      // Right after Checkout the webhook may still be propagating
+      // (checkout.session.completed → bindWorkspaceForCheckout). Render the
+      // "processing" state and let the user refresh — DO NOT redirect, or
+      // we infinite-loop between /account and /account?error=no_workspace
+      // every time the snapshot still throws.
+      noWorkspace = true;
+    } else {
+      throw err;
     }
-    throw err;
   }
 
   const welcome = sp.welcome === "1";
   const reuploaded = sp.reuploaded === "1";
   const errorMsg = sp.error ? ERROR_COPY[sp.error] : undefined;
-  const sub = snapshot.subscription;
-  const job = snapshot.lastMonitorJob;
-  const findings = snapshot.topFindings;
-  const isStub = !snapshot.workspace.stripeKeyEncrypted;
+  const sub = snapshot?.subscription ?? null;
+  const job = snapshot?.lastMonitorJob ?? null;
+  const findings = snapshot?.topFindings ?? [];
+  const isStub = snapshot ? !snapshot.workspace.stripeKeyEncrypted : false;
+
+  // If the workspace doesn't exist yet (webhook race after checkout), short-
+  // circuit the dashboard chrome and show a clear "your trial is starting"
+  // panel that auto-refreshes.
+  if (noWorkspace) {
+    return (
+      <div className="dc-page flex flex-1 flex-col">
+        <main className="dc-container" style={{ paddingTop: 96, paddingBottom: 96 }}>
+          <section className="dc-block">
+            <div className="dc-block__head">
+              <p className="dc-block__eyebrow">§ Setting up</p>
+              <h2 className="dc-block__h2">Your trial is starting…</h2>
+              <p className="dc-block__sub">
+                Stripe is propagating your checkout to {BRAND_NAME}. This
+                usually takes a few seconds. Refresh in a moment.
+              </p>
+              <p className="dc-block__sub">
+                If this page still says &ldquo;starting&rdquo; after a minute,
+                email{" "}
+                <a className="dc-faq__link" href={`mailto:${SUPPORT_EMAIL}`}>
+                  {SUPPORT_EMAIL}
+                </a>{" "}
+                — we&rsquo;ll sort it out.
+              </p>
+            </div>
+          </section>
+        </main>
+      </div>
+    );
+  }
+  if (!snapshot) {
+    // Type narrowing — unreachable given noWorkspace handling above.
+    throw new Error("snapshot missing without NoWorkspaceError");
+  }
 
   return (
     <div className="dc-page flex flex-1 flex-col">
