@@ -103,9 +103,12 @@ export async function redeemCheckoutSession(
   // in Checkout. With `payment_method_collection: 'if_required'` (no-card
   // trials), Stripe may skip that field entirely and only keep the
   // pre-fill `customer_email` from the session params. Fall back to that.
-  const email =
-    session.customer_details?.email?.toLowerCase() ??
-    session.customer_email?.toLowerCase();
+  // Trim defensively before lowercasing — Stripe Checkout occasionally
+  // returns trailing whitespace from the customer's form input, and we
+  // match against the same email canonicalization in workspace-binding.
+  const rawEmail =
+    session.customer_details?.email ?? session.customer_email ?? null;
+  const email = rawEmail?.trim().toLowerCase();
   if (!email) return { kind: "no_email" };
 
   const userId = await (

@@ -38,6 +38,11 @@ type SearchParams = Promise<{
   error?: string;
 }>;
 
+// /account is auth-gated and reads `cookies()` + `searchParams` — Next.js
+// would auto-mark it dynamic, but be explicit so future caching changes
+// (PPR, ISR defaults) can't accidentally serve a stale snapshot.
+export const dynamic = "force-dynamic";
+
 const ERROR_COPY: Record<string, string> = {
   portal_unavailable: `Couldn't open the billing portal. Try again, or email ${SUPPORT_EMAIL}.`,
   no_workspace:

@@ -16,7 +16,7 @@
 // On any handler exception, returns `{ kind: "error" }`. The route maps
 // that to a 500 so Stripe retries with exponential backoff.
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb } from "@/lib/db/client";
 import {
@@ -317,6 +317,15 @@ async function handleSubscriptionDeleted(
 export function defaultWebhookDeps(): WebhookDeps {
   return {
     tryClaimEvent: async (eventId, eventType, payload) => {
+      // CLAIM SEMANTICS: return true if this caller should run the
+      // handler. Two ways the row may already exist:
+      //   - processed_at IS NOT NULL → genuinely duplicate, handler ran
+      //     and succeeded last time. Skip (return false).
+      //   - processed_at IS NULL → previous handler crashed between INSERT
+      //     and markEventProcessed. Re-claim so retries can converge.
+      //     We bump received_at as the cheap "I claimed it" marker; the
+      //     UPDATE only fires when processed_at IS NULL so a true
+      //     duplicate stays untouched.
       const db = getDb();
       const rows = await db
         .insert(stripeBillingEvents)
@@ -325,7 +334,11 @@ export function defaultWebhookDeps(): WebhookDeps {
           eventType,
           payload,
         })
-        .onConflictDoNothing({ target: stripeBillingEvents.stripeEventId })
+        .onConflictDoUpdate({
+          target: stripeBillingEvents.stripeEventId,
+          set: { receivedAt: new Date() },
+          setWhere: sql`${stripeBillingEvents.processedAt} IS NULL`,
+        })
         .returning({ id: stripeBillingEvents.id });
       return rows.length > 0;
     },

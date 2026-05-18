@@ -78,7 +78,11 @@ export async function bindWorkspaceForCheckout(
   args: BindWorkspaceArgs,
   deps: BindWorkspaceDeps,
 ): Promise<BindWorkspaceResult> {
-  const email = args.email.toLowerCase();
+  // Trim defensively: Stripe's customer_details.email is usually clean,
+  // but some checkout flows preserve trailing whitespace from form input
+  // and we'd otherwise create a duplicate user row keyed off the
+  // whitespace-bearing string.
+  const email = args.email.trim().toLowerCase();
   const userId = await deps.upsertUser(email);
 
   const auditRunHint = parseAuditRunHint(args.clientReferenceId);

@@ -16,6 +16,11 @@ type SearchParams = Promise<{
   error?: string;
 }>;
 
+// /upgrade reads `searchParams` (pre-fill email, error/canceled banners)
+// and posts to a Server Action — make the dynamic contract explicit so
+// future caching defaults don't accidentally serve stale form state.
+export const dynamic = "force-dynamic";
+
 const ERROR_COPY: Record<string, string> = {
   invalid_email: "That email doesn't look right — try again.",
   billing_unconfigured:

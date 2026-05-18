@@ -51,6 +51,12 @@ export async function createCheckoutSession(
 ): Promise<CreateCheckoutResult> {
   const stripe = deps.stripe ?? getStripe();
 
+  // STRIPE_AUTOMATIC_TAX is an env-driven opt-in. Stripe Tax must be
+  // configured in the Dashboard (Settings → Tax) before flipping this on,
+  // otherwise the Checkout call fails. Defaulting off keeps sandbox and
+  // pre-live setups working; live mode flips it on after Tax registration.
+  const taxEnabled = process.env["STRIPE_AUTOMATIC_TAX"] === "true";
+
   const params: Stripe.Checkout.SessionCreateParams = {
     mode: "subscription",
     line_items: [{ price: args.priceId, quantity: 1 }],
@@ -68,6 +74,16 @@ export async function createCheckoutSession(
       ? { client_reference_id: `audit_run:${args.auditRunId}` }
       : {}),
     allow_promotion_codes: true,
+    // EU customers expect VAT computed at checkout + B2B reverse-charge
+    // when they supply a VAT ID. Both are env-gated so the flag stays off
+    // until Stripe Tax is configured.
+    ...(taxEnabled
+      ? {
+          automatic_tax: { enabled: true },
+          tax_id_collection: { enabled: true },
+          customer_update: { address: "auto", name: "auto" },
+        }
+      : {}),
     // success_url MUST land on a Route Handler, not the /account page —
     // Next.js 16 forbids `cookies().set()` during Server Component render,
     // and we need to issue the session cookie before /account loads.
