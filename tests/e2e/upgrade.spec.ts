@@ -13,9 +13,18 @@ test.describe("/upgrade page", () => {
 
     await expect(page).toHaveTitle(/Driftcheck/);
 
-    // Hero shows price + trial length.
-    await expect(page.getByRole("heading", { level: 2 })).toContainText("$29");
-    await expect(page.getByRole("heading", { level: 2 })).toContainText("14-day");
+    // Hero headline: editorial couplet pairing audit ↔ monitor.
+    await expect(page.getByRole("heading", { level: 2 })).toContainText(
+      /free audit catches/i,
+    );
+    await expect(page.getByRole("heading", { level: 2 })).toContainText(
+      /what shows up tomorrow/i,
+    );
+    // Pricing facts now live in the strip below the lede, not the headline.
+    await expect(page.locator(".dc-upgrade2__pricestrip")).toContainText("$29");
+    await expect(page.locator(".dc-upgrade2__pricestrip")).toContainText(
+      "14-day",
+    );
 
     // Form has the email field + submit button.
     await expect(page.locator('input[name="email"]')).toBeVisible();
@@ -23,10 +32,10 @@ test.describe("/upgrade page", () => {
       page.getByRole("button", { name: /start the .*trial/i }),
     ).toBeVisible();
 
-    // Info trio ("What runs / What you get / What we never do") below the hero.
-    await expect(page.locator(".dc-upgrade-info__col")).toHaveCount(3);
+    // Trust grid ("What runs / What we never do") below the live ledger.
+    await expect(page.locator(".dc-upgrade2-trust__col")).toHaveCount(2);
     await expect(
-      page.locator(".dc-upgrade-info__eyebrow").first(),
+      page.locator(".dc-upgrade2-trust__eyebrow").first(),
     ).toContainText(/runs/i);
   });
 

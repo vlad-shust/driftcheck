@@ -515,140 +515,154 @@ html[data-theme] body { background: var(--dc-bg); }
 @media (max-width: 768px) { .dc-block { padding: 64px 0; } }
 .dc-block__head { margin-bottom: 48px; max-width: 720px; }
 
-/* /upgrade — hero: headline LEFT, form RIGHT.
-   Grid is align-items: center so the form card sits visually balanced
-   against the taller headline column instead of floating top-right with
-   a void below. Larger section padding (vs landing) — this is the page
-   where the customer is about to spend money; the rhythm should feel
-   deliberate, not cramped. */
-.dc-upgrade-hero {
-  padding: 112px 0 112px;
-  border-bottom: 1px solid var(--dc-hairline);
-}
-@media (max-width: 768px) {
-  .dc-upgrade-hero { padding: 64px 0 56px; }
-}
-.dc-upgrade-hero__grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 88px;
-  align-items: start;
-}
-@media (max-width: 900px) {
-  .dc-upgrade-hero__grid { grid-template-columns: 1fr; gap: 48px; }
-}
-.dc-upgrade-hero__left { max-width: 560px; padding-top: 8px; }
-.dc-upgrade-hero__right {
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-}
-.dc-upgrade-hero__right .dc-ledger { margin: 0; }
+/* /upgrade — editorial narrative layout. Single-column reading rhythm:
+   eyebrow → display headline → lede → pricing-fact strip → inline form.
+   No bordered form-card; the form is inline prose-style so the page reads
+   as a sales letter, not a pricing sheet. Two follow-on bands (live
+   ledger, trust grid) each get their own § eyebrow + serif h3.
 
-/* Multi-line display headline. Each clause is its own line via flex column
-   so we can space them precisely instead of relying on cramped line-height
-   inside one paragraph. The italic accent on the last line carries the
-   final emphasis. */
-.dc-upgrade-headline {
+   Rationale: visitors arriving from a free-audit PDF are pre-qualified;
+   what moves them is understanding the audit↔monitor relationship, not
+   feature bullets. The display couplet ("free audit catches what's there
+   today / monitor catches what shows up tomorrow") names that
+   relationship in one breath. */
+.dc-upgrade2 { padding: 96px 0 80px; border-bottom: 1px solid var(--dc-hairline); }
+@media (max-width: 768px) { .dc-upgrade2 { padding: 56px 0 48px; } }
+.dc-upgrade2__inner { max-width: 720px; }
+
+.dc-upgrade2__headline {
   font-family: var(--dc-serif);
-  font-size: clamp(36px, 4.8vw, 60px);
+  font-size: clamp(34px, 4.4vw, 52px);
   font-weight: 400;
   letter-spacing: -0.018em;
-  line-height: 1.06;
-  font-variation-settings: "opsz" 60;
-  margin: 0;
+  line-height: 1.12;
+  font-variation-settings: "opsz" 52;
+  margin: 14px 0 0;
   color: var(--dc-text);
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
 }
-@media (max-width: 768px) {
-  .dc-upgrade-headline { gap: 12px; }
-}
-.dc-upgrade-headline__line { display: block; }
-.dc-upgrade-headline__accent {
+.dc-upgrade2__headline-accent {
+  display: block;
   color: var(--dc-accent);
   font-style: italic;
-  font-variation-settings: "opsz" 60;
+  font-variation-settings: "opsz" 52;
+  margin-top: 6px;
 }
-.dc-upgrade-tagline {
-  margin: 36px 0 0;
+.dc-upgrade2__lede {
+  margin: 28px 0 0;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--dc-text);
+  max-width: 62ch;
+  letter-spacing: -0.005em;
+}
+.dc-upgrade2__pricestrip {
+  margin: 40px 0 0;
+  padding: 14px 0;
+  border-top: 1px solid var(--dc-hairline);
+  border-bottom: 1px solid var(--dc-hairline);
   font-family: var(--dc-mono);
   font-size: 12px;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--dc-muted);
-  line-height: 1.55;
+}
+.dc-upgrade2__pricestrip strong {
+  color: var(--dc-text);
+  font-weight: 500;
 }
 
-/* /upgrade — info trio below the hero. Section feels like its own band:
-   eyebrow + headline at top, then three columns of body copy separated by
-   hairlines. Mirrors the "§ 02 · ..." rhythm the landing page uses. */
-.dc-upgrade-info {
-  padding: 96px 0 128px;
+/* Inline form — label on its own line, input + button on one row, foot
+   note below. No card chrome. */
+.dc-upgrade2__form { margin: 36px 0 0; }
+.dc-upgrade2__formrow {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 12px;
+  margin-top: 8px;
 }
-@media (max-width: 768px) {
-  .dc-upgrade-info { padding: 56px 0 80px; }
+@media (max-width: 600px) {
+  .dc-upgrade2__formrow { grid-template-columns: 1fr; }
 }
-.dc-upgrade-info__head { margin-bottom: 56px; max-width: 560px; }
-.dc-upgrade-info__h3 {
+.dc-upgrade2__formrow .dc-input { width: 100%; }
+.dc-upgrade2__formrow .dc-btn { white-space: nowrap; }
+.dc-upgrade2__formfoot {
+  margin: 14px 0 0;
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  line-height: 1.55;
+  color: var(--dc-muted);
+  max-width: 60ch;
+}
+
+/* §02 — live ledger band. */
+.dc-upgrade2-live { padding: 96px 0; border-bottom: 1px solid var(--dc-hairline); }
+@media (max-width: 768px) { .dc-upgrade2-live { padding: 56px 0; } }
+.dc-upgrade2-live__head { max-width: 620px; margin-bottom: 40px; }
+.dc-upgrade2-live__h3 {
   font-family: var(--dc-serif);
   font-size: clamp(26px, 2.8vw, 36px);
   font-weight: 400;
   letter-spacing: -0.012em;
   line-height: 1.15;
-  margin: 0;
+  margin: 14px 0 0;
   color: var(--dc-text);
 }
-.dc-upgrade-info__grid {
+.dc-upgrade2-live__sub {
+  margin: 16px 0 0;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--dc-muted);
+  max-width: 62ch;
+}
+
+/* §03 — trust grid (what runs / what we never do). Two columns separated
+   by a hairline; ul lists with hairline dividers between items. */
+.dc-upgrade2-trust { padding: 96px 0 128px; }
+@media (max-width: 768px) { .dc-upgrade2-trust { padding: 56px 0 80px; } }
+.dc-upgrade2-trust__head { max-width: 620px; margin-bottom: 48px; }
+.dc-upgrade2-trust__h3 {
+  font-family: var(--dc-serif);
+  font-size: clamp(26px, 2.8vw, 36px);
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  line-height: 1.15;
+  margin: 14px 0 0;
+  color: var(--dc-text);
+}
+.dc-upgrade2-trust__grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
 }
-.dc-upgrade-info__col {
-  padding: 0 40px;
-  border-left: 1px solid var(--dc-hairline);
+@media (max-width: 768px) {
+  .dc-upgrade2-trust__grid { grid-template-columns: 1fr; gap: 40px; }
 }
-.dc-upgrade-info__col:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-.dc-upgrade-info__col:last-child {
-  padding-right: 0;
-}
-@media (max-width: 900px) {
-  .dc-upgrade-info__grid { grid-template-columns: 1fr; gap: 32px; }
-  .dc-upgrade-info__col {
-    padding: 32px 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--dc-hairline);
-  }
-  .dc-upgrade-info__col:first-child {
-    padding-top: 0;
-    border-top: 0;
-  }
-}
-.dc-upgrade-info__eyebrow {
+.dc-upgrade2-trust__col { min-width: 0; }
+.dc-upgrade2-trust__eyebrow {
   font-family: var(--dc-mono);
   font-size: 11px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--dc-accent);
-  margin: 0 0 18px;
+  margin: 0 0 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--dc-hairline);
 }
-.dc-upgrade-info__body {
+.dc-upgrade2-trust__list {
   margin: 0;
-  font-size: 16px;
-  line-height: 1.65;
+  padding: 0;
+  list-style: none;
+}
+.dc-upgrade2-trust__list li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--dc-hairline);
+  font-size: 15px;
+  line-height: 1.55;
   color: var(--dc-text);
   letter-spacing: -0.003em;
 }
-
-/* /upgrade — form card gets a touch more interior breathing than the
-   landing-page intake form (this is the purchase action, give it weight). */
-.dc-upgrade-hero .dc-form { padding: 36px; }
-@media (max-width: 768px) {
-  .dc-upgrade-hero .dc-form { padding: 24px; }
-}
+.dc-upgrade2-trust__list li:last-child { border-bottom: 0; }
 .dc-block__eyebrow {
   font-family: var(--dc-mono);
   font-size: 11px;

@@ -6,7 +6,12 @@
 // Checkout Session and 302s the browser to Stripe.
 
 import Link from "next/link";
-import { BRAND_NAME, BRAND_DOMAIN, MONITOR_PRICE_USD, MONITOR_TRIAL_DAYS } from "@/lib/brand";
+import {
+  BRAND_NAME,
+  BRAND_DOMAIN,
+  MONITOR_PRICE_USD,
+  MONITOR_TRIAL_DAYS,
+} from "@/lib/brand";
 import { LedgerPanel } from "@/components/dc/ledger-panel";
 import { createCheckoutAction } from "./actions";
 
@@ -50,24 +55,32 @@ export default async function UpgradePage({
   return (
     <div className="dc-page flex flex-1 flex-col">
       <div className="dc-doc-meta" aria-label="Document meta">
-        <span>{BRAND_NAME} · {BRAND_DOMAIN}</span>
+        <span>
+          {BRAND_NAME} · {BRAND_DOMAIN}
+        </span>
         <span>Monitor — pricing &amp; trial</span>
       </div>
 
       <header className="dc-nav">
         <div className="dc-nav__inner">
-          <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
+          <Link
+            className="dc-wordmark"
+            href="/"
+            aria-label={`${BRAND_NAME} home`}
+          >
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
-            <Link className="dc-nav__link" href="/">Back to the free audit</Link>
+            <Link className="dc-nav__link" href="/">
+              Back to the free audit
+            </Link>
           </nav>
         </div>
       </header>
 
       <main>
-        {/* Notices live above the hero so they don't break the 2-col grid. */}
-        {(canceled || errorMsg) ? (
+        {/* Notices live above the hero so they don't break the editorial flow. */}
+        {canceled || errorMsg ? (
           <div className="dc-container" style={{ paddingTop: 32 }}>
             {canceled ? (
               <div role="status" className="dc-notice">
@@ -83,111 +96,143 @@ export default async function UpgradePage({
           </div>
         ) : null}
 
-        {/* Hero: headline + sub LEFT, form panel RIGHT. */}
-        <section
-          aria-labelledby="upgrade-h2"
-          className="dc-upgrade-hero"
-        >
-          <div className="dc-container">
-            <div className="dc-upgrade-hero__grid">
-              <div className="dc-upgrade-hero__left">
-                <p className="dc-block__eyebrow">§ 01 · Continuous monitor</p>
-                <h2 id="upgrade-h2" className="dc-upgrade-headline">
-                  <span className="dc-upgrade-headline__line">
-                    ${MONITOR_PRICE_USD}/mo.
-                  </span>
-                  <span className="dc-upgrade-headline__line">
-                    {MONITOR_TRIAL_DAYS}-day free trial.
-                  </span>
-                  <span className="dc-upgrade-headline__line dc-upgrade-headline__accent">
-                    No card required.
-                  </span>
-                </h2>
-                <p className="dc-upgrade-tagline">
-                  Same seven detectors. Nightly cadence. Email-only.
-                </p>
-              </div>
+        {/* HERO — editorial statement. Single narrow column, centered visual
+            rhythm via the container. No bordered form-card; the form is
+            inline below the lede so the page reads like prose, not a pricing
+            sheet. */}
+        <section className="dc-upgrade2" aria-labelledby="upgrade-h2">
+          <div className="dc-container dc-upgrade2__inner">
+            <p className="dc-block__eyebrow">§ 01 · Continuous monitor</p>
 
-              <div className="dc-upgrade-hero__right">
-                <form action={createCheckoutAction} className="dc-form">
-                  <div className="dc-field">
-                    <label htmlFor="upgrade-email" className="dc-field__lbl">
-                      Email
-                    </label>
-                    <input
-                      id="upgrade-email"
-                      name="email"
-                      type="email"
-                      required
-                      defaultValue={emailPrefill}
-                      placeholder="you@yourcompany.com"
-                      className="dc-input dc-input--text"
-                      autoComplete="email"
-                      // Lock the email when /upgrade is reached from a real
-                      // audit_run — prevents typos that orphan the audit's
-                      // workspace (V1.5 magic-link sign-in is the proper fix).
-                      // Stripe Checkout still lets the user edit on Stripe's
-                      // hosted page; this only catches the /upgrade side.
-                      readOnly={Boolean(auditRunId && emailPrefill)}
-                    />
-                  </div>
-                  {auditRunId ? (
-                    <input type="hidden" name="auditRunId" value={auditRunId} />
-                  ) : null}
-                  <button type="submit" className="dc-btn dc-btn--block">
-                    Start the {MONITOR_TRIAL_DAYS}-day trial →
-                  </button>
-                  <p className="dc-form-foot">
-                    No card required for the trial. Card prompted on day{" "}
-                    {MONITOR_TRIAL_DAYS} via the customer portal. Cancel any
-                    time.
-                  </p>
-                </form>
+            <h2 id="upgrade-h2" className="dc-upgrade2__headline">
+              A free audit catches what&rsquo;s there today.
+              <span className="dc-upgrade2__headline-accent">
+                Monitor catches what shows up tomorrow.
+              </span>
+            </h2>
 
-                {/* Live ledger — same rotating widget the landing page uses.
-                    Reinforces "this is what arrives in your inbox" without
-                    re-explaining it in prose, and balances the column height
-                    against the headline on the left. */}
-                <LedgerPanel />
+            <p className="dc-upgrade2__lede">
+              The free audit you just ran is a one-time snapshot.{" "}
+              {BRAND_NAME}{" "}Monitor runs the same seven detectors every
+              night and emails you the moment new drift appears — so a
+              webhook that breaks Tuesday morning doesn&rsquo;t bleed revenue
+              until you notice on Friday.
+            </p>
+
+            <p className="dc-upgrade2__pricestrip">
+              <strong>${MONITOR_PRICE_USD} / month</strong>
+              <span aria-hidden>{" "}·{" "}</span>
+              {MONITOR_TRIAL_DAYS}-day free trial
+              <span aria-hidden>{" "}·{" "}</span>
+              no card to start
+              <span aria-hidden>{" "}·{" "}</span>
+              cancel anytime
+            </p>
+
+            <form action={createCheckoutAction} className="dc-upgrade2__form">
+              <label htmlFor="upgrade-email" className="dc-field__lbl">
+                Email
+              </label>
+              <div className="dc-upgrade2__formrow">
+                <input
+                  id="upgrade-email"
+                  name="email"
+                  type="email"
+                  required
+                  defaultValue={emailPrefill}
+                  placeholder="you@yourcompany.com"
+                  className="dc-input dc-input--text"
+                  autoComplete="email"
+                  // Lock the email when /upgrade is reached from a real
+                  // audit_run — prevents typos that orphan the audit's
+                  // workspace (V1.5 magic-link sign-in is the proper fix).
+                  readOnly={Boolean(auditRunId && emailPrefill)}
+                />
+                {auditRunId ? (
+                  <input type="hidden" name="auditRunId" value={auditRunId} />
+                ) : null}
+                <button type="submit" className="dc-btn">
+                  Start the {MONITOR_TRIAL_DAYS}-day trial →
+                </button>
               </div>
-            </div>
+              <p className="dc-upgrade2__formfoot">
+                No card collected for the trial. Card prompted on day{" "}
+                {MONITOR_TRIAL_DAYS}{" "}via the Stripe Customer Portal.
+                Cancel from the portal — we never touch your customers&rsquo;
+                cards.
+              </p>
+            </form>
           </div>
         </section>
 
-        {/* Info trio: three columns, separated by hairlines on desktop. */}
-        <section className="dc-upgrade-info" aria-labelledby="upgrade-info-h3">
+        {/* LIVE WHAT-ARRIVES BAND — same widget the landing uses; here it
+            stands in for "this is exactly what the digest will surface". */}
+        <section className="dc-upgrade2-live" aria-labelledby="upgrade-live-h3">
           <div className="dc-container">
-            <div className="dc-upgrade-info__head">
-              <p className="dc-block__eyebrow">§ 02 · What you&rsquo;re getting</p>
-              <h3 id="upgrade-info-h3" className="dc-upgrade-info__h3">
-                The same audit, on a schedule.
+            <div className="dc-upgrade2-live__head">
+              <p className="dc-block__eyebrow">§ 02 · What arrives at 6am UTC</p>
+              <h3
+                id="upgrade-live-h3"
+                className="dc-upgrade2-live__h3"
+              >
+                The findings, on a schedule.
+              </h3>
+              <p className="dc-upgrade2-live__sub">
+                Below is a live feed of recent drift surfaced across customer
+                accounts — the same shape you&rsquo;ll see in the nightly
+                email and on your dashboard.
+              </p>
+            </div>
+            <LedgerPanel />
+          </div>
+        </section>
+
+        {/* TWO-COL TRUST BAND — what runs / what we never do. Terse, no
+            "value props" framing. Two columns separated by a hairline. */}
+        <section
+          className="dc-upgrade2-trust"
+          aria-labelledby="upgrade-trust-h3"
+        >
+          <div className="dc-container">
+            <div className="dc-upgrade2-trust__head">
+              <p className="dc-block__eyebrow">§ 03 · The fine print</p>
+              <h3
+                id="upgrade-trust-h3"
+                className="dc-upgrade2-trust__h3"
+              >
+                What we do, and what we never do.
               </h3>
             </div>
-            <div className="dc-upgrade-info__grid">
-              <div className="dc-upgrade-info__col">
-                <p className="dc-upgrade-info__eyebrow">What runs</p>
-                <p className="dc-upgrade-info__body">
-                  Nightly full reconcile against the CSV you uploaded for the
-                  free audit. Same seven detectors: silent webhooks, delivery
-                  failures, subscription state mismatches, plan / price drift,
-                  ghost customers, dunning misses, trial / period drift.
-                </p>
+            <div className="dc-upgrade2-trust__grid">
+              <div className="dc-upgrade2-trust__col">
+                <p className="dc-upgrade2-trust__eyebrow">What runs</p>
+                <ul className="dc-upgrade2-trust__list">
+                  <li>
+                    Nightly full reconcile against the CSV from your free audit
+                  </li>
+                  <li>
+                    Same seven detectors — silent webhooks, delivery failures,
+                    subscription state, plan / price, ghost customers, dunning,
+                    trial / period drift
+                  </li>
+                  <li>
+                    Email digest when new findings appear; silent when nothing
+                    changed
+                  </li>
+                  <li>
+                    Re-upload the CSV anytime; next scan picks it up
+                  </li>
+                </ul>
               </div>
-              <div className="dc-upgrade-info__col">
-                <p className="dc-upgrade-info__eyebrow">What you get</p>
-                <p className="dc-upgrade-info__body">
-                  Email digest when new findings appear. Stripe Customer Portal
-                  for billing. Re-upload your CSV any time from the account
-                  page. Cancel from the portal — we never touch your customers.
-                </p>
-              </div>
-              <div className="dc-upgrade-info__col">
-                <p className="dc-upgrade-info__eyebrow">What we never do</p>
-                <p className="dc-upgrade-info__body">
-                  Retry your customers&rsquo; cards. Write a single byte to your
-                  Stripe account. Predict churn. Hold the data after
-                  cancellation. Send marketing.
-                </p>
+              <div className="dc-upgrade2-trust__col">
+                <p className="dc-upgrade2-trust__eyebrow">What we never do</p>
+                <ul className="dc-upgrade2-trust__list">
+                  <li>Retry your customers&rsquo; cards</li>
+                  <li>Write a single byte to your Stripe account</li>
+                  <li>Predict churn or score customers</li>
+                  <li>Hold your data after you cancel</li>
+                  <li>Send marketing email</li>
+                </ul>
               </div>
             </div>
           </div>
