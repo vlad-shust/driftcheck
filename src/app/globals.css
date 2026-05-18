@@ -515,154 +515,487 @@ html[data-theme] body { background: var(--dc-bg); }
 @media (max-width: 768px) { .dc-block { padding: 64px 0; } }
 .dc-block__head { margin-bottom: 48px; max-width: 720px; }
 
-/* /upgrade — editorial narrative layout. Single-column reading rhythm:
-   eyebrow → display headline → lede → pricing-fact strip → inline form.
-   No bordered form-card; the form is inline prose-style so the page reads
-   as a sales letter, not a pricing sheet. Two follow-on bands (live
-   ledger, trust grid) each get their own § eyebrow + serif h3.
-
-   Rationale: visitors arriving from a free-audit PDF are pre-qualified;
-   what moves them is understanding the audit↔monitor relationship, not
-   feature bullets. The display couplet ("free audit catches what's there
-   today / monitor catches what shows up tomorrow") names that
-   relationship in one breath. */
-.dc-upgrade2 { padding: 96px 0 80px; border-bottom: 1px solid var(--dc-hairline); }
-@media (max-width: 768px) { .dc-upgrade2 { padding: 56px 0 48px; } }
-.dc-upgrade2__inner { max-width: 720px; }
-
-.dc-upgrade2__headline {
-  font-family: var(--dc-serif);
-  font-size: clamp(34px, 4.4vw, 52px);
-  font-weight: 400;
-  letter-spacing: -0.018em;
-  line-height: 1.12;
-  font-variation-settings: "opsz" 52;
-  margin: 14px 0 0;
-  color: var(--dc-text);
+/* ─── Reusable separator dot ────────────────────────────────────────────
+   Replaces the middle-dot `·` character anywhere we want a separator.
+   Scales with surrounding text-size via em units so the same rule works
+   for 10px mono eyebrows and 22px wordmarks. */
+.dc-dot {
+  display: inline-block;
+  width: 0.42em;
+  height: 0.42em;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+  margin: 0 0.75em -0.06em;
+  opacity: 0.55;
 }
-.dc-upgrade2__headline-accent {
-  display: block;
+.dc-doc-meta .dc-dot, .dc-foot .dc-dot { opacity: 0.7; }
+
+/* ─── /upgrade ──────────────────────────────────────────────────────────
+   Editorial pricing page (approved 2026-05-18). Centered single-column
+   reading rhythm. Hero is locked; §02 background is a vertical gradient
+   that fades in/out so section transitions read as ambient light shifts,
+   not hard borders. */
+.dc-up { color: var(--dc-text); }
+.dc-up__eyebrow {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
   color: var(--dc-accent);
-  font-style: italic;
-  font-variation-settings: "opsz" 52;
-  margin-top: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
 }
-.dc-upgrade2__lede {
-  margin: 28px 0 0;
-  font-size: 18px;
-  line-height: 1.6;
+.dc-up__eyebrow::before, .dc-up__eyebrow::after {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: currentColor;
+  opacity: 0.6;
+}
+.dc-up__h3 {
+  font-family: var(--dc-serif);
+  font-size: clamp(28px, 3vw, 38px);
+  font-weight: 400;
+  letter-spacing: -0.014em;
+  line-height: 1.15;
+  margin: 16px 0 0;
   color: var(--dc-text);
-  max-width: 62ch;
-  letter-spacing: -0.005em;
 }
-.dc-upgrade2__pricestrip {
-  margin: 40px 0 0;
-  padding: 14px 0;
-  border-top: 1px solid var(--dc-hairline);
-  border-bottom: 1px solid var(--dc-hairline);
+.dc-up__sub {
+  margin: 16px 0 0;
+  color: var(--dc-muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+/* §01 — Hero. Centered. Eyebrow + serif couplet + lede + pricing card. */
+.dc-up__hero {
+  padding: 72px 0 40px;
+  text-align: center;
+}
+@media (max-width: 768px) {
+  .dc-up__hero { padding: 48px 0 32px; }
+}
+.dc-up__headline {
+  font-family: var(--dc-serif);
+  font-size: clamp(40px, 5vw, 64px);
+  font-weight: 400;
+  letter-spacing: -0.022em;
+  line-height: 1.06;
+  margin: 28px auto 0;
+  max-width: 16ch;
+  color: var(--dc-text);
+  font-variation-settings: "opsz" 64;
+}
+.dc-up__headline em {
+  font-style: italic;
+  color: var(--dc-accent);
+  font-variation-settings: "opsz" 64;
+}
+.dc-up__lede {
+  max-width: 56ch;
+  margin: 24px auto 0;
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--dc-muted);
+  letter-spacing: -0.003em;
+}
+
+/* The pricing card — focal point. Left-aligned inside (overrides hero
+   center), top accent gradient. */
+.dc-up__pricing {
+  max-width: 640px;
+  margin: 40px auto 0;
+  background: var(--dc-surface);
+  border: 1px solid var(--dc-hairline);
+  border-radius: 4px;
+  padding: 40px;
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+}
+.dc-up__pricing::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--dc-accent),
+    transparent
+  );
+  opacity: 0.7;
+}
+.dc-up__price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-family: var(--dc-serif);
+  margin: 0;
+}
+.dc-up__price-amount {
+  font-size: 64px;
+  font-weight: 400;
+  letter-spacing: -0.022em;
+  line-height: 1;
+  color: var(--dc-text);
+  font-variation-settings: "opsz" 64;
+}
+.dc-up__price-cadence {
+  font-size: 24px;
+  font-weight: 400;
+  font-style: italic;
+  letter-spacing: -0.01em;
+  color: var(--dc-muted);
+  font-variation-settings: "opsz" 24;
+}
+.dc-up__strap {
+  margin: 16px 0 0;
   font-family: var(--dc-mono);
   font-size: 12px;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--dc-muted);
 }
-.dc-upgrade2__pricestrip strong {
-  color: var(--dc-text);
-  font-weight: 500;
+.dc-up__features {
+  list-style: none;
+  margin: 32px 0 0;
+  padding: 28px 0 0;
+  border-top: 1px solid var(--dc-hairline);
+  display: grid;
+  gap: 14px;
 }
-
-/* Inline form — label on its own line, input + button on one row, foot
-   note below. No card chrome. */
-.dc-upgrade2__form { margin: 36px 0 0; }
-.dc-upgrade2__formrow {
+.dc-up__features li {
+  display: grid;
+  grid-template-columns: 20px 1fr;
+  gap: 14px;
+  align-items: start;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--dc-text);
+}
+.dc-up__features li svg {
+  margin-top: 5px;
+  color: var(--dc-accent);
+}
+.dc-up__form {
+  margin: 32px 0 0;
+  padding: 28px 0 0;
+  border-top: 1px solid var(--dc-hairline);
+}
+.dc-up__form-label {
+  display: block;
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  margin-bottom: 10px;
+}
+.dc-up__form-row {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 12px;
-  margin-top: 8px;
+  gap: 10px;
 }
 @media (max-width: 600px) {
-  .dc-upgrade2__formrow { grid-template-columns: 1fr; }
+  .dc-up__form-row { grid-template-columns: 1fr; }
 }
-.dc-upgrade2__formrow .dc-input { width: 100%; }
-.dc-upgrade2__formrow .dc-btn { white-space: nowrap; }
-.dc-upgrade2__formfoot {
+.dc-up__form-input {
+  background: var(--dc-bg);
+  border: 1px solid var(--dc-hairline);
+  border-radius: 3px;
+  padding: 13px 14px;
+  font-family: var(--dc-sans);
+  font-size: 15px;
+  color: var(--dc-text);
+  width: 100%;
+  transition: border-color 150ms;
+}
+.dc-up__form-input:focus {
+  outline: none;
+  border-color: var(--dc-accent);
+}
+.dc-up__form-input[readonly] {
+  opacity: 0.85;
+  cursor: not-allowed;
+}
+.dc-up__form-btn {
+  background: var(--dc-accent);
+  color: var(--dc-bg);
+  border: 0;
+  border-radius: 3px;
+  padding: 13px 22px;
+  font-family: var(--dc-sans);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: filter 120ms;
+  white-space: nowrap;
+}
+.dc-up__form-btn:hover { filter: brightness(1.08); }
+.dc-up__form-foot {
   margin: 14px 0 0;
   font-family: var(--dc-mono);
   font-size: 11px;
-  letter-spacing: 0.01em;
-  line-height: 1.55;
-  color: var(--dc-muted);
-  max-width: 60ch;
-}
-
-/* §02 — live ledger band. */
-.dc-upgrade2-live { padding: 96px 0; border-bottom: 1px solid var(--dc-hairline); }
-@media (max-width: 768px) { .dc-upgrade2-live { padding: 56px 0; } }
-.dc-upgrade2-live__head { max-width: 620px; margin-bottom: 40px; }
-.dc-upgrade2-live__h3 {
-  font-family: var(--dc-serif);
-  font-size: clamp(26px, 2.8vw, 36px);
-  font-weight: 400;
-  letter-spacing: -0.012em;
-  line-height: 1.15;
-  margin: 14px 0 0;
-  color: var(--dc-text);
-}
-.dc-upgrade2-live__sub {
-  margin: 16px 0 0;
-  font-size: 16px;
   line-height: 1.6;
   color: var(--dc-muted);
-  max-width: 62ch;
+  letter-spacing: 0.01em;
 }
 
-/* §03 — trust grid (what runs / what we never do). Two columns separated
-   by a hairline; ul lists with hairline dividers between items. */
-.dc-upgrade2-trust { padding: 96px 0 128px; }
-@media (max-width: 768px) { .dc-upgrade2-trust { padding: 56px 0 80px; } }
-.dc-upgrade2-trust__head { max-width: 620px; margin-bottom: 48px; }
-.dc-upgrade2-trust__h3 {
-  font-family: var(--dc-serif);
-  font-size: clamp(26px, 2.8vw, 36px);
-  font-weight: 400;
-  letter-spacing: -0.012em;
-  line-height: 1.15;
-  margin: 14px 0 0;
-  color: var(--dc-text);
-}
-.dc-upgrade2-trust__grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 64px;
+/* §02 — What arrives at 6am UTC. Vertical-gradient bg so the color shift
+   between §01 and §02 is gradual (140px fade in/out at top + bottom)
+   rather than a hard step. No border-top — the gradient is the cue. */
+.dc-up__live {
+  padding: 96px 0 128px;
+  text-align: center;
+  background: linear-gradient(
+    to bottom,
+    var(--dc-bg) 0%,
+    color-mix(in srgb, var(--dc-bg) 88%, black) 140px,
+    color-mix(in srgb, var(--dc-bg) 88%, black) calc(100% - 140px),
+    var(--dc-bg) 100%
+  );
 }
 @media (max-width: 768px) {
-  .dc-upgrade2-trust__grid { grid-template-columns: 1fr; gap: 40px; }
+  .dc-up__live { padding: 64px 0 88px; }
 }
-.dc-upgrade2-trust__col { min-width: 0; }
-.dc-upgrade2-trust__eyebrow {
+.dc-up__live-head { max-width: 640px; margin: 0 auto 48px; }
+
+/* The mock email frame. Cream background to feel like an actual email
+   client, sits on the dark page like a piece of paper. Subtle pulsing
+   indigo glow around the frame + a live indicator in the chrome. */
+.dc-up__mail {
+  max-width: 560px;
+  margin: 0 auto;
+  background: #f7f4ec;
+  color: #2b2825;
+  border-radius: 8px;
+  box-shadow:
+    0 30px 80px -20px rgba(0, 0, 0, 0.6),
+    0 8px 24px -8px rgba(0, 0, 0, 0.4);
+  overflow: hidden;
+  font-family: var(--dc-sans);
+  position: relative;
+  text-align: left;
+}
+.dc-up__mail::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: 8px;
+  pointer-events: none;
+  animation: dcUpMailGlow 4s ease-in-out infinite;
+}
+@keyframes dcUpMailGlow {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(110, 108, 224, 0); }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(110, 108, 224, 0.35),
+      0 0 24px -4px rgba(110, 108, 224, 0.3);
+  }
+}
+.dc-up__mail-chrome {
+  padding: 14px 20px;
+  border-bottom: 1px solid #d9d3c4;
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  color: #837e74;
+  letter-spacing: 0.04em;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.dc-up__mail-sender { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.dc-up__mail-sender strong { color: #2b2825; font-weight: 500; }
+.dc-up__mail-from {
+  color: #a8a298;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dc-up__mail-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: #6e6ce0;
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+.dc-up__mail-live::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6e6ce0;
+  animation: dcUpLivePulse 1.8s ease-in-out infinite;
+}
+@keyframes dcUpLivePulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(110, 108, 224, 0.6); }
+  50% { box-shadow: 0 0 0 6px rgba(110, 108, 224, 0); }
+}
+.dc-up__mail-body { padding: 32px 28px 28px; }
+.dc-up__mail-brand {
   font-family: var(--dc-mono);
   font-size: 11px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: var(--dc-accent);
-  margin: 0 0 20px;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--dc-hairline);
-}
-.dc-upgrade2-trust__list {
+  color: #6e6ce0;
   margin: 0;
-  padding: 0;
+}
+.dc-up__mail-headline {
+  font-family: var(--dc-serif);
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.012em;
+  line-height: 1.2;
+  margin: 14px 0 0;
+  color: #2b2825;
+}
+.dc-up__mail-list {
   list-style: none;
+  padding: 0;
+  margin: 24px 0 0;
 }
-.dc-upgrade2-trust__list li {
+.dc-up__mail-list li {
+  display: grid;
+  grid-template-columns: 100px 1fr auto;
+  gap: 16px;
   padding: 14px 0;
-  border-bottom: 1px solid var(--dc-hairline);
-  font-size: 15px;
-  line-height: 1.55;
-  color: var(--dc-text);
-  letter-spacing: -0.003em;
+  border-top: 1px solid #d9d3c4;
+  align-items: baseline;
 }
-.dc-upgrade2-trust__list li:last-child { border-bottom: 0; }
+.dc-up__mail-list li:last-child { border-bottom: 1px solid #d9d3c4; }
+.dc-up__mail-amount {
+  font-family: var(--dc-mono);
+  font-size: 13px;
+  font-weight: 500;
+  color: #a12c2c;
+  letter-spacing: 0.01em;
+}
+.dc-up__mail-type {
+  font-size: 14px;
+  color: #2b2825;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.dc-up__mail-meta {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  color: #837e74;
+}
+.dc-up__mail-justnow {
+  font-family: var(--dc-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #6e6ce0;
+  padding: 2px 7px;
+  border-radius: 999px;
+  animation: dcUpJustNow 2.4s ease-in-out infinite;
+  flex-shrink: 0;
+}
+@keyframes dcUpJustNow {
+  0%, 100% { opacity: 0.95; }
+  50% { opacity: 0.6; }
+}
+.dc-up__mail-cta {
+  margin: 24px 0 0;
+  display: inline-block;
+  font-family: var(--dc-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #6e6ce0;
+  text-decoration: none;
+  border-bottom: 1px solid #c4c0e8;
+  padding-bottom: 2px;
+}
+.dc-up__mail-caption {
+  margin: 32px auto 0;
+  max-width: 480px;
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--dc-muted);
+  text-transform: uppercase;
+}
+
+/* §03 — Trust grid. Two cards with asymmetric color marks (green ✓ vs
+   red ✕). No top border on the section — §02 gradient fades back to body
+   color, so the transition is seamless. */
+.dc-up__trust {
+  padding: 96px 0 128px;
+  text-align: center;
+}
+@media (max-width: 768px) { .dc-up__trust { padding: 56px 0 80px; } }
+.dc-up__trust-head { max-width: 640px; margin: 0 auto 64px; }
+.dc-up__trust-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px;
+  max-width: 960px;
+  margin: 0 auto;
+  text-align: left;
+}
+@media (max-width: 768px) {
+  .dc-up__trust-grid { grid-template-columns: 1fr; gap: 24px; }
+}
+.dc-up__trust-col {
+  background: var(--dc-surface);
+  border: 1px solid var(--dc-hairline);
+  border-radius: 4px;
+  padding: 32px 28px;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+.dc-up__trust-col::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+}
+.dc-up__trust-col--yes::before { background: #7dc99a; }
+.dc-up__trust-col--no::before { background: #d9756a; }
+.dc-up__trust-col-head {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin: 0 0 24px;
+}
+.dc-up__trust-col--yes .dc-up__trust-col-head { color: #7dc99a; }
+.dc-up__trust-col--no .dc-up__trust-col-head { color: #d9756a; }
+.dc-up__trust-col ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.dc-up__trust-col li {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  gap: 12px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--dc-hairline);
+  font-size: 14.5px;
+  color: var(--dc-text);
+  line-height: 1.5;
+}
+.dc-up__trust-col li:first-child { border-top: 0; padding-top: 0; }
+.dc-up__trust-col li svg { margin-top: 3px; }
+.dc-up__trust-col--yes li svg { color: #7dc99a; }
+.dc-up__trust-col--no li svg { color: #d9756a; }
 .dc-block__eyebrow {
   font-family: var(--dc-mono);
   font-size: 11px;

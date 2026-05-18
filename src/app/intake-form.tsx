@@ -293,7 +293,10 @@ export function IntakeForm(): React.ReactNode {
           name="email"
           type="email"
           required
+          maxLength={254}
           autoComplete="email"
+          inputMode="email"
+          spellCheck={false}
           placeholder="founder@yourcompany.com"
           disabled={submitting}
         />
@@ -309,8 +312,11 @@ export function IntakeForm(): React.ReactNode {
           name="stripeKey"
           type="password"
           required
+          maxLength={256}
           pattern="^rk_(live|test)_.+"
           placeholder="rk_live_•••"
+          autoComplete="off"
+          spellCheck={false}
           disabled={submitting}
         />
         <p className="dc-help">
@@ -435,6 +441,7 @@ export function IntakeForm(): React.ReactNode {
           id="source"
           name="source"
           type="text"
+          maxLength={200}
           placeholder="e.g. r/stripe, Hacker News, a friend"
           disabled={submitting}
         />

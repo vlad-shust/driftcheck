@@ -20,9 +20,23 @@ import { loggerSafe, scrubString } from "@/lib/log/safe";
 import { getAuditRunOwnerEmail } from "@/lib/recon/db-adapters";
 import { AuditRunId } from "@/lib/types/brand";
 
+// RFC 5321 caps email address at 254 octets. Anything longer is malformed
+// AND a DOS vector (regex backtracking on huge inputs).
+const EMAIL_MAX_LEN = 254;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+// Reject any control character (including CR/LF for header-injection
+// defense, even though we don't route email→header here today — keeps
+// the contract narrow for downstream consumers).
+const EMAIL_CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/;
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isValidEmail(raw: string): boolean {
+  if (raw.length === 0 || raw.length > EMAIL_MAX_LEN) return false;
+  if (EMAIL_CONTROL_CHARS_RE.test(raw)) return false;
+  return EMAIL_RE.test(raw);
+}
 
 async function getOrigin(): Promise<string> {
   const h = await headers();
@@ -34,13 +48,17 @@ async function getOrigin(): Promise<string> {
 }
 
 export async function createCheckoutAction(formData: FormData): Promise<void> {
-  const formEmail = (formData.get("email") ?? "")
+  // Defensive intake: trim, lowercase, length-cap, control-char strip,
+  // shape regex. The HTML5 `type=email` + `required` + `maxlength` are
+  // UX hints; this Server Action is the security boundary.
+  const rawEmail = (formData.get("email") ?? "").toString();
+  const formEmail = rawEmail.trim().toLowerCase();
+  const auditRunId = (formData.get("auditRunId") ?? "")
     .toString()
     .trim()
-    .toLowerCase();
-  const auditRunId = (formData.get("auditRunId") ?? "").toString().trim();
+    .slice(0, 64); // hard cap before regex; UUIDs are 36 chars
 
-  if (!EMAIL_RE.test(formEmail)) {
+  if (!isValidEmail(formEmail)) {
     redirect(`/upgrade?error=invalid_email`);
   }
 

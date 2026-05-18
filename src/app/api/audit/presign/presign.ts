@@ -11,15 +11,17 @@ import type { TokenBucket } from "@/lib/rate-limit/token-bucket";
 import type { AuditId } from "@/lib/types/brand";
 import type { SignedUploadResult } from "@/lib/storage/csv-signed-upload";
 import type { IntentPayload } from "@/lib/auth/intent-token";
-import { RESTRICTED_KEY_RE, SIMPLE_EMAIL_RE } from "@/lib/validation/patterns";
+import {
+  emailSchema,
+  restrictedKeySchema,
+  sourceSchema,
+} from "@/lib/validation/patterns";
 import { describeError } from "@/lib/errors/describe";
 
 export const PresignSchema = z.object({
-  email: z.string().regex(SIMPLE_EMAIL_RE, "invalid email"),
-  stripeKey: z
-    .string()
-    .regex(RESTRICTED_KEY_RE, "key must start with rk_test_ or rk_live_"),
-  source: z.string().optional(),
+  email: emailSchema,
+  stripeKey: restrictedKeySchema,
+  source: sourceSchema,
   hasCsv: z.boolean(),
 });
 

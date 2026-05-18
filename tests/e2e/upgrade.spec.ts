@@ -13,18 +13,16 @@ test.describe("/upgrade page", () => {
 
     await expect(page).toHaveTitle(/Driftcheck/);
 
-    // Hero headline: editorial couplet pairing audit ↔ monitor.
+    // Hero headline: editorial line + italic accent.
     await expect(page.getByRole("heading", { level: 2 })).toContainText(
-      /free audit catches/i,
+      /catch the next one/i,
     );
     await expect(page.getByRole("heading", { level: 2 })).toContainText(
-      /what shows up tomorrow/i,
+      /before it costs you/i,
     );
-    // Pricing facts now live in the strip below the lede, not the headline.
-    await expect(page.locator(".dc-upgrade2__pricestrip")).toContainText("$29");
-    await expect(page.locator(".dc-upgrade2__pricestrip")).toContainText(
-      "14-day",
-    );
+    // Price + strap live inside the pricing card focal element.
+    await expect(page.locator(".dc-up__price-amount")).toContainText("$29");
+    await expect(page.locator(".dc-up__strap")).toContainText("14-day");
 
     // Form has the email field + submit button.
     await expect(page.locator('input[name="email"]')).toBeVisible();
@@ -32,10 +30,10 @@ test.describe("/upgrade page", () => {
       page.getByRole("button", { name: /start the .*trial/i }),
     ).toBeVisible();
 
-    // Trust grid ("What runs / What we never do") below the live ledger.
-    await expect(page.locator(".dc-upgrade2-trust__col")).toHaveCount(2);
+    // Trust grid ("What runs / What we never do") below the email preview.
+    await expect(page.locator(".dc-up__trust-col")).toHaveCount(2);
     await expect(
-      page.locator(".dc-upgrade2-trust__eyebrow").first(),
+      page.locator(".dc-up__trust-col-head").first(),
     ).toContainText(/runs/i);
   });
 
