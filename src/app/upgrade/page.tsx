@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import { BRAND_NAME, BRAND_DOMAIN, MONITOR_PRICE_USD, MONITOR_TRIAL_DAYS } from "@/lib/brand";
+import { LedgerPanel } from "@/components/dc/ledger-panel";
 import { createCheckoutAction } from "./actions";
 
 type SearchParams = Promise<{
@@ -89,64 +90,79 @@ export default async function UpgradePage({
         >
           <div className="dc-container">
             <div className="dc-upgrade-hero__grid">
-              <div>
+              <div className="dc-upgrade-hero__left">
                 <p className="dc-block__eyebrow">§ 01 · Continuous monitor</p>
                 <h2 id="upgrade-h2" className="dc-upgrade-headline">
-                  ${MONITOR_PRICE_USD}/mo.<br />
-                  {MONITOR_TRIAL_DAYS}-day free trial.<br />
-                  <span className="dc-upgrade-headline__accent">
+                  <span className="dc-upgrade-headline__line">
+                    ${MONITOR_PRICE_USD}/mo.
+                  </span>
+                  <span className="dc-upgrade-headline__line">
+                    {MONITOR_TRIAL_DAYS}-day free trial.
+                  </span>
+                  <span className="dc-upgrade-headline__line dc-upgrade-headline__accent">
                     No card required.
                   </span>
                 </h2>
-                <p className="dc-block__sub">
-                  The same seven detectors that ran on your free audit, now
-                  scheduled — nightly full reconciles, email digests when
-                  something new drifts. Cancel any time from the customer
-                  portal; we never retry your customers or change a single
-                  record in your Stripe account.
+                <p className="dc-upgrade-tagline">
+                  Same seven detectors. Nightly cadence. Email-only.
                 </p>
               </div>
 
-              <form action={createCheckoutAction} className="dc-form">
-                <div className="dc-field">
-                  <label htmlFor="upgrade-email" className="dc-field__lbl">
-                    Email
-                  </label>
-                  <input
-                    id="upgrade-email"
-                    name="email"
-                    type="email"
-                    required
-                    defaultValue={emailPrefill}
-                    placeholder="you@yourcompany.com"
-                    className="dc-input dc-input--text"
-                    autoComplete="email"
-                    // Lock the email when /upgrade is reached from a real
-                    // audit_run — prevents typos that orphan the audit's
-                    // workspace (V1.5 magic-link sign-in is the proper fix).
-                    // Stripe Checkout still lets the user edit on Stripe's
-                    // hosted page; this only catches the /upgrade side.
-                    readOnly={Boolean(auditRunId && emailPrefill)}
-                  />
-                </div>
-                {auditRunId ? (
-                  <input type="hidden" name="auditRunId" value={auditRunId} />
-                ) : null}
-                <button type="submit" className="dc-btn dc-btn--block">
-                  Start the {MONITOR_TRIAL_DAYS}-day trial →
-                </button>
-                <p className="dc-form-foot">
-                  No card required for the trial. Card prompted on day{" "}
-                  {MONITOR_TRIAL_DAYS} via the customer portal. Cancel any time.
-                </p>
-              </form>
+              <div className="dc-upgrade-hero__right">
+                <form action={createCheckoutAction} className="dc-form">
+                  <div className="dc-field">
+                    <label htmlFor="upgrade-email" className="dc-field__lbl">
+                      Email
+                    </label>
+                    <input
+                      id="upgrade-email"
+                      name="email"
+                      type="email"
+                      required
+                      defaultValue={emailPrefill}
+                      placeholder="you@yourcompany.com"
+                      className="dc-input dc-input--text"
+                      autoComplete="email"
+                      // Lock the email when /upgrade is reached from a real
+                      // audit_run — prevents typos that orphan the audit's
+                      // workspace (V1.5 magic-link sign-in is the proper fix).
+                      // Stripe Checkout still lets the user edit on Stripe's
+                      // hosted page; this only catches the /upgrade side.
+                      readOnly={Boolean(auditRunId && emailPrefill)}
+                    />
+                  </div>
+                  {auditRunId ? (
+                    <input type="hidden" name="auditRunId" value={auditRunId} />
+                  ) : null}
+                  <button type="submit" className="dc-btn dc-btn--block">
+                    Start the {MONITOR_TRIAL_DAYS}-day trial →
+                  </button>
+                  <p className="dc-form-foot">
+                    No card required for the trial. Card prompted on day{" "}
+                    {MONITOR_TRIAL_DAYS} via the customer portal. Cancel any
+                    time.
+                  </p>
+                </form>
+
+                {/* Live ledger — same rotating widget the landing page uses.
+                    Reinforces "this is what arrives in your inbox" without
+                    re-explaining it in prose, and balances the column height
+                    against the headline on the left. */}
+                <LedgerPanel />
+              </div>
             </div>
           </div>
         </section>
 
         {/* Info trio: three columns, separated by hairlines on desktop. */}
-        <section className="dc-upgrade-info" aria-label="What's included">
+        <section className="dc-upgrade-info" aria-labelledby="upgrade-info-h3">
           <div className="dc-container">
+            <div className="dc-upgrade-info__head">
+              <p className="dc-block__eyebrow">§ 02 · What you&rsquo;re getting</p>
+              <h3 id="upgrade-info-h3" className="dc-upgrade-info__h3">
+                The same audit, on a schedule.
+              </h3>
+            </div>
             <div className="dc-upgrade-info__grid">
               <div className="dc-upgrade-info__col">
                 <p className="dc-upgrade-info__eyebrow">What runs</p>
@@ -162,7 +178,7 @@ export default async function UpgradePage({
                 <p className="dc-upgrade-info__body">
                   Email digest when new findings appear. Stripe Customer Portal
                   for billing. Re-upload your CSV any time from the account
-                  page.
+                  page. Cancel from the portal — we never touch your customers.
                 </p>
               </div>
               <div className="dc-upgrade-info__col">
@@ -170,7 +186,7 @@ export default async function UpgradePage({
                 <p className="dc-upgrade-info__body">
                   Retry your customers&rsquo; cards. Write a single byte to your
                   Stripe account. Predict churn. Hold the data after
-                  cancellation.
+                  cancellation. Send marketing.
                 </p>
               </div>
             </div>
