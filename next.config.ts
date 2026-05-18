@@ -63,6 +63,18 @@ const nextConfig: NextConfig = {
   async headers() {
     return [{ source: "/:path*", headers: SECURITY_HEADERS }];
   },
+  // Legacy redirect: the audit PDF CTA used to point at /monitor before
+  // we renamed the page to /upgrade. PDFs already sitting in customer
+  // inboxes still link to /monitor; this keeps them working forever.
+  async redirects() {
+    return [
+      {
+        source: "/monitor",
+        destination: "/upgrade",
+        permanent: true,
+      },
+    ];
+  },
 };
 
 export default nextConfig;
