@@ -514,6 +514,93 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-block { padding: 96px 0; border-bottom: 1px solid var(--dc-hairline); }
 @media (max-width: 768px) { .dc-block { padding: 64px 0; } }
 .dc-block__head { margin-bottom: 48px; max-width: 720px; }
+
+/* /upgrade — hero: headline LEFT, form RIGHT. Mirrors .dc-hero__grid but
+   adjusts the column ratio to give the form panel more visual weight (it's
+   the conversion action, not a marketing widget). */
+.dc-upgrade-hero {
+  padding: 80px 0 72px;
+  border-bottom: 1px solid var(--dc-hairline);
+}
+@media (max-width: 768px) {
+  .dc-upgrade-hero { padding: 48px 0 40px; }
+}
+.dc-upgrade-hero__grid {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 64px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+  .dc-upgrade-hero__grid { grid-template-columns: 1fr; gap: 40px; }
+}
+.dc-upgrade-headline {
+  font-family: var(--dc-serif);
+  font-size: clamp(34px, 4.6vw, 56px);
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  line-height: 1.05;
+  font-variation-settings: "opsz" 56;
+  margin: 0;
+  color: var(--dc-text);
+}
+.dc-upgrade-headline__accent {
+  color: var(--dc-accent);
+  font-style: italic;
+  font-variation-settings: "opsz" 56;
+}
+
+/* /upgrade — info trio below the hero. Three short value-prop columns with
+   hairline separators between them; collapses to a single column under 900px. */
+.dc-upgrade-info {
+  padding: 56px 0 96px;
+}
+@media (max-width: 768px) {
+  .dc-upgrade-info { padding: 40px 0 64px; }
+}
+.dc-upgrade-info__grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+}
+.dc-upgrade-info__col {
+  padding: 0 32px;
+  border-left: 1px solid var(--dc-hairline);
+}
+.dc-upgrade-info__col:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.dc-upgrade-info__col:last-child {
+  padding-right: 0;
+}
+@media (max-width: 900px) {
+  .dc-upgrade-info__grid { grid-template-columns: 1fr; gap: 32px; }
+  .dc-upgrade-info__col {
+    padding: 0 0 32px;
+    border-left: 0;
+    border-bottom: 1px solid var(--dc-hairline);
+  }
+  .dc-upgrade-info__col:last-child {
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+}
+.dc-upgrade-info__eyebrow {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dc-accent);
+  margin: 0 0 14px;
+}
+.dc-upgrade-info__body {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--dc-text);
+  letter-spacing: -0.005em;
+}
 .dc-block__eyebrow {
   font-family: var(--dc-mono);
   font-size: 11px;

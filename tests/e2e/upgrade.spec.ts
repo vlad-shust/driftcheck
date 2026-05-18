@@ -23,9 +23,11 @@ test.describe("/upgrade page", () => {
       page.getByRole("button", { name: /start the .*trial/i }),
     ).toBeVisible();
 
-    // Info panel ("What runs / What you get / What we never do").
-    await expect(page.locator("dt")).toHaveCount(3);
-    await expect(page.locator("dt").first()).toContainText(/runs/i);
+    // Info trio ("What runs / What you get / What we never do") below the hero.
+    await expect(page.locator(".dc-upgrade-info__col")).toHaveCount(3);
+    await expect(
+      page.locator(".dc-upgrade-info__eyebrow").first(),
+    ).toContainText(/runs/i);
   });
 
   test("email + audit_run pre-fill: locks email when both are present", async ({
