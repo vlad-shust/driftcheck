@@ -82,6 +82,13 @@ export const env = {
       "must be base64 of >= 32 random bytes (run: npm run gen-session-secret)",
     );
   },
+  get AI_GATEWAY_API_KEY(): string {
+    return readKey(
+      "AI_GATEWAY_API_KEY",
+      (v) => v.length >= 16,
+      "Vercel AI Gateway key (Vercel dashboard → AI Gateway → Keys)",
+    );
+  },
 };
 
 export type Env = typeof env;
