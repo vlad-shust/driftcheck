@@ -12,6 +12,7 @@
 // hint, not a security boundary.
 
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import {
   BRAND_NAME,
   BRAND_DOMAIN,
@@ -32,6 +33,12 @@ type SearchParams = Promise<{
 // caching defaults don't accidentally serve stale form state.
 export const dynamic = "force-dynamic";
 
+// Matches the action-side check. /upgrade is reachable only via the
+// audit-completion CTA, which carries a UUIDv4 audit_run. Anything else
+// gets bounced to the homepage.
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const ERROR_COPY: Record<string, string> = {
   invalid_email: "That email doesn't look right — try again.",
   billing_unconfigured:
@@ -51,8 +58,17 @@ export default async function UpgradePage({
   searchParams: SearchParams;
 }): Promise<React.ReactNode> {
   const sp = await searchParams;
+  const auditRunId = (sp.audit_run ?? "").toString().trim();
+
+  // Page-level gate: stop cold visitors from reaching the form at all.
+  // The audit-completion email/PDF carries a UUIDv4 audit_run; anything
+  // missing or malformed bounces to /. The Server Action repeats the
+  // check (defense-in-depth) and validates DB existence.
+  if (!auditRunId || !UUID_RE.test(auditRunId)) {
+    redirect("/?from=upgrade&reason=no_audit");
+  }
+
   const emailPrefill = (sp.email ?? "").toString();
-  const auditRunId = (sp.audit_run ?? "").toString();
   const canceled = sp.canceled === "1";
   const errorCode = (sp.error ?? "").toString();
   const errorMsg = ERROR_COPY[errorCode];

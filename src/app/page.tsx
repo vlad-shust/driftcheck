@@ -147,7 +147,31 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
   },
 ];
 
-export default function Home(): React.ReactNode {
+type SearchParams = Promise<{
+  from?: string;
+  reason?: string;
+}>;
+
+// Reads `searchParams` to render the upgrade-gate bounce banner.
+// Force-dynamic keeps the banner state correct when /upgrade redirects.
+export const dynamic = "force-dynamic";
+
+const BANNER_COPY: Record<string, string> = {
+  no_audit:
+    "Run your 30-second audit first — we'll show you what Driftcheck will catch, then you can subscribe.",
+  invalid_audit:
+    "We couldn't match that audit. Run a fresh one below and we'll take it from there.",
+};
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}): Promise<React.ReactNode> {
+  const sp = await searchParams;
+  const bannerCopy =
+    sp.from === "upgrade" ? BANNER_COPY[(sp.reason ?? "").toString()] : undefined;
+
   return (
     <div className="dc-page flex flex-1 flex-col">
       {/* Doc-meta strip */}
@@ -225,6 +249,11 @@ export default function Home(): React.ReactNode {
         {/* Audit intake */}
         <section id="audit" className="dc-block" aria-labelledby="audit-h2">
           <div className="dc-container">
+            {bannerCopy ? (
+              <div role="status" className="dc-notice">
+                {bannerCopy}
+              </div>
+            ) : null}
             <div className="dc-block__head">
               <p className="dc-block__eyebrow">§ 01 · Run a free audit</p>
               <h2 id="audit-h2" className="dc-block__h2">

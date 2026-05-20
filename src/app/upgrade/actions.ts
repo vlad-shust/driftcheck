@@ -48,63 +48,62 @@ async function getOrigin(): Promise<string> {
 }
 
 export async function createCheckoutAction(formData: FormData): Promise<void> {
-  // Defensive intake: trim, lowercase, length-cap, control-char strip,
-  // shape regex. The HTML5 `type=email` + `required` + `maxlength` are
-  // UX hints; this Server Action is the security boundary.
-  const rawEmail = (formData.get("email") ?? "").toString();
-  const formEmail = rawEmail.trim().toLowerCase();
+  // Strict gate: the only legitimate entry into /upgrade is the free-audit
+  // PDF/email CTA, which carries an `auditRunId`. Cold submissions are
+  // bounced to the homepage with a friendly banner — same flow as
+  // Baremetrics / ChartMogul / Cronitor, where you can't subscribe to a
+  // monitor without first connecting the thing to monitor. Without the
+  // gate, anyone can mint live Checkout sessions for arbitrary emails
+  // (Stripe fraud-rate inflation + orphan subscriptions + email squatting).
   const auditRunId = (formData.get("auditRunId") ?? "")
     .toString()
     .trim()
     .slice(0, 64); // hard cap before regex; UUIDs are 36 chars
 
-  if (!isValidEmail(formEmail)) {
-    redirect(`/upgrade?error=invalid_email`);
+  if (!auditRunId || !UUID_RE.test(auditRunId)) {
+    redirect(`/?from=upgrade&reason=no_audit`);
   }
 
-  // When the user arrives at /upgrade from a PDF/email CTA, the form
-  // carries an `auditRunId` we trust. Re-fetch the audit's owner email
-  // server-side and use IT — the client-side `readonly` on the email
-  // input is decorative (DevTools / curl bypasses trivially). This
-  // enforces the binding so a malicious or careless client can't pay as
-  // a different user than the audit owner. If the audit_run id is
-  // unknown / malformed, fall back to the form-posted email + log.
-  let email = formEmail;
-  if (auditRunId && UUID_RE.test(auditRunId)) {
-    try {
-      const owner = await getAuditRunOwnerEmail(AuditRunId(auditRunId));
-      if (owner) {
-        email = owner.toLowerCase();
-        if (email !== formEmail) {
-          // eslint-disable-next-line no-console
-          console.warn(
-            "[upgrade] form email did not match audit_run owner — using owner",
-            loggerSafe({ auditRunId }),
-          );
-        }
-      } else {
-        // eslint-disable-next-line no-console
-        console.warn(
-          "[upgrade] audit_run id not found — trusting form email",
-          loggerSafe({ auditRunId }),
-        );
-      }
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.warn(
-        "[upgrade] audit_run owner lookup failed — trusting form email",
-        loggerSafe({
-          auditRunId,
-          message: scrubString(err instanceof Error ? err.message : String(err)),
-        }),
-      );
-    }
+  // Re-fetch the audit owner's email server-side. The form-posted email
+  // is ignored — the audit_run is the source of truth, and the input is
+  // readonly in the UI when audit_run is present anyway. If the lookup
+  // fails the audit_run was forged or expired; bounce home.
+  let ownerEmail: string | null;
+  try {
+    ownerEmail = await getAuditRunOwnerEmail(AuditRunId(auditRunId));
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error(
+      "[upgrade] audit_run owner lookup failed",
+      loggerSafe({
+        auditRunId,
+        message: scrubString(err instanceof Error ? err.message : String(err)),
+      }),
+    );
+    redirect(`/?from=upgrade&reason=invalid_audit`);
+  }
+
+  if (!ownerEmail) {
+    // eslint-disable-next-line no-console
+    console.warn(
+      "[upgrade] audit_run id not found",
+      loggerSafe({ auditRunId }),
+    );
+    redirect(`/?from=upgrade&reason=invalid_audit`);
+  }
+
+  const email = ownerEmail.toLowerCase();
+  if (!isValidEmail(email)) {
+    // DB-stored owner email failed our shape check — should never happen
+    // for accounts created via the audit intake (intake validates), but
+    // belt-and-suspenders against historical bad rows.
+    redirect(`/upgrade?audit_run=${auditRunId}&error=invalid_email`);
   }
 
   const origin = await getOrigin();
   const priceId = env.STRIPE_PRICE_ID_MONTHLY;
   if (!priceId) {
-    redirect(`/upgrade?error=billing_unconfigured`);
+    redirect(`/upgrade?audit_run=${auditRunId}&error=billing_unconfigured`);
   }
 
   // Wrap ONLY the Stripe call. `redirect()` throws NEXT_REDIRECT to
@@ -116,7 +115,7 @@ export async function createCheckoutAction(formData: FormData): Promise<void> {
       email,
       priceId,
       origin,
-      ...(auditRunId ? { auditRunId } : {}),
+      auditRunId,
     });
     url = result.url;
   } catch (err) {
@@ -124,7 +123,7 @@ export async function createCheckoutAction(formData: FormData): Promise<void> {
     console.error("[billing] checkout session creation failed", {
       message: scrubString(err instanceof Error ? err.message : String(err)),
     });
-    redirect(`/upgrade?error=checkout_failed`);
+    redirect(`/upgrade?audit_run=${auditRunId}&error=checkout_failed`);
   }
 
   redirect(url);

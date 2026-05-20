@@ -88,7 +88,12 @@ export async function createCheckoutSession(
     // Next.js 16 forbids `cookies().set()` during Server Component render,
     // and we need to issue the session cookie before /account loads.
     success_url: `${args.origin}/api/billing/redeem-success?welcome=1&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${args.origin}/upgrade?canceled=1`,
+    // cancel_url preserves the audit_run so the /upgrade page-level gate
+    // (which requires audit_run) lets the user back in. Falls back to the
+    // bare path when no audit_run was provided.
+    cancel_url: args.auditRunId
+      ? `${args.origin}/upgrade?audit_run=${args.auditRunId}&canceled=1`
+      : `${args.origin}/upgrade?canceled=1`,
   };
 
   const session = await stripe.checkout.sessions.create(params);
