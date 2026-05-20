@@ -73,6 +73,12 @@ monitor_jobs · event_log · webhook_endpoints_observed · events_synced`.
 Migrations applied: `0000_initial`, `0001_workspace_unique`,
 `0002_audit_run_partial_errors`.
 
+Migrations pending manual apply (V1.5+): `0003_billing_foundation`,
+`0004_monitor_job_digest_sent_at`, `0005_marketing_findings`,
+`0006_enable_rls` (Supabase advisor — enables RLS on all 12 public tables;
+service-role + direct postgres connection bypass RLS so app paths are
+unaffected).
+
 `drizzle-kit push` requires `DRIZZLE_DATABASE_URL` on session pooler (5432) —
 txn pooler (6543) doesn't support prepared statements.
 

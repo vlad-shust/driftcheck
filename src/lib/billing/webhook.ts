@@ -22,6 +22,7 @@ import { getDb } from "@/lib/db/client";
 import {
   stripeBillingEvents,
   subscriptions,
+  users,
   workspaces,
   type Subscription,
 } from "@/lib/db/schema";
@@ -39,6 +40,8 @@ import {
   defaultBindingDeps,
   type BindWorkspaceDeps,
 } from "./workspace-binding";
+import { sendTrialWelcome } from "@/lib/email/send-trial-welcome";
+import { sendSubscriptionActive } from "@/lib/email/send-subscription-active";
 
 export type SubscriptionStatus = Subscription["status"];
 
@@ -62,6 +65,17 @@ export interface UpdateSubscriptionByStripeIdArgs {
   cancelAtPeriodEnd: boolean;
 }
 
+export interface UpdateSubscriptionResult {
+  workspaceId: WorkspaceId | null;
+  /** Status the row held BEFORE this update was applied. Lets the handler
+   *  detect transitions (e.g., trialing → active = "card just added"). Null
+   *  when no row existed (out-of-order webhook delivery). */
+  previousStatus: SubscriptionStatus | null;
+  /** Owner email for the workspace, when the row existed. Used to address
+   *  lifecycle emails without a second DB hop. */
+  ownerEmail: string | null;
+}
+
 export interface WebhookDeps {
   /** Returns true if this event_id was newly claimed; false if already seen. */
   tryClaimEvent: (
@@ -74,11 +88,22 @@ export interface WebhookDeps {
   upsertSubscription: (args: UpsertSubscriptionArgs) => Promise<void>;
   updateSubscriptionByStripeId: (
     args: UpdateSubscriptionByStripeIdArgs,
-  ) => Promise<{ workspaceId: WorkspaceId | null }>;
+  ) => Promise<UpdateSubscriptionResult>;
   setWorkspacePlan: (
     workspaceId: WorkspaceId,
     plan: WorkspacePlan,
   ) => Promise<void>;
+  /** Fire-and-forget lifecycle emails. Injected for testability + so the
+   *  default implementation can be env-gated (silent when RESEND_API_KEY
+   *  is absent). Both should never throw — they log + swallow internally. */
+  sendTrialWelcome: (args: {
+    to: string;
+    trialEndsAt: Date;
+  }) => Promise<unknown>;
+  sendSubscriptionActive: (args: {
+    to: string;
+    nextBillAt: Date | null;
+  }) => Promise<unknown>;
 }
 
 export type WebhookResult =
@@ -246,6 +271,11 @@ async function handleCheckoutCompleted(
 
   await deps.setWorkspacePlan(binding.workspaceId, "monitor");
 
+  // Fire the trial-welcome email. Fire-and-forget — `sendTrialWelcome`
+  // swallows its own errors so a Resend hiccup doesn't 500 the webhook
+  // (which would cause Stripe to retry and we'd re-mail on success).
+  await deps.sendTrialWelcome({ to: email, trialEndsAt: trialEnd });
+
   return {
     kind: "processed",
     eventType: "checkout.session.completed",
@@ -261,9 +291,10 @@ async function handleSubscriptionUpdated(
   eventType: string,
   deps: WebhookDeps,
 ): Promise<WebhookResult> {
+  const newStatus = stripeStatusToOurs(sub.status);
   const result = await deps.updateSubscriptionByStripeId({
     stripeSubscriptionId: StripeSubscriptionId(sub.id),
-    status: stripeStatusToOurs(sub.status),
+    status: newStatus,
     currentPeriodEnd: currentPeriodEndFromSubscription(sub),
     trialEnd: epochToDate(sub.trial_end),
     priceId: priceIdFromSubscription(sub),
@@ -280,6 +311,22 @@ async function handleSubscriptionUpdated(
     );
     return { kind: "ignored", eventType };
   }
+
+  // Lifecycle email: trialing → active is the canonical "card added, trial
+  // converted" moment, but past_due → active (retry succeeded) is a similar
+  // positive transition worth confirming. Skip when previous status was
+  // already active (no real transition) or when the email is unknown.
+  if (
+    newStatus === "active" &&
+    result.previousStatus !== "active" &&
+    result.ownerEmail
+  ) {
+    await deps.sendSubscriptionActive({
+      to: result.ownerEmail,
+      nextBillAt: currentPeriodEndFromSubscription(sub),
+    });
+  }
+
   return {
     kind: "processed",
     eventType,
@@ -381,6 +428,25 @@ export function defaultWebhookDeps(): WebhookDeps {
     updateSubscriptionByStripeId: async (args) => {
       const db = getDb();
       const priceIdBranded = args.priceId ? PriceId(args.priceId) : null;
+
+      // Read the existing row (previous status + workspace + owner email)
+      // first so the handler can detect transitions like trialing → active.
+      // One JOIN; if no row exists, the UPDATE returns zero rows below.
+      const priorRows = await db
+        .select({
+          status: subscriptions.status,
+          workspaceId: subscriptions.workspaceId,
+          ownerEmail: users.email,
+        })
+        .from(subscriptions)
+        .innerJoin(workspaces, eq(workspaces.id, subscriptions.workspaceId))
+        .innerJoin(users, eq(users.id, workspaces.ownerUserId))
+        .where(
+          eq(subscriptions.stripeSubscriptionId, args.stripeSubscriptionId),
+        )
+        .limit(1);
+      const prior = priorRows[0] ?? null;
+
       const rows = await db
         .update(subscriptions)
         .set({
@@ -395,7 +461,11 @@ export function defaultWebhookDeps(): WebhookDeps {
         )
         .returning({ workspaceId: subscriptions.workspaceId });
       const r = rows[0];
-      return { workspaceId: r ? WorkspaceId(r.workspaceId) : null };
+      return {
+        workspaceId: r ? WorkspaceId(r.workspaceId) : null,
+        previousStatus: prior?.status ?? null,
+        ownerEmail: prior?.ownerEmail ?? null,
+      };
     },
     setWorkspacePlan: async (workspaceId, plan) => {
       const db = getDb();
@@ -404,5 +474,7 @@ export function defaultWebhookDeps(): WebhookDeps {
         .set({ plan })
         .where(and(eq(workspaces.id, workspaceId)));
     },
+    sendTrialWelcome: async (args) => sendTrialWelcome(args),
+    sendSubscriptionActive: async (args) => sendSubscriptionActive(args),
   };
 }

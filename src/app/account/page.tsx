@@ -230,6 +230,27 @@ export default async function AccountPage({
           </div>
         ) : null}
 
+        {/* Subscription-active success card. Renders when the row is in
+            `active` status — affirmative, minimalist confirmation that the
+            card is on file and the subscription is real. Persistent (not
+            dismissible) because it doubles as the active-state indicator
+            during normal use. Trialing / past_due / canceled use the
+            standard §01 block below. */}
+        {sub && sub.status === "active" && !sub.cancelAtPeriodEnd ? (
+          <div className="dc-success-card" role="status">
+            <p className="dc-success-card__eyebrow">
+              <span aria-hidden className="dc-success-card__check">
+                ✓
+              </span>{" "}
+              Active subscription
+            </p>
+            <h2 className="dc-success-card__h">
+              You&rsquo;re subscribed to {BRAND_NAME} Monitor.
+            </h2>
+            <p className="dc-success-card__sub">{renderSubLine(sub)}</p>
+          </div>
+        ) : null}
+
         {/* ─── Subscription ──────────────────────────────────────────── */}
         <section aria-labelledby="acct-sub-h2" className="dc-block">
           <div className="dc-block__head">
