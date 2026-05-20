@@ -7,6 +7,7 @@ import {
   type WebhookDeps,
   type UpsertSubscriptionArgs,
   type UpdateSubscriptionByStripeIdArgs,
+  type SubscriptionStatus,
 } from "./webhook";
 import type { BindWorkspaceDeps } from "./workspace-binding";
 import {
@@ -43,6 +44,8 @@ interface DepsWithSpies {
     upsert: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
     setPlan: ReturnType<typeof vi.fn>;
+    sendTrialWelcome: ReturnType<typeof vi.fn>;
+    sendSubscriptionActive: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -50,6 +53,13 @@ function buildDeps(opts: {
   claim?: boolean;
   /** Pass `null` explicitly to simulate "no row matched" from the UPDATE. */
   updateReturns?: WorkspaceId | null;
+  /** Previous status the existing subscription row held. Used to verify the
+   *  trialing→active transition email logic. Defaults to `trialing`. */
+  previousStatus?: SubscriptionStatus | null;
+  /** Owner email returned alongside the update result. Defaults to a
+   *  recognizable test value. Pass `null` to simulate a row without an
+   *  associated user (shouldn't happen in prod, defensive). */
+  ownerEmail?: string | null;
   bindingVia?: "audit_run" | "latest" | "stub";
 } = {}): DepsWithSpies {
   const tryClaim = vi.fn(async () => opts.claim ?? true);
@@ -57,12 +67,22 @@ function buildDeps(opts: {
   const upsert = vi.fn(async (_args: UpsertSubscriptionArgs) => undefined);
   const updateWorkspaceId =
     "updateReturns" in opts ? opts.updateReturns ?? null : WS;
+  const previousStatus =
+    "previousStatus" in opts
+      ? opts.previousStatus ?? null
+      : ("trialing" as const);
+  const ownerEmail =
+    "ownerEmail" in opts ? opts.ownerEmail ?? null : "founder@example.com";
   const update = vi.fn(
     async (_args: UpdateSubscriptionByStripeIdArgs) => ({
       workspaceId: updateWorkspaceId,
+      previousStatus,
+      ownerEmail,
     }),
   );
   const setPlan = vi.fn(async () => undefined);
+  const sendTrialWelcome = vi.fn(async () => undefined);
+  const sendSubscriptionActive = vi.fn(async () => undefined);
   const deps: WebhookDeps = {
     tryClaimEvent: tryClaim,
     markEventProcessed: markProcessed,
@@ -70,10 +90,20 @@ function buildDeps(opts: {
     upsertSubscription: upsert,
     updateSubscriptionByStripeId: update,
     setWorkspacePlan: setPlan,
+    sendTrialWelcome,
+    sendSubscriptionActive,
   };
   return {
     deps,
-    spies: { tryClaim, markProcessed, upsert, update, setPlan },
+    spies: {
+      tryClaim,
+      markProcessed,
+      upsert,
+      update,
+      setPlan,
+      sendTrialWelcome,
+      sendSubscriptionActive,
+    },
   };
 }
 
@@ -180,6 +210,14 @@ describe("handleBillingWebhook — checkout.session.completed", () => {
     expect(upsertArg.cancelAtPeriodEnd).toBe(false);
     expect(upsertArg.trialEnd).toBeInstanceOf(Date);
     expect(spies.setPlan).toHaveBeenCalledWith(WS, "monitor");
+    // Lifecycle email — fires once at trial start.
+    expect(spies.sendTrialWelcome).toHaveBeenCalledTimes(1);
+    const trialArg = spies.sendTrialWelcome.mock.calls[0]?.[0] as {
+      to: string;
+      trialEndsAt: Date;
+    };
+    expect(trialArg.to).toBe("founder@example.com");
+    expect(trialArg.trialEndsAt).toBeInstanceOf(Date);
   });
 
   it("routes the audit_run-prefixed reference through workspace-binding", async () => {
@@ -262,6 +300,82 @@ describe("handleBillingWebhook — subscription lifecycle", () => {
     expect(updateArg.status).toBe("canceled");
     expect(updateArg.cancelAtPeriodEnd).toBe(true);
     expect(spies.setPlan).toHaveBeenCalledWith(WS, "free_audit");
+  });
+
+  it("fires subscription-active email on trialing → active transition", async () => {
+    const { deps, spies } = buildDeps({
+      previousStatus: "trialing",
+      ownerEmail: "founder@example.com",
+    });
+    await handleBillingWebhook(
+      subscriptionEvent("customer.subscription.updated", {
+        status: "active",
+      }),
+      deps,
+    );
+    expect(spies.sendSubscriptionActive).toHaveBeenCalledTimes(1);
+    const arg = spies.sendSubscriptionActive.mock.calls[0]?.[0] as {
+      to: string;
+      nextBillAt: Date | null;
+    };
+    expect(arg.to).toBe("founder@example.com");
+    expect(arg.nextBillAt).toBeInstanceOf(Date);
+  });
+
+  it("does NOT fire subscription-active when status was already active", async () => {
+    const { deps, spies } = buildDeps({
+      previousStatus: "active",
+      ownerEmail: "founder@example.com",
+    });
+    await handleBillingWebhook(
+      subscriptionEvent("customer.subscription.updated", {
+        status: "active",
+      }),
+      deps,
+    );
+    expect(spies.sendSubscriptionActive).not.toHaveBeenCalled();
+  });
+
+  it("does NOT fire subscription-active when new status is not active", async () => {
+    const { deps, spies } = buildDeps({
+      previousStatus: "active",
+      ownerEmail: "founder@example.com",
+    });
+    await handleBillingWebhook(
+      subscriptionEvent("customer.subscription.updated", {
+        status: "past_due",
+      }),
+      deps,
+    );
+    expect(spies.sendSubscriptionActive).not.toHaveBeenCalled();
+  });
+
+  it("fires subscription-active on past_due → active recovery", async () => {
+    const { deps, spies } = buildDeps({
+      previousStatus: "past_due",
+      ownerEmail: "founder@example.com",
+    });
+    await handleBillingWebhook(
+      subscriptionEvent("customer.subscription.updated", {
+        status: "active",
+      }),
+      deps,
+    );
+    expect(spies.sendSubscriptionActive).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips subscription-active when ownerEmail is missing", async () => {
+    const { deps, spies } = buildDeps({
+      previousStatus: "trialing",
+      ownerEmail: null,
+    });
+    await handleBillingWebhook(
+      subscriptionEvent("customer.subscription.updated", {
+        status: "active",
+      }),
+      deps,
+    );
+    expect(spies.sendSubscriptionActive).not.toHaveBeenCalled();
   });
 });
 
