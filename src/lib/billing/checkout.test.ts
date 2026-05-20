@@ -53,7 +53,7 @@ describe("createCheckoutSession", () => {
     expect(params.line_items?.[0]?.quantity).toBe(1);
   });
 
-  it("threads audit_run_id into subscription metadata + client_reference_id", async () => {
+  it("threads audit_run_id into metadata + client_reference_id + cancel_url", async () => {
     const { stripe, create } = stubStripe();
     await createCheckoutSession(
       { ...BASE_ARGS, auditRunId: "11111111-2222-3333-4444-555555555555" },
@@ -65,6 +65,11 @@ describe("createCheckoutSession", () => {
     );
     expect(params.subscription_data?.metadata?.["audit_run_id"]).toBe(
       "11111111-2222-3333-4444-555555555555",
+    );
+    // cancel_url must carry audit_run so the page-level gate on /upgrade
+    // (which requires audit_run) lets the user back in after a cancel.
+    expect(params.cancel_url).toBe(
+      "https://driftcheck.io/upgrade?audit_run=11111111-2222-3333-4444-555555555555&canceled=1",
     );
   });
 
