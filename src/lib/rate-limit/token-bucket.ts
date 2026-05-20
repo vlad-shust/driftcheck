@@ -99,3 +99,10 @@ export const MAGIC_LINK_IP_BUCKET = createBucket({
   capacity: 50,
   refillPerSec: 50 / 3600,
 });
+
+// AI column-mapping suggestion (V1.6): 10 / 5min / IP. Each consumed token is
+// one paid AI Gateway call — the exact-match short-circuit never consumes one.
+export const SUGGEST_MAPPING_BUCKET = createBucket({
+  capacity: 10,
+  refillPerSec: 10 / 300,
+});
