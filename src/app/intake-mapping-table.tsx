@@ -8,12 +8,10 @@
 import {
   CANONICAL_FIELDS,
   REQUIRED_CANONICAL_FIELDS,
+  type ColumnMapping,
 } from "@/lib/csv/canonical-fields";
 import type { CsvProbe } from "@/lib/csv/probe.types";
 import type { MappingSuggestion } from "@/lib/csv/suggest-mapping";
-
-/** Source CSV header (as probed) → canonical field name. */
-export type ColumnMapping = Record<string, string>;
 
 /** AI suggestions at or above this confidence pre-fill the dropdown; below it
  *  the dropdown stays blank with an "unsure" prompt. */

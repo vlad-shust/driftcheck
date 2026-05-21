@@ -83,3 +83,7 @@ const NAME_SET: ReadonlySet<string> = new Set(CANONICAL_FIELD_NAMES);
 export function isCanonicalField(name: string): boolean {
   return NAME_SET.has(name);
 }
+
+/** A user CSV's source header → a canonical field name. Produced by the AI
+ *  mapping step, applied at parse time by parseCsv. */
+export type ColumnMapping = Record<string, string>;

@@ -5,8 +5,10 @@
 // moves the blob to its workspace-scoped final path, and creates the
 // audit_runs row. Idempotent on auditId.
 
+import { z } from "zod";
 import type { ParseResult } from "@/lib/csv/parser";
 import { MAX_CSV_BYTES } from "@/lib/csv/parser";
+import type { ColumnMapping } from "@/lib/csv/canonical-fields";
 import type { IntentPayload } from "@/lib/auth/intent-token";
 
 // sealed_box overhead = ephemeral pubkey (32) + box auth tag (16) = 48 bytes.
@@ -21,8 +23,17 @@ import type {
 } from "@/lib/types/brand";
 import { describeError } from "@/lib/errors/describe";
 
+/** Validates the column mapping posted alongside the intent token: keys are
+ *  source headers, values canonical field names. Bounded so a crafted body
+ *  can't balloon the parse. */
+export const FinalizeMappingSchema = z
+  .record(z.string().max(200), z.string().max(80))
+  .refine((m) => Object.keys(m).length <= 80, "too many mapped columns");
+
 export interface FinalizeInput {
   intent: IntentPayload;
+  /** AI column mapping confirmed by the user, applied to the CSV parse. */
+  mapping?: ColumnMapping;
 }
 
 export type FinalizeFailure =
@@ -46,7 +57,7 @@ export interface FinalizeDeps {
   /** Decrypts the sealed_box ciphertext server-side. */
   decryptCsv: (cipher: Uint8Array) => Promise<Uint8Array>;
   /** Parses the plaintext CSV. Throws CsvParseError on hard fail. */
-  parseCsv: (buf: Uint8Array) => ParseResult;
+  parseCsv: (buf: Uint8Array, mapping?: ColumnMapping) => ParseResult;
   /** Idempotent on (owner_user_id, stripe_account_id). */
   upsertWorkspace: (args: {
     email: string;
@@ -126,7 +137,7 @@ export async function processAuditFinalize(
 
     let parsed: ParseResult;
     try {
-      parsed = deps.parseCsv(plain);
+      parsed = deps.parseCsv(plain, input.mapping);
     } catch (err) {
       return {
         kind: "csv_malformed",

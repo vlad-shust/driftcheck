@@ -12,14 +12,16 @@ import { encryptBytesBrowser } from "@/lib/crypto/sealed-box-browser";
 import { MAX_CSV_BYTES } from "@/lib/csv/parser";
 import { probeCsvFile } from "@/lib/csv/probe";
 import { scrubSamples } from "@/lib/csv/scrub-samples";
-import { REQUIRED_CANONICAL_FIELDS } from "@/lib/csv/canonical-fields";
+import {
+  REQUIRED_CANONICAL_FIELDS,
+  type ColumnMapping,
+} from "@/lib/csv/canonical-fields";
 import type { CsvProbe } from "@/lib/csv/probe.types";
 import type { MappingSuggestion } from "@/lib/csv/suggest-mapping";
 import {
   IntakeMappingTable,
   deriveInitialMapping,
   missingRequiredFields,
-  type ColumnMapping,
 } from "./intake-mapping-table";
 
 interface ErrorPayload {

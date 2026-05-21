@@ -7,8 +7,9 @@
 
 import { eq } from "drizzle-orm";
 import { NextRequest } from "next/server";
-import { processAuditFinalize } from "./finalize";
+import { FinalizeMappingSchema, processAuditFinalize } from "./finalize";
 import { verifyIntent } from "@/lib/auth/intent-token";
+import type { ColumnMapping } from "@/lib/csv/canonical-fields";
 import { parseCsv } from "@/lib/csv/parser";
 import { decryptBytes } from "@/lib/crypto/sealed-box";
 import { getDb } from "@/lib/db/client";
@@ -80,12 +81,28 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
+  // Optional AI column mapping — posted in the body (not the signed token,
+  // which is minted before the user confirms the mapping). A bad mapping is
+  // not a security risk, but reject a malformed one so it surfaces clearly.
+  let mapping: ColumnMapping | undefined;
+  const rawMapping = (body as { mapping?: unknown }).mapping;
+  if (rawMapping !== undefined) {
+    const parsedMapping = FinalizeMappingSchema.safeParse(rawMapping);
+    if (!parsedMapping.success) {
+      return Response.json(
+        { error: { code: "validation", detail: "Invalid column mapping." } },
+        { status: 422 },
+      );
+    }
+    mapping = parsedMapping.data;
+  }
+
   const outcome = await processAuditFinalize(
-    { intent },
+    { intent, ...(mapping ? { mapping } : {}) },
     {
       downloadInboxCsv: (auditId) => downloadInboxCsv(auditId),
       decryptCsv: (cipher) => decryptBytes(cipher, publicKey, secretKey),
-      parseCsv: (buf) => parseCsv(buf),
+      parseCsv: (buf, m) => parseCsv(buf, m),
       upsertWorkspace: async (args) => {
         const db = getDb();
         const userRow = (
@@ -186,6 +203,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         auditId: outcome.auditId,
         auditRunId: outcome.auditRunId,
         csvRowCount: outcome.csvRowCount,
+        mappedColumns: mapping ? Object.keys(mapping).length : 0,
       }),
     );
     return Response.json(

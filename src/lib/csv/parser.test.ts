@@ -310,3 +310,61 @@ describe("parseCsv — duplicate-key warnings (C4)", () => {
     expect(dupWarnings).toEqual([]);
   });
 });
+
+describe("parseCsv — column mapping", () => {
+  const NONCANONICAL =
+    "customer_uuid,user_email,tier,subscription_state\n" +
+    "cust_1,a@b.com,pro,active\n";
+
+  it("renames source headers to canonical fields", () => {
+    const out = parseCsv(buf(NONCANONICAL), {
+      customer_uuid: "external_customer_id",
+      user_email: "email",
+      tier: "plan_code",
+      subscription_state: "status",
+    });
+    expect(out.rows).toHaveLength(1);
+    expect(out.rows[0]?.externalCustomerId).toBe("cust_1");
+    expect(out.rows[0]?.email).toBe("a@b.com");
+    expect(out.rows[0]?.planCode).toBe("pro");
+    expect(out.rows[0]?.status).toBe("active");
+  });
+
+  it("throws on the same CSV without a mapping", () => {
+    expect(() => parseCsv(buf(NONCANONICAL))).toThrow(CsvParseError);
+  });
+
+  it("matches source headers case-insensitively", () => {
+    const csv = buf(
+      "Customer_UUID,User_Email,Tier,Subscription_State\n" +
+        "cust_1,a@b.com,pro,active\n",
+    );
+    const out = parseCsv(csv, {
+      customer_uuid: "external_customer_id",
+      user_email: "email",
+      tier: "plan_code",
+      subscription_state: "status",
+    });
+    expect(out.rows[0]?.externalCustomerId).toBe("cust_1");
+  });
+
+  it("ignores mapping entries whose target is not a canonical field", () => {
+    expect(() =>
+      parseCsv(buf(NONCANONICAL), {
+        customer_uuid: "made_up_field",
+        user_email: "email",
+        tier: "plan_code",
+        subscription_state: "status",
+      }),
+    ).toThrow(/external_customer_id/);
+  });
+
+  it("can map an optional field", () => {
+    const csv = buf(
+      "external_customer_id,email,plan_code,status,renews\n" +
+        "cust_1,a@b.com,pro,active,2026-07-01\n",
+    );
+    const out = parseCsv(csv, { renews: "current_period_end" });
+    expect(out.rows[0]?.currentPeriodEnd).toBeInstanceOf(Date);
+  });
+});

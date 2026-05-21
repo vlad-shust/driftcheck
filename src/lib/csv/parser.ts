@@ -5,6 +5,7 @@ import dayjs from "dayjs";
 import customParseFormat from "dayjs/plugin/customParseFormat";
 import utc from "dayjs/plugin/utc";
 import { SIMPLE_EMAIL_RE } from "@/lib/validation/patterns";
+import { isCanonicalField, type ColumnMapping } from "./canonical-fields";
 
 dayjs.extend(utc);
 dayjs.extend(customParseFormat);
@@ -159,8 +160,36 @@ function parseBool(raw: string): boolean | undefined {
 
 // ─── Main entry ───────────────────────────────────────────────────────────
 
-export function parseCsv(input: Uint8Array | Buffer): ParseResult {
+/**
+ * source header (trimmed, lowercased) → canonical field. Only entries whose
+ * target is a real canonical field are kept — a stray value would otherwise
+ * rename a column to an unknown header.
+ */
+function buildHeaderLookup(
+  mapping: ColumnMapping | undefined,
+): ReadonlyMap<string, string> {
+  const lookup = new Map<string, string>();
+  if (mapping === undefined) return lookup;
+  for (const [source, target] of Object.entries(mapping)) {
+    if (isCanonicalField(target)) {
+      lookup.set(source.trim().toLowerCase(), target);
+    }
+  }
+  return lookup;
+}
+
+/**
+ * Parse a CSV into canonical rows. When `mapping` is supplied (from the AI
+ * column-mapping step), each source header is renamed to its canonical field
+ * during parsing — the required-header check and the rest of the parser then
+ * run unchanged. Without `mapping`, behaviour is exactly as before.
+ */
+export function parseCsv(
+  input: Uint8Array | Buffer,
+  mapping?: ColumnMapping,
+): ParseResult {
   const buf = input instanceof Uint8Array ? input : Uint8Array.from(input);
+  const headerLookup = buildHeaderLookup(mapping);
 
   if (buf.byteLength > MAX_CSV_BYTES) {
     throw new CsvParseError(
@@ -182,7 +211,11 @@ export function parseCsv(input: Uint8Array | Buffer): ParseResult {
   let records: Array<Record<string, string>>;
   try {
     records = parseSync(decoded.text, {
-      columns: (header: string[]) => header.map((h) => h.trim().toLowerCase()),
+      columns: (header: string[]) =>
+        header.map((h) => {
+          const norm = h.trim().toLowerCase();
+          return headerLookup.get(norm) ?? norm;
+        }),
       bom: true,
       skip_empty_lines: true,
       trim: true,
