@@ -10,6 +10,17 @@
 import { useRef, useState } from "react";
 import { encryptBytesBrowser } from "@/lib/crypto/sealed-box-browser";
 import { MAX_CSV_BYTES } from "@/lib/csv/parser";
+import { probeCsvFile } from "@/lib/csv/probe";
+import { scrubSamples } from "@/lib/csv/scrub-samples";
+import { REQUIRED_CANONICAL_FIELDS } from "@/lib/csv/canonical-fields";
+import type { CsvProbe } from "@/lib/csv/probe.types";
+import type { MappingSuggestion } from "@/lib/csv/suggest-mapping";
+import {
+  IntakeMappingTable,
+  deriveInitialMapping,
+  missingRequiredFields,
+  type ColumnMapping,
+} from "./intake-mapping-table";
 
 interface ErrorPayload {
   code: string;
@@ -20,6 +31,19 @@ type SubmitState =
   | { kind: "idle" }
   | { kind: "submitting" }
   | { kind: "error"; error: ErrorPayload; status: number };
+
+// Column-mapping flow, driven by the attached CSV. "none" covers both no
+// file and a file whose headers are already canonical (no mapping needed).
+type MappingFlow =
+  | { kind: "none" }
+  | { kind: "analyzing" }
+  | {
+      kind: "active";
+      probe: CsvProbe;
+      suggestions: MappingSuggestion[] | null;
+      aiNote: string | null;
+      map: ColumnMapping;
+    };
 
 interface SignedUpload {
   url: string;
@@ -41,17 +65,90 @@ export function IntakeForm(): React.ReactNode {
   const [csvFileName, setCsvFileName] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
+  const [mapping, setMapping] = useState<MappingFlow>({ kind: "none" });
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Generation counter — a stale runMappingFlow (slow fetch from a file the
+  // user has since replaced/removed) checks this before committing state.
+  const mappingRunRef = useRef(0);
 
   function clearFile(): void {
     if (fileInputRef.current) fileInputRef.current.value = "";
     setCsvFileName(null);
     setDropError(null);
+    mappingRunRef.current++;
+    setMapping({ kind: "none" });
+  }
+
+  /**
+   * Probe the attached CSV; if its headers aren't already canonical, ask the
+   * AI for a column mapping and surface the confirmation table. Best-effort —
+   * any failure degrades to manual mapping rather than blocking intake.
+   */
+  async function runMappingFlow(file: File): Promise<void> {
+    const runId = ++mappingRunRef.current;
+    setMapping({ kind: "analyzing" });
+
+    let probe: CsvProbe;
+    try {
+      probe = await probeCsvFile(file);
+    } catch {
+      if (mappingRunRef.current === runId) setMapping({ kind: "none" });
+      return;
+    }
+    if (mappingRunRef.current !== runId) return;
+
+    const lowered = probe.headers.map((h) => h.toLowerCase());
+    const alreadyCanonical = REQUIRED_CANONICAL_FIELDS.every((f) =>
+      lowered.includes(f),
+    );
+    if (alreadyCanonical) {
+      setMapping({ kind: "none" });
+      return;
+    }
+
+    let suggestions: MappingSuggestion[] | null = null;
+    let aiNote: string | null = null;
+    try {
+      const res = await fetch("/api/intake/suggest-mapping", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          headers: probe.headers,
+          samples: scrubSamples(probe.samples),
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          suggestions: MappingSuggestion[];
+        };
+        suggestions = data.suggestions;
+      } else if (res.status === 503) {
+        aiNote =
+          "Automatic mapping is unavailable right now — map your columns manually below.";
+      } else {
+        aiNote =
+          "We couldn't suggest a mapping automatically — map your columns manually below.";
+      }
+    } catch {
+      aiNote =
+        "We couldn't reach the mapping service — map your columns manually below.";
+    }
+    if (mappingRunRef.current !== runId) return;
+
+    setMapping({
+      kind: "active",
+      probe,
+      suggestions,
+      aiNote,
+      map: suggestions ? deriveInitialMapping(suggestions) : {},
+    });
   }
 
   function raiseDropError(code: string, detail: string): void {
     setDropError(detail);
     setCsvFileName(null);
+    mappingRunRef.current++;
+    setMapping({ kind: "none" });
     if (fileInputRef.current) fileInputRef.current.value = "";
     // Mirror to the global ErrorBanner so the failure is impossible to miss
     // even if the user is scrolled past the drop zone.
@@ -88,6 +185,7 @@ export function IntakeForm(): React.ReactNode {
     setDropError(null);
     // Clear any previous global error since we now have a valid file.
     if (state.kind === "error") setState({ kind: "idle" });
+    void runMappingFlow(file);
   }
 
   function onAttachDragOver(e: React.DragEvent<HTMLDivElement>): void {
@@ -113,6 +211,15 @@ export function IntakeForm(): React.ReactNode {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
+    // Defensive: the submit button is already disabled in these states, but
+    // guard here too in case of an Enter-key submit path.
+    if (mapping.kind === "analyzing") return;
+    if (
+      mapping.kind === "active" &&
+      missingRequiredFields(mapping.map).length > 0
+    ) {
+      return;
+    }
     const form = new FormData(e.currentTarget);
     const email = String(form.get("email") ?? "");
     const stripeKey = String(form.get("stripeKey") ?? "");
@@ -229,7 +336,10 @@ export function IntakeForm(): React.ReactNode {
       finalizeRes = await fetch("/api/audit", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ intentToken: presign.intentToken }),
+        body: JSON.stringify({
+          intentToken: presign.intentToken,
+          ...(mapping.kind === "active" ? { mapping: mapping.map } : {}),
+        }),
       });
     } catch (err) {
       setState({
@@ -280,6 +390,11 @@ export function IntakeForm(): React.ReactNode {
   }
 
   const submitting = state.kind === "submitting";
+  const mappingBusy = mapping.kind === "analyzing";
+  const mappingIncomplete =
+    mapping.kind === "active" &&
+    missingRequiredFields(mapping.map).length > 0;
+  const submitDisabled = submitting || mappingBusy || mappingIncomplete;
 
   return (
     <form onSubmit={onSubmit} className="dc-form" autoComplete="off" noValidate aria-label="Audit intake">
@@ -418,18 +533,39 @@ export function IntakeForm(): React.ReactNode {
             </div>
           ) : null}
         </div>
+        {mapping.kind === "analyzing" ? (
+          <p className="dc-mapping__pending">
+            <span aria-hidden className="dc-spinner" />
+            <span>Analyzing your file…</span>
+          </p>
+        ) : null}
+        {mapping.kind === "active" ? (
+          <IntakeMappingTable
+            probe={mapping.probe}
+            suggestions={mapping.suggestions}
+            aiNote={mapping.aiNote}
+            mapping={mapping.map}
+            disabled={submitting}
+            onChange={(map) =>
+              setMapping((prev) =>
+                prev.kind === "active" ? { ...prev, map } : prev,
+              )
+            }
+          />
+        ) : null}
         <details className="dc-help dc-help--details">
           <summary>What columns should the CSV have?</summary>
           <p>
-            We expect these headers exactly:{" "}
+            Ideal headers:{" "}
             <code>
               external_customer_id, email, plan_code, status,
               current_period_end, created_at
             </code>
-            . If your DB uses different names (<code>user_id</code>,{" "}
-            <code>tier</code>, <code>subscribed</code>, …) rename the columns
-            in your export, or skip the upload — the audit still runs on the
-            Stripe-only detectors.
+            . If your export uses different names (<code>user_id</code>,{" "}
+            <code>tier</code>, <code>subscribed</code>, …) that&apos;s fine —
+            once you attach the file we&apos;ll suggest a column mapping for
+            you to confirm. Or skip the upload entirely — the audit still runs
+            on the Stripe-only detectors.
           </p>
         </details>
       </div>
@@ -450,7 +586,7 @@ export function IntakeForm(): React.ReactNode {
       <button
         type="submit"
         className="dc-btn dc-btn--block"
-        disabled={submitting}
+        disabled={submitDisabled}
       >
         {submitting ? (
           <>
