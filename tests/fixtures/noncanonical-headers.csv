@@ -1,0 +1,4 @@
+customer_uuid,user_email,tier,subscription_state,renews_on
+u-0001,founder.one@example-a.com,pro,active,2026-07-01
+u-0002,founder.two@example-b.com,starter,past_due,2026-06-15
+u-0003,founder.three@example-c.com,team,trialing,2026-06-30

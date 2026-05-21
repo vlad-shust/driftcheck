@@ -48,6 +48,13 @@ export async function generateStructured<T>(
     temperature: 0,
     abortSignal: AbortSignal.timeout(CALL_TIMEOUT_MS),
   });
+  // Cost visibility — each call is metered input/output tokens.
+  // eslint-disable-next-line no-console
+  console.log("[ai-gateway] column-mapping call", {
+    model: MAPPING_MODEL,
+    inputTokens: result.usage.inputTokens ?? 0,
+    outputTokens: result.usage.outputTokens ?? 0,
+  });
   return {
     object: result.object,
     inputTokens: result.usage.inputTokens,
