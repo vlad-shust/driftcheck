@@ -1,9 +1,10 @@
 // src/lib/csv/canonical-fields.ts
 //
 // The canonical CSV schema Driftcheck's detectors consume — single source of
-// truth for the AI column-mapping step. Field names MUST match the header
-// keys parser.ts validates (its REQUIRED_FIELDS / OPTIONAL_FIELDS); a test in
-// suggest-mapping.test.ts pins the names so the two cannot drift silently.
+// truth for the AI column-mapping step. Field names MUST match the header keys
+// parser.ts validates; the drift-guard test in suggest-mapping.test.ts
+// cross-checks these against parser.ts's exported REQUIRED_FIELDS /
+// OPTIONAL_FIELDS so the two cannot drift silently.
 
 export interface CanonicalField {
   /** Header key as it must appear after mapping for parser.ts to accept it. */

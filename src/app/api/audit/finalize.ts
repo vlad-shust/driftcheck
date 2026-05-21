@@ -25,10 +25,16 @@ import { describeError } from "@/lib/errors/describe";
 
 /** Validates the column mapping posted alongside the intent token: keys are
  *  source headers, values canonical field names. Bounded so a crafted body
- *  can't balloon the parse. */
+ *  can't balloon the parse, and value-unique so two columns can't be mapped
+ *  to the same canonical field (which would silently drop a column at parse
+ *  time — the UI prevents this, but the body is unsigned). */
 export const FinalizeMappingSchema = z
   .record(z.string().max(200), z.string().max(80))
-  .refine((m) => Object.keys(m).length <= 80, "too many mapped columns");
+  .refine((m) => Object.keys(m).length <= 80, "too many mapped columns")
+  .refine((m) => {
+    const values = Object.values(m);
+    return new Set(values).size === values.length;
+  }, "two columns map to the same field");
 
 export interface FinalizeInput {
   intent: IntentPayload;
@@ -83,6 +89,7 @@ export interface FinalizeDeps {
     csvBlobRef: string | null;
     csvRowCount: number | null;
     source: string | null;
+    columnMapping: ColumnMapping | null;
   }) => Promise<{ auditId: AuditId; auditRunId: AuditRunId; replayed: boolean }>;
   fireAuditRequested: (args: {
     workspaceId: WorkspaceId;
@@ -191,6 +198,7 @@ export async function processAuditFinalize(
       csvBlobRef,
       csvRowCount,
       source: intent.source,
+      columnMapping: input.mapping ?? null,
     });
   } catch (err) {
     return {

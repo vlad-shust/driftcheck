@@ -36,6 +36,7 @@ import type {
   WorkspaceId,
   WorkspacePlan,
 } from "@/lib/types/brand";
+import type { ColumnMapping } from "@/lib/csv/canonical-fields";
 
 // ─── Enums ────────────────────────────────────────────────────────────────
 
@@ -137,6 +138,10 @@ export const audits = pgTable("audits", {
     .$type<WorkspaceId>()
     .references(() => workspaces.id, { onDelete: "cascade" }),
   csvBlobRef: text("csv_blob_ref"), // Supabase Storage path: csv-uploads/{ws}/{audit}.csv.enc
+  // V1.6: AI column mapping (source CSV header → canonical field) confirmed by
+  // the user at intake. Persisted here because parseCsv must apply it on every
+  // run — finalize, the recon job, and nightly monitor re-scans alike.
+  columnMapping: jsonb("column_mapping").$type<ColumnMapping | null>(),
   planCodeToPriceIdMap: jsonb("plan_code_to_price_id_map")
     .$type<Record<string, PriceId>>(),
   createdAt: timestamp("created_at", { withTimezone: true })

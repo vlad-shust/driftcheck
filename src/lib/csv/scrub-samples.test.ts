@@ -11,6 +11,16 @@ describe("scrubCell", () => {
     expect(scrubCell("x@y.COM")).toBe("***@***.com");
   });
 
+  it("masks an email embedded in a longer cell", () => {
+    expect(scrubCell("contact: jane@acme.io (primary)")).toBe(
+      "contact: ***@***.io (primary)",
+    );
+  });
+
+  it("masks every email when a cell holds more than one", () => {
+    expect(scrubCell("a@x.com, b@y.org")).toBe("***@***.com, ***@***.org");
+  });
+
   it("masks Stripe object ids but keeps the prefix", () => {
     expect(scrubCell("cus_ABC123xyz")).toBe("cus_***");
     expect(scrubCell("sub_9988")).toBe("sub_***");

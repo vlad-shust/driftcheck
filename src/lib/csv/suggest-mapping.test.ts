@@ -4,6 +4,7 @@ import {
   CANONICAL_FIELD_NAMES,
   REQUIRED_CANONICAL_FIELDS,
 } from "./canonical-fields";
+import { OPTIONAL_FIELDS, REQUIRED_FIELDS } from "./parser";
 import {
   processSuggestMapping,
   type ModelMapping,
@@ -56,6 +57,16 @@ describe("processSuggestMapping — drift guard", () => {
       "email",
       "plan_code",
       "status",
+    ]);
+  });
+
+  it("stays in sync with parser.ts REQUIRED_FIELDS / OPTIONAL_FIELDS", () => {
+    // The real cross-file guard: if parser.ts adds/renames a field but
+    // canonical-fields.ts doesn't (or vice versa), this fails.
+    expect(REQUIRED_CANONICAL_FIELDS).toEqual([...REQUIRED_FIELDS]);
+    expect(CANONICAL_FIELD_NAMES).toEqual([
+      ...REQUIRED_FIELDS,
+      ...OPTIONAL_FIELDS,
     ]);
   });
 });
@@ -242,7 +253,11 @@ describe("processSuggestMapping — failure modes", () => {
       }),
     );
     expect(out).toMatchObject({ kind: "ai_error", status: 502 });
-    if (out.kind === "ai_error") expect(out.detail).toContain("gateway boom");
+    // The raw error must not reach the client — generic detail only.
+    if (out.kind === "ai_error") {
+      expect(out.detail).not.toContain("gateway boom");
+      expect(out.detail).toMatch(/temporarily unavailable/i);
+    }
   });
 
   it("returns 422 for empty headers", async () => {

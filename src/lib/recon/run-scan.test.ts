@@ -11,6 +11,7 @@ import type {
 } from "./types";
 import { buildIndexedCsv } from "./csv-index";
 import type { ParsedRow } from "@/lib/csv/parser";
+import type { ColumnMapping } from "@/lib/csv/canonical-fields";
 
 const RUN = AuditRunId("run_t");
 const WS = WorkspaceId("ws_t");
@@ -96,6 +97,7 @@ interface DepOverrides extends Partial<RunScanDeps> {
   scanAt?: Date;
   csvBlobRef?: string | null;
   csvRows?: ParsedRow[];
+  columnMapping?: ColumnMapping | null;
 }
 
 function makeDeps(overrides: DepOverrides = {}): RunScanDeps {
@@ -114,6 +116,7 @@ function makeDeps(overrides: DepOverrides = {}): RunScanDeps {
         auditId: AUDIT,
         encryptedStripeKey: "ENCRYPTED",
         csvBlobRef: overrides.csvBlobRef ?? null,
+        columnMapping: overrides.columnMapping ?? null,
         workspaceDisplayName: "Acme Inc",
         stripeAccountIdLast4: "1234",
       }),
@@ -691,6 +694,18 @@ describe("runScan", () => {
     // Leakage rollup: max(1885, 580) === 1885, NOT 1885 + 580.
     expect(persist.mock.calls[0]?.[0].totalLeakageCents).toBe(d6Impact);
     expect(completed.mock.calls[0]?.[1].totalLeakageCents).toBe(d6Impact);
+  });
+
+  it("threads the audit's column mapping from loadContext into loadCsv", async () => {
+    const mapping: ColumnMapping = { user_id: "external_customer_id" };
+    const loadCsv = vi.fn().mockResolvedValue(buildIndexedCsv([]));
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      columnMapping: mapping,
+      loadCsv,
+    });
+    await runScan(RUN, deps);
+    expect(loadCsv).toHaveBeenCalledWith("csv-uploads/ws/run.csv.enc", mapping);
   });
 
   // ── R4 partial-failure cases ─────────────────────────────────────────────

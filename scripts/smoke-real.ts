@@ -171,6 +171,7 @@ const result = await runScan(RUN, {
     auditId: AUDIT,
     encryptedStripeKey: "stub-not-used",
     csvBlobRef: "stub-not-used",
+    columnMapping: null,
     workspaceDisplayName: "Smoke Test",
     stripeAccountIdLast4: "ZZTQ",
   }),

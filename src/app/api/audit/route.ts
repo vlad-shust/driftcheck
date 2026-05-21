@@ -146,6 +146,7 @@ export async function POST(req: NextRequest): Promise<Response> {
               id: args.auditId,
               workspaceId: args.workspaceId,
               csvBlobRef: args.csvBlobRef,
+              columnMapping: args.columnMapping,
             })
             .onConflictDoNothing({ target: audits.id })
             .returning({ id: audits.id });

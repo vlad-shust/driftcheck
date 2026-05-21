@@ -22,6 +22,7 @@ import { buildIndexedCsv, type IndexedCsv } from "./csv-index";
 import { loadCsvFromStorage } from "@/lib/csv/from-storage";
 import { downloadEncryptedCsv } from "@/lib/storage/csv";
 import { parseCsv } from "@/lib/csv/parser";
+import type { ColumnMapping } from "@/lib/csv/canonical-fields";
 
 /**
  * Load everything the PDF + email steps need about a completed (or
@@ -178,6 +179,9 @@ export async function loadContext(auditRunId: AuditRunId): Promise<{
   auditId: AuditId;
   encryptedStripeKey: string;
   csvBlobRef: string | null;
+  /** V1.6 AI column mapping to apply when parsing the CSV; null when the
+   *  headers were already canonical. */
+  columnMapping: ColumnMapping | null;
   /** PDF cover surfaces this; null when the workspace was never named. */
   workspaceDisplayName: string | null;
   /** Last-4 of the Stripe account id for the PDF cover (`acct_…lAst4`). */
@@ -190,6 +194,7 @@ export async function loadContext(auditRunId: AuditRunId): Promise<{
       auditId: audits.id,
       encryptedStripeKey: workspaces.stripeKeyEncrypted,
       csvBlobRef: audits.csvBlobRef,
+      columnMapping: audits.columnMapping,
       workspaceDisplayName: workspaces.displayName,
       stripeAccountId: workspaces.stripeAccountId,
     })
@@ -209,6 +214,7 @@ export async function loadContext(auditRunId: AuditRunId): Promise<{
     auditId: AuditId(row.auditId),
     encryptedStripeKey: row.encryptedStripeKey,
     csvBlobRef: row.csvBlobRef,
+    columnMapping: row.columnMapping,
     workspaceDisplayName: row.workspaceDisplayName,
     stripeAccountIdLast4: acct.slice(-4) || "????",
   };
@@ -312,15 +318,20 @@ export async function setAuditPlanMap(
   return rows.length === 1;
 }
 
-/** Throws on download/decrypt/parse failure. */
+/**
+ * Throws on download/decrypt/parse failure. `mapping` (the user-confirmed
+ * V1.6 column mapping) is applied during parse so the recon detectors see
+ * canonical headers; null when the CSV headers were already canonical.
+ */
 export function buildLoadCsv(decryptBytes: (cipher: Uint8Array) => Promise<Uint8Array>): (
   blobRef: string,
+  mapping: ColumnMapping | null,
 ) => Promise<IndexedCsv> {
-  return async (blobRef) => {
+  return async (blobRef, mapping) => {
     const result = await loadCsvFromStorage(blobRef, {
       download: downloadEncryptedCsv,
       decryptBytes,
-      parse: parseCsv,
+      parse: (plaintext) => parseCsv(plaintext, mapping ?? undefined),
     });
     return buildIndexedCsv(result.rows);
   };

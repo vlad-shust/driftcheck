@@ -367,4 +367,19 @@ describe("parseCsv — column mapping", () => {
     const out = parseCsv(csv, { renews: "current_period_end" });
     expect(out.rows[0]?.currentPeriodEnd).toBeInstanceOf(Date);
   });
+
+  it("throws when two columns are mapped to the same canonical field", () => {
+    const csv = buf("col_a,col_b\n1,2\n");
+    expect(() =>
+      parseCsv(csv, { col_a: "email", col_b: "email" }),
+    ).toThrow(/duplicate/i);
+  });
+
+  it("throws when a mapped column collides with an existing literal column", () => {
+    const csv = buf(
+      "external_customer_id,email,plan_code,status,alt\n" +
+        "c1,a@b.com,pro,active,x@y.com\n",
+    );
+    expect(() => parseCsv(csv, { alt: "email" })).toThrow(/duplicate/i);
+  });
 });

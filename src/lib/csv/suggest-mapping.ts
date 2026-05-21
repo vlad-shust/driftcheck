@@ -141,7 +141,15 @@ export async function processSuggestMapping(
       prompt: buildMappingPrompt(headers, scrubbed),
     });
   } catch (err) {
-    return { kind: "ai_error", status: 502, detail: describeError(err) };
+    // Log the real error server-side; return a generic detail so AI SDK /
+    // gateway internals never reach the browser.
+    // eslint-disable-next-line no-console
+    console.warn("[suggest-mapping] AI call failed:", describeError(err));
+    return {
+      kind: "ai_error",
+      status: 502,
+      detail: "The mapping service is temporarily unavailable.",
+    };
   }
 
   const suggestions = reconcile(headers, model);

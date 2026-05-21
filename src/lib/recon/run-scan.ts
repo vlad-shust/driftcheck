@@ -16,6 +16,7 @@ import type {
   StripeWebhookEndpoint,
 } from "./types";
 import type { IndexedCsv } from "./csv-index";
+import type { ColumnMapping } from "@/lib/csv/canonical-fields";
 import { detectD2 } from "./detectors/d2-webhook-delivery";
 import {
   aggregatePaidByCustomer,
@@ -42,12 +43,14 @@ export interface RunScanDeps {
     auditId: AuditId;
     encryptedStripeKey: string;
     csvBlobRef: string | null;
+    columnMapping: ColumnMapping | null;
     workspaceDisplayName: string | null;
     stripeAccountIdLast4: string;
   }>;
   decryptKey: (cipher: string) => Promise<string>;
-  /** Download + decrypt + parse + index. Returns null only if blobRef is null. */
-  loadCsv: (blobRef: string) => Promise<IndexedCsv>;
+  /** Download + decrypt + parse + index. `mapping` is the user-confirmed
+   *  V1.6 column mapping, applied during parse. */
+  loadCsv: (blobRef: string, mapping: ColumnMapping | null) => Promise<IndexedCsv>;
   buildStripeClient: (apiKey: string) => {
     listWebhookEndpoints: () => AsyncIterable<StripeWebhookEndpoint>;
     listEventsSince: (since: number) => AsyncIterable<StripeEvent>;
@@ -111,12 +114,14 @@ export async function runScan(
   let auditId: AuditId;
   let apiKey: string;
   let csvBlobRef: string | null;
+  let columnMapping: ColumnMapping | null;
   try {
     const ctx = await deps.loadContext(auditRunId);
     workspaceId = ctx.workspaceId;
     auditId = ctx.auditId;
     apiKey = await deps.decryptKey(ctx.encryptedStripeKey);
     csvBlobRef = ctx.csvBlobRef;
+    columnMapping = ctx.columnMapping;
   } catch (err) {
     // /cso 2026-05-02 #1: scrub PII (Stripe IDs, restricted/secret keys,
     // emails) before this string lands in audit_runs.error_message — it's
@@ -159,7 +164,7 @@ export async function runScan(
     const partialErrors: string[] = [];
     const settle = await Promise.allSettled([
       csvBlobRef !== null
-        ? deps.loadCsv(csvBlobRef)
+        ? deps.loadCsv(csvBlobRef, columnMapping)
         : Promise.resolve<IndexedCsv | null>(null),
       collect(client.listPaidInvoicesSince(sinceEpoch)),
       csvBlobRef !== null

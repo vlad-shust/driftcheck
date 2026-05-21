@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { processAuditFinalize, type FinalizeDeps } from "./finalize";
+import {
+  FinalizeMappingSchema,
+  processAuditFinalize,
+  type FinalizeDeps,
+} from "./finalize";
 import { CsvParseError, MAX_CSV_BYTES } from "@/lib/csv/parser";
 import type { IntentPayload } from "@/lib/auth/intent-token";
 import {
@@ -198,5 +202,42 @@ describe("processAuditFinalize", () => {
     expect(out.kind).toBe("internal");
     expect(deps.moveInboxToWorkspace).not.toHaveBeenCalled();
     expect(deps.createAuditRun).not.toHaveBeenCalled();
+  });
+
+  it("forwards the column mapping to parseCsv", async () => {
+    const mapping = { user_id: "external_customer_id" };
+    const deps = makeDeps();
+    await processAuditFinalize({ intent: intentWithCsv(), mapping }, deps);
+    expect(deps.parseCsv).toHaveBeenCalledWith(expect.anything(), mapping);
+  });
+
+  it("persists the column mapping onto the audit row", async () => {
+    const mapping = { user_id: "external_customer_id" };
+    const deps = makeDeps();
+    await processAuditFinalize({ intent: intentWithCsv(), mapping }, deps);
+    expect(deps.createAuditRun).toHaveBeenCalledWith(
+      expect.objectContaining({ columnMapping: mapping }),
+    );
+  });
+});
+
+describe("FinalizeMappingSchema", () => {
+  it("accepts a valid mapping", () => {
+    const r = FinalizeMappingSchema.safeParse({
+      user_id: "external_customer_id",
+      tier: "plan_code",
+    });
+    expect(r.success).toBe(true);
+  });
+
+  it("rejects two columns mapped to the same field", () => {
+    const r = FinalizeMappingSchema.safeParse({ a: "email", b: "email" });
+    expect(r.success).toBe(false);
+  });
+
+  it("rejects more than 80 mapped columns", () => {
+    const big: Record<string, string> = {};
+    for (let i = 0; i < 81; i++) big[`col_${i}`] = `field_${i}`;
+    expect(FinalizeMappingSchema.safeParse(big).success).toBe(false);
   });
 });

@@ -29,14 +29,17 @@ export type AppDbStatus = (typeof APP_DB_STATUSES)[number];
 
 const STATUS_SET: ReadonlySet<string> = new Set(APP_DB_STATUSES);
 
-const REQUIRED_FIELDS = [
+// Exported so suggest-mapping.test.ts can cross-check that canonical-fields.ts
+// (the AI-mapping schema source of truth) stays in sync with what the parser
+// actually validates.
+export const REQUIRED_FIELDS = [
   "external_customer_id",
   "email",
   "plan_code",
   "status",
 ] as const;
 
-const OPTIONAL_FIELDS = [
+export const OPTIONAL_FIELDS = [
   "current_period_end",
   "created_at",
   "is_trial",
@@ -211,17 +214,39 @@ export function parseCsv(
   let records: Array<Record<string, string>>;
   try {
     records = parseSync(decoded.text, {
-      columns: (header: string[]) =>
-        header.map((h) => {
+      columns: (header: string[]) => {
+        const renamed = header.map((h) => {
           const norm = h.trim().toLowerCase();
           return headerLookup.get(norm) ?? norm;
-        }),
+        });
+        // A mapping that renames two columns onto the same canonical field —
+        // or onto a name an unmapped literal column already has — would make
+        // csv-parse silently keep only the last, feeding wrong data into the
+        // detectors. Fail loudly instead. Only checked when a mapping is in
+        // effect, so raw CSVs with pre-existing duplicate headers are
+        // unaffected.
+        if (headerLookup.size > 0) {
+          const seen = new Set<string>();
+          for (const name of renamed) {
+            if (seen.has(name)) {
+              const msg = `Column mapping produces a duplicate "${name}" column — two source columns map to the same field.`;
+              throw new CsvParseError([{ row: 0, message: msg }], 1, 0, msg);
+            }
+            seen.add(name);
+          }
+        }
+        return renamed;
+      },
       bom: true,
       skip_empty_lines: true,
       trim: true,
       relax_column_count: true,
     }) as Array<Record<string, string>>;
   } catch (err) {
+    // A CsvParseError from inside the columns callback (mapping collision) is
+    // already structured — pass it through instead of double-wrapping it in a
+    // generic message.
+    if (err instanceof CsvParseError) throw err;
     throw new CsvParseError(
       [
         {

@@ -12,8 +12,10 @@
 const SECRET_RE =
   /(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{4,}|whsec_[A-Za-z0-9]{4,}/i;
 
-/** Whole-cell email. Capturing group keeps the TLD as a weak type hint. */
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.([A-Za-z]{2,24})$/;
+/** Email matched ANYWHERE in the cell (not whole-cell) so PII embedded in
+ *  free text — "contact: jane@acme.io (primary)" — is masked too. The TLD is
+ *  kept per match as a weak type hint. */
+const EMAIL_RE = /[^\s@]+@[^\s@]+\.[A-Za-z]{2,24}/g;
 
 /** Whole-cell Stripe object id. The prefix is the signal the model wants
  *  (`cus_` ⇒ likely external_customer_id); the body carries no value. */
@@ -23,13 +25,15 @@ const STRIPE_OBJECT_RE =
 const MAX_CELL_LEN = 40;
 
 export function scrubCell(raw: string): string {
-  const value = raw.trim();
+  let value = raw.trim();
   if (value === "") return "";
 
   if (SECRET_RE.test(value)) return "[redacted]";
 
-  const email = EMAIL_RE.exec(value);
-  if (email) return `***@***.${(email[1] ?? "").toLowerCase()}`;
+  value = value.replace(EMAIL_RE, (match) => {
+    const dot = match.lastIndexOf(".");
+    return `***@***${dot >= 0 ? match.slice(dot).toLowerCase() : ""}`;
+  });
 
   const stripeObject = STRIPE_OBJECT_RE.exec(value);
   if (stripeObject) return `${stripeObject[1] ?? ""}_***`;
