@@ -46,6 +46,10 @@ export default defineConfig({
           url: BASE_URL,
           reuseExistingServer: !process.env["CI"],
           timeout: 120_000,
+          // The /upgrade audit_run gate tests assert the production
+          // redirect behavior, so a developer who set the bypass flag in
+          // .env.local for manual preview shouldn't see the suite go red.
+          env: { DRIFTCHECK_DEV_BYPASS_UPGRADE_GATE: "" },
         },
       }),
 

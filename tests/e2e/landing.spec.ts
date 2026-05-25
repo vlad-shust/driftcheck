@@ -110,11 +110,11 @@ test.describe("Landing page", () => {
     await expect(page.locator(".dc-dropzone__name")).toHaveCount(0);
   });
 
-  test("FAQ section renders with all 8 questions", async ({ page }) => {
+  test("FAQ section renders with all 9 questions", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator(".dc-acc__item")).toHaveCount(8);
+    await expect(page.locator(".dc-acc__item")).toHaveCount(9);
     await expect(page.locator("#faq-h2")).toContainText(
-      "The eight things you want to know",
+      "The nine things you want to know",
     );
   });
 

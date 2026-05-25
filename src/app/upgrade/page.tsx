@@ -65,12 +65,16 @@ export default async function UpgradePage({
   // missing or malformed bounces to /. The Server Action repeats the
   // check (defense-in-depth) and validates DB existence.
   //
-  // Dev/preview escape: NODE_ENV !== "production" lets the page render
-  // without a real audit so copy + layout can be eyeballed. Production
-  // still bounces. Submitting the form remains blocked by the Server
-  // Action's audit_run check regardless of env.
+  // Dev escape: set DRIFTCHECK_DEV_BYPASS_UPGRADE_GATE=1 in .env.local to
+  // render the page without a real audit (copy + layout preview only).
+  // Explicit opt-in rather than NODE_ENV gating so the e2e suite — which
+  // runs the dev server — still exercises the real redirect behavior.
+  // Submitting the form is still blocked by the Server Action's audit_run
+  // check regardless of this flag.
+  const bypassGate =
+    process.env["DRIFTCHECK_DEV_BYPASS_UPGRADE_GATE"] === "1";
   if (!auditRunId || !UUID_RE.test(auditRunId)) {
-    if (process.env.NODE_ENV === "production") {
+    if (!bypassGate) {
       redirect("/?from=upgrade&reason=no_audit");
     }
   }
