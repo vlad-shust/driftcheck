@@ -112,9 +112,9 @@ test.describe("Landing page", () => {
 
   test("FAQ section renders with all 8 questions", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator(".dc-faq__item")).toHaveCount(8);
+    await expect(page.locator(".dc-acc__item")).toHaveCount(8);
     await expect(page.locator("#faq-h2")).toContainText(
-      "Questions founders ask",
+      "The eight things you want to know",
     );
   });
 
@@ -125,7 +125,7 @@ test.describe("Landing page", () => {
     await page.locator(".dc-foot__row").scrollIntoViewIfNeeded();
 
     const faqItem = await page
-      .locator(".dc-faq__item")
+      .locator(".dc-acc__item")
       .first()
       .boundingBox();
     const footerRow = await page.locator(".dc-foot__row").boundingBox();

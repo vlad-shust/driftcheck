@@ -143,7 +143,7 @@ export default async function AccountPage({
               <p className="dc-block__sub">
                 If this page still says &ldquo;starting&rdquo; after a minute,
                 email{" "}
-                <a className="dc-faq__link" href={`mailto:${SUPPORT_EMAIL}`}>
+                <a className="dc-inline-link" href={`mailto:${SUPPORT_EMAIL}`}>
                   {SUPPORT_EMAIL}
                 </a>{" "}
                 — we&rsquo;ll sort it out.
