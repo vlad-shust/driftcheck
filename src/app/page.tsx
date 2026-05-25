@@ -11,6 +11,8 @@ import Link from "next/link";
 import { IntakeForm } from "./intake-form";
 import { LedgerPanel } from "@/components/dc/ledger-panel";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
+import { DetectorCards } from "@/components/dc/detector-cards";
+import { FaqAccordion } from "@/components/dc/faq-accordion";
 import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
 
 const ANCHORS: ReadonlyArray<{
@@ -176,7 +178,11 @@ export default async function Home({
     <div className="dc-page flex flex-1 flex-col">
       {/* Doc-meta strip */}
       <div className="dc-doc-meta" aria-label="Document meta">
-        <span>{BRAND_NAME} · {BRAND_DOMAIN}</span>
+        <span>
+          {BRAND_NAME}
+          <span className="dc-doc-meta__sep" aria-hidden />
+          {BRAND_DOMAIN}
+        </span>
         <span>Stripe-vs-DB drift detector</span>
       </div>
 
@@ -245,6 +251,9 @@ export default async function Home({
             ))}
           </div>
         </section>
+
+        {/* Detector grid */}
+        <DetectorCards />
 
         {/* Audit intake */}
         <section id="audit" className="dc-block" aria-labelledby="audit-h2">
@@ -315,19 +324,12 @@ export default async function Home({
           <div className="dc-container">
             <div className="dc-block__head">
               <p className="dc-block__eyebrow">§ 02 · FAQ</p>
-              <h2 id="faq-h2" className="dc-block__h2">
-                Questions founders ask before pasting a Stripe key.
+              <h2 id="faq-h2" className="dc-block__h2 dc-block__h2--mono">
+                The eight things you want to know.
               </h2>
             </div>
 
-            <dl className="dc-faq__grid">
-              {FAQ.map((item) => (
-                <div key={item.q} className="dc-faq__item">
-                  <dt className="dc-faq__q">{item.q}</dt>
-                  <dd className="dc-faq__a">{item.a}</dd>
-                </div>
-              ))}
-            </dl>
+            <FaqAccordion items={FAQ} />
           </div>
         </section>
       </main>

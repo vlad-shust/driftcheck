@@ -1,0 +1,283 @@
+// src/app/detectors/page.tsx — full reference for all 7 detectors + the
+// monitor roadmap tile. Linked from the landing detector grid via anchors
+// (#d1 … #d7, #monitor). Editorial single-column read.
+
+import Link from "next/link";
+import { ThemeToggle } from "@/components/dc/theme-toggle";
+import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+
+interface Detector {
+  anchor: string;
+  code: string;
+  title: string;
+  catches: string;
+  mechanism: string;
+  inputs: string;
+  severity: string;
+  example: ReadonlyArray<readonly [string, string]>;
+}
+
+const DETECTORS: ReadonlyArray<Detector> = [
+  {
+    anchor: "d1",
+    code: "D1",
+    title: "Stuck-event silent failure",
+    catches:
+      "Stripe fired a state-changing event your application database never reflected. Either your webhook handler returned 200 and then crashed silently, or it never received the event and you missed it.",
+    mechanism:
+      "With a CSV attached we run full-confidence mode: for every state-changing event, we derive what your CSV should now look like (sub created → row exists; payment succeeded → row marked paid) and emit a finding when reality disagrees. Without a CSV we run partial-confidence: any event still showing pending_webhooks > 0 after 24h is flagged as likely silent.",
+    inputs: "Stripe events (key-only ok) · optional CSV for full confidence",
+    severity: "Critical (payment-related events with missing customer) · High (subscription/customer events) · Medium (partial-confidence)",
+    example: [
+      ["event_id", "evt_1Q9k…"],
+      ["event_type", "invoice.payment_succeeded"],
+      ["customer", "cus_R8K2nL…"],
+      ["csv_match", "(none — row missing)"],
+      ["age", "13d"],
+    ],
+  },
+  {
+    anchor: "d2",
+    code: "D2",
+    title: "Webhook delivery failure",
+    catches:
+      "The 503s, the timeouts, the silent 5xx’s. We compute a workspace-wide success ratio across every endpoint and every event type Stripe tried to deliver.",
+    mechanism:
+      "From Stripe’s events API: count drained events (delivered + acknowledged) versus total. Below 95% delivery success across the window we emit a workspace-wide finding. Per-endpoint findings emit at higher confidence when an individual endpoint has elevated failure.",
+    inputs: "Stripe events + webhook_endpoints (key-only — no CSV required)",
+    severity: "High (≥5% failure rate workspace-wide or per-endpoint)",
+    example: [
+      ["endpoint", "we_1P4n…"],
+      ["events_90d", "4,127"],
+      ["failed_or_stuck", "213"],
+      ["success_ratio", "0.948"],
+    ],
+  },
+  {
+    anchor: "d3",
+    code: "D3",
+    title: "Subscription state mismatch",
+    catches:
+      "Two failure modes. Leaked service: your DB says canceled but Stripe says active — they keep paying for something your app already shut off. Phantom paying: your DB says active but Stripe says canceled — they have access but you’re no longer billing them.",
+    mechanism:
+      "Join Stripe subscriptions to CSV rows by external customer id (or lowercased email). Compare normalized status. We currently flag active ↔ canceled in both directions; active ↔ past_due is left to D6 to avoid double-counting.",
+    inputs: "Stripe subscriptions + CSV (required)",
+    severity: "Critical (leaked_service — customer still paying) · High (phantom — access without billing)",
+    example: [
+      ["customer", "cus_4f9p…"],
+      ["stripe_status", "active"],
+      ["csv_status", "canceled"],
+      ["classification", "leaked_service"],
+      ["paid_since_cancel", "$58.00 (2 invoices)"],
+    ],
+  },
+  {
+    anchor: "d4",
+    code: "D4",
+    title: "Plan / price drift",
+    catches:
+      "Your DB’s plan_code and Stripe’s active price ID don’t agree. A migration left one side behind, or a customer was manually moved on one side and not the other. Both numbers look plausible in isolation — the problem is they aren’t the same row.",
+    mechanism:
+      "We auto-derive a plan_code → price_id map per audit (modal price id per plan_code, sample ≥ 3 and modal share ≥ 0.70). For each subscription we check whether the CSV’s plan_code maps to the price Stripe is actually billing. Mismatches emit a finding.",
+    inputs: "Stripe subscriptions + CSV with plan_code column + derived map",
+    severity: "High",
+    example: [
+      ["customer", "cus_3r1q…"],
+      ["csv_plan_code", "starter"],
+      ["expected_price", "price_starter_monthly"],
+      ["stripe_price", "price_pro_monthly"],
+      ["billed_amount", "$89/mo"],
+    ],
+  },
+  {
+    anchor: "d5",
+    code: "D5",
+    title: "Ghost customer",
+    catches:
+      "Stripe has them paying — recurring or one-time, at least $0.01 in the last 90 days — but your CSV has no row matching their email. Almost always a signup webhook that returned 200 and then silently failed to insert.",
+    mechanism:
+      "Email-only match. We lowercase every Stripe customer email and look for it in the CSV email column. Customers with paid invoices in the last 90 days and no match emit a finding. Active subscriptions are critical; one-time-only paid customers are high.",
+    inputs: "Stripe customers + paid invoices + CSV (email-matched, lowercased)",
+    severity: "Critical (active subscription, no row) · High (one-time only, no row)",
+    example: [
+      ["customer", "cus_R8K2nL…"],
+      ["email", "jane@…"],
+      ["paid_90d_cents", "17,400"],
+      ["csv_email_match", "none"],
+      ["classification", "active"],
+    ],
+  },
+  {
+    anchor: "d6",
+    code: "D6",
+    title: "Dunning / payment-fail drift",
+    catches:
+      "Stripe has the subscription in past_due or unpaid — the card declined, Smart Retries fired, the customer didn’t fix it. Your DB still marks them active and they still have access to the product.",
+    mechanism:
+      "Per subscription, compare Stripe status against CSV status. Stripe past_due or unpaid + CSV active → finding. We don’t model retry counts or dunning age — the state of the sub in Stripe is the source of truth.",
+    inputs: "Stripe subscriptions + CSV (required)",
+    severity: "High",
+    example: [
+      ["customer", "cus_8t5d…"],
+      ["stripe_status", "past_due"],
+      ["csv_status", "active"],
+      ["last_payment_failed", "47d ago"],
+    ],
+  },
+  {
+    anchor: "d7",
+    code: "D7",
+    title: "Trial / period-end drift",
+    catches:
+      "Either the trial ended in Stripe and your DB still has them as trialing, or a renewal date drifted across the boundary. Churn signals, dunning logic, and renewal reminders all consume these fields — when they disagree, downstream code makes wrong decisions.",
+    mechanism:
+      "For each subscription: if status is trialing in either source, compare trial_end; otherwise compare current_period_end. A delta of more than 24 hours emits a finding.",
+    inputs: "Stripe subscriptions + CSV (required)",
+    severity: "High",
+    example: [
+      ["customer", "cus_6h4p…"],
+      ["stripe_trial_end", "2026-04-12"],
+      ["csv_trial_end", "2026-04-21"],
+      ["delta", "9d (DB late)"],
+    ],
+  },
+];
+
+export default function DetectorsPage(): React.ReactNode {
+  return (
+    <div className="dc-page flex flex-1 flex-col">
+      <div className="dc-doc-meta" aria-label="Document meta">
+        <span>
+          {BRAND_NAME}
+          <span className="dc-doc-meta__sep" aria-hidden />
+          {BRAND_DOMAIN}
+        </span>
+        <span>Detector reference</span>
+      </div>
+
+      <header className="dc-nav">
+        <div className="dc-nav__inner">
+          <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
+            {BRAND_NAME}
+          </Link>
+          <nav className="dc-nav__actions" aria-label="Primary">
+            <Link className="dc-nav__link" href="/#audit">Run a free audit</Link>
+            <ThemeToggle />
+          </nav>
+        </div>
+      </header>
+
+      <main>
+        <section className="dc-block" aria-labelledby="detectors-page-h1">
+          <div className="dc-container">
+            <div className="dc-block__head">
+              <p className="dc-block__eyebrow">Reference · Detectors</p>
+              <h1 id="detectors-page-h1" className="dc-block__h2 dc-block__h2--mono">
+                Seven checks on the boundary between Stripe and your app DB.
+              </h1>
+              <p className="dc-block__sub">
+                Every detector below is a deterministic comparison between two
+                sources of truth. We never invent numbers. We never train
+                models on your data. If a finding lands in your PDF, you can
+                trace it back to the Stripe row and the CSV cell that
+                disagree.
+              </p>
+            </div>
+
+            <nav className="dc-toc" aria-label="Detectors">
+              {DETECTORS.map((d) => (
+                <a key={d.anchor} href={`#${d.anchor}`} className="dc-toc__item">
+                  <span className="dc-toc__code">{d.code}</span>
+                  <span className="dc-toc__title">{d.title}</span>
+                </a>
+              ))}
+            </nav>
+          </div>
+        </section>
+
+        {DETECTORS.map((d) => (
+          <section
+            key={d.anchor}
+            id={d.anchor}
+            className="dc-detector-section"
+            aria-labelledby={`${d.anchor}-h2`}
+          >
+            <div className="dc-container">
+              <div className="dc-detector-section__head">
+                <span className="dc-detector-section__code">{d.code}</span>
+                <h2
+                  id={`${d.anchor}-h2`}
+                  className="dc-detector-section__title"
+                >
+                  {d.title}
+                </h2>
+              </div>
+
+              <div className="dc-detector-section__body">
+                <div className="dc-detector-section__col">
+                  <p className="dc-detector-section__label">What it catches</p>
+                  <p className="dc-detector-section__prose">{d.catches}</p>
+
+                  <p className="dc-detector-section__label">How it works</p>
+                  <p className="dc-detector-section__prose">{d.mechanism}</p>
+                </div>
+
+                <div className="dc-detector-section__col dc-detector-section__col--meta">
+                  <dl className="dc-detector-meta">
+                    <dt>Inputs</dt>
+                    <dd>{d.inputs}</dd>
+                    <dt>Severity</dt>
+                    <dd>{d.severity}</dd>
+                  </dl>
+
+                  <div className="dc-detector-finding">
+                    <p className="dc-detector-section__label">Example finding</p>
+                    <dl className="dc-detector-finding__rows">
+                      {d.example.map(([k, v]) => (
+                        <div key={k} className="dc-detector-finding__row">
+                          <dt>{k}</dt>
+                          <dd>{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+        ))}
+
+        <section className="dc-block" aria-label="Run an audit">
+          <div className="dc-container">
+            <div className="dc-detector-cta">
+              <p className="dc-detector-cta__eyebrow">That’s all seven</p>
+              <h2 className="dc-detector-cta__h2">
+                Run the audit. See what fires.
+              </h2>
+              <div className="dc-detector-cta__row">
+                <Link href="/#audit" className="dc-btn">
+                  Paste your Stripe read-only key →
+                </Link>
+                <span className="dc-detector-cta__meta">
+                  No CSV needed to start · 14-day trial on the $29/mo monitor
+                </span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="dc-foot">
+        <div className="dc-container">
+          <div className="dc-foot__row">
+            <div className="dc-foot__col">
+              <Link href="/" className="dc-foot__link">
+                ← Back to {BRAND_DOMAIN}
+              </Link>
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  );
+}
