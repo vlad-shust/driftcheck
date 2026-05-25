@@ -167,11 +167,26 @@ export default async function UpgradePage({
                 <li>
                   <CheckIcon />
                   <span>
+                    Quarterly investor-diligence PDF — signed, dated,
+                    suitable for a fundraising data room
+                  </span>
+                </li>
+                <li>
+                  <CheckIcon />
+                  <span>
                     Cancel from the Stripe Customer Portal — we never touch
                     your customers&rsquo; cards
                   </span>
                 </li>
               </ul>
+
+              <div className="dc-up__guarantee">
+                <p className="dc-up__guarantee-label">Guarantee</p>
+                <p className="dc-up__guarantee-body">
+                  Find at least $500/mo of recoverable drift in your first
+                  audit, or your first month of the monitor is free.
+                </p>
+              </div>
 
               <form action={createCheckoutAction} className="dc-up__form">
                 <label htmlFor="upgrade-email" className="dc-up__form-label">

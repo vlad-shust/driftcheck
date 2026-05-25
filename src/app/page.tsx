@@ -126,9 +126,26 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
       <>
         Continuous monitoring: hourly delta scans for new findings, nightly
         full reconcile, Slack + email digests, dashboard with ack/dismiss,
-        and a <strong>14-day free trial</strong>. Cancel anytime from your
-        account page — no charge before the trial ends, and we&apos;ll refund
-        any month on request if the monitor finds zero new leakage.
+        a <strong>quarterly investor-diligence PDF</strong> (signed, dated,
+        suitable for a fundraising data room), and a{" "}
+        <strong>14-day free trial</strong>. Cancel anytime from your account
+        page — no charge before the trial ends, and we&apos;ll refund any
+        month on request if the monitor finds zero new leakage.
+      </>
+    ),
+  },
+  {
+    q: "Is there a money-back guarantee?",
+    a: (
+      <>
+        Yes. If your first free audit doesn&rsquo;t surface at least{" "}
+        <strong>$500/mo of recoverable drift</strong>, your first month of
+        the monitor is free — email <strong>support@driftcheck.io</strong>{" "}
+        within 30 days of starting the subscription and we&apos;ll refund
+        it, no questions. We&rsquo;re confident enough to back the claim:
+        Stripe&rsquo;s own resources cite EY estimating ~5% of revenue lost
+        to leakage industry-wide, and the median Driftcheck audit surfaces
+        well above $500 in its first run.
       </>
     ),
   },
@@ -183,7 +200,7 @@ export default async function Home({
           <span className="dc-doc-meta__sep" aria-hidden />
           {BRAND_DOMAIN}
         </span>
-        <span>Stripe-vs-DB drift detector</span>
+        <span>The trust layer for SaaS billing</span>
       </div>
 
       {/* Nav */}
@@ -205,7 +222,7 @@ export default async function Home({
           <div className="dc-container">
             <div className="dc-hero__grid">
               <div>
-                <p className="dc-eyebrow">Stripe-vs-DB drift detector</p>
+                <p className="dc-eyebrow">The trust layer for SaaS billing · Read-only · Continuous</p>
                 <h1 id="hero-headline" className="dc-display">
                   Some customers stopped paying you months ago. You haven&rsquo;t noticed.
                   <span className="dc-display__accent">
@@ -227,7 +244,7 @@ export default async function Home({
                     Paste your Stripe read-only key →
                   </a>
                   <span className="dc-cta-meta">
-                    No CSV needed to start · $29/mo monitor · 14-day trial
+                    No CSV needed to start · $29/mo monitor · 14-day trial · Find $500/mo of drift or your first month is free
                   </span>
                 </div>
               </div>
@@ -310,8 +327,16 @@ export default async function Home({
                   <dd>
                     The audit is <strong>free</strong>. The $29/mo continuous
                     monitor (hourly delta scans, nightly full reconcile, Slack
-                    + email digests) is optional after the audit, with a
-                    14-day trial.
+                    + email digests, quarterly investor-diligence PDF) is
+                    optional after the audit, with a 14-day trial.
+                  </dd>
+                  <dt>Our guarantee</dt>
+                  <dd>
+                    If your first audit doesn&rsquo;t surface at least{" "}
+                    <strong>$500/mo of recoverable drift</strong>, your first
+                    month of the monitor is on us — email{" "}
+                    {/* keep the email plain so it copy-pastes cleanly */}
+                    support@driftcheck.io within 30 days.
                   </dd>
                 </dl>
               </div>
@@ -325,7 +350,7 @@ export default async function Home({
             <div className="dc-block__head">
               <p className="dc-block__eyebrow">§ 02 · FAQ</p>
               <h2 id="faq-h2" className="dc-block__h2 dc-block__h2--mono">
-                The eight things you want to know.
+                The nine things you want to know.
               </h2>
             </div>
 
@@ -351,7 +376,7 @@ export default async function Home({
               <p className="dc-foot__colophon">
                 <span className="dc-foot__colophon-line">&copy; 2026 {BRAND_NAME}</span>
                 <span className="dc-foot__colophon-line dc-foot__colophon-line--muted">
-                  Independent &middot; Audit-only
+                  Independent &middot; Read-only &middot; Audit-only
                 </span>
               </p>
             </div>

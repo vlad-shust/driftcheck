@@ -182,6 +182,27 @@ export function DetectorCards(): React.ReactNode {
             D1 and D2 run from a read-only Stripe key alone. D3 through D7
             unlock when you attach a CSV of your subscription table.
           </p>
+
+          <dl className="dc-detectors__legend" aria-label="Detector evidence labels">
+            <div className="dc-detectors__legend-item">
+              <dt className="dc-detectors__legend-key">SP</dt>
+              <dd className="dc-detectors__legend-val">
+                Stripe — what their API says is true.
+              </dd>
+            </div>
+            <div className="dc-detectors__legend-item">
+              <dt className="dc-detectors__legend-key">DB</dt>
+              <dd className="dc-detectors__legend-val">
+                Your application database — what your app believes.
+              </dd>
+            </div>
+            <div className="dc-detectors__legend-item">
+              <dt className="dc-detectors__legend-key">CSV</dt>
+              <dd className="dc-detectors__legend-val">
+                The subscription table you upload at intake.
+              </dd>
+            </div>
+          </dl>
         </div>
 
         <ul className="dc-detectors__grid">

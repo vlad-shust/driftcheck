@@ -22,9 +22,9 @@ const sourceSerif = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-  title: `${BRAND_NAME} — Stripe-vs-DB drift detector`,
+  title: `${BRAND_NAME} — The trust layer for SaaS billing`,
   description:
-    "The free Stripe Leak Audit compares 90 days of your Stripe data against your application database and emails a PDF of every silent failure, ghost customer, plan mismatch, and dunning miss it found.",
+    "Read-only, continuous reconciliation between Stripe and your app database. The free Stripe Leak Audit emails a PDF of every silent failure, ghost customer, plan mismatch, and dunning miss across 90 days of your account. We detect — you decide.",
 };
 
 export default function RootLayout({
