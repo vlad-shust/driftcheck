@@ -77,7 +77,8 @@ Migrations pending manual apply (V1.5+): `0003_billing_foundation`,
 `0004_monitor_job_digest_sent_at`, `0005_marketing_findings`,
 `0006_enable_rls` (Supabase advisor — enables RLS on all 12 public tables;
 service-role + direct postgres connection bypass RLS so app paths are
-unaffected).
+unaffected), `0007_audit_column_mapping` (V1.6 AI mapping column),
+`0008_ai_spend_counter` (V1.6 daily AI-spend ceiling counter).
 
 `drizzle-kit push` requires `DRIZZLE_DATABASE_URL` on session pooler (5432) —
 txn pooler (6543) doesn't support prepared statements.
@@ -171,6 +172,42 @@ workspace binding for one-user/multi-workspace cases.
   redo runs the same encrypt → upload → recon path.
 - **Hourly delta scans** mentioned in the original V1.5 scope are
   deferred; current cron is once per UTC day at 06:00.
+
+## V1.6 status (2026-05-23)
+
+**AI CSV column mapping** + **global daily AI-spend ceiling**. CSVs
+whose headers aren't canonical get a client-side probe + PII-scrubbed
+samples sent to `/api/intake/suggest-mapping`, which calls the Vercel
+AI Gateway (Claude Haiku 4.5) for a header→canonical-field mapping.
+Confirmed mapping persists on `audits.column_mapping` and is applied
+at both parse sites (finalize + recon job).
+
+**Spend gate.** Two-layer protection on the AI route:
+1. In-process per-IP token bucket — 10/5min (existing).
+2. **Global daily $ ceiling** (new): `ai_spend_daily` table tracks
+   cents per (UTC date, kind). Default ceiling 500¢ ($5/day),
+   overridable via `AI_SPEND_CEILING_CENTS_DAILY` env var (set 0 as a
+   kill switch). Over-budget returns 503 (same shape as missing key)
+   → UI degrades to manual mapping. Fail-open on DB outage. Today's
+   total surfaces on `/api/healthz` as `ai_spend_today_cents`.
+
+Pricing verified 2026-05-23: Haiku 4.5 is $1/MTok input + $5/MTok
+output (Anthropic), and Vercel AI Gateway is documented zero-markup
+pass-through. The counter records actual billed cost (not list price
++ markup). `src/lib/ai/pricing.ts` has the locked drift-guard tests.
+
+**Manual steps before V1.6 works in prod** (in order):
+
+1. Apply migration `0007_audit_column_mapping.sql` AND
+   `0008_ai_spend_counter.sql` on the session pooler:
+   ```bash
+   DRIZZLE_DATABASE_URL=postgres://...:5432/... npm run db:push
+   ```
+2. Set `AI_GATEWAY_API_KEY` (Vercel AI Gateway) — `.env.local` for
+   dev, Vercel env for prod. Without it the route returns 503 and the
+   table degrades to manual mapping.
+3. Optional: set `AI_SPEND_CEILING_CENTS_DAILY` (default 500¢).
+4. Push the branch — 8 V1.6 commits are local-only.
 
 ### Product still TODO
 - **D8 metered-usage drift** detector (deferred from V1).
