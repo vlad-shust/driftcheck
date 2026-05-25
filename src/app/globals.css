@@ -461,6 +461,62 @@ html[data-theme] body { background: var(--dc-bg); }
   text-overflow: ellipsis;
 }
 
+/* Findings list — used on /account dashboard. Scoped overrides so the
+   landing-page LedgerPanel (which also uses .dc-row) keeps its compact
+   inline layout untouched. */
+.dc-findings {
+  border: 1px solid var(--dc-hairline);
+  border-radius: 2px;
+  margin-top: 24px;
+}
+.dc-findings .dc-row {
+  padding: 14px 16px 13px;
+  transition: background 120ms ease-out;
+}
+.dc-findings .dc-row:hover {
+  background: color-mix(in srgb, var(--dc-text) 3%, transparent);
+}
+.dc-findings .dc-row__line1 {
+  /* Fixed-width $ column → all amounts align even when some rows are
+     $0 (rendered as an em-dash). Type stretches; badge anchors right. */
+  grid-template-columns: 88px 1fr auto;
+  column-gap: 18px;
+}
+.dc-findings .dc-row__amount { text-align: right; }
+.dc-findings .dc-row__amount--zero { color: var(--dc-muted); opacity: 0.4; }
+.dc-findings .dc-row__type { font-size: 14px; }
+.dc-findings .dc-row__line2 {
+  font-size: 11px;
+  opacity: 0.65;
+  margin-top: 6px;
+  margin-left: 106px;
+  letter-spacing: 0.02em;
+}
+@media (max-width: 640px) {
+  .dc-findings .dc-row__line1 {
+    grid-template-columns: 64px 1fr auto;
+    column-gap: 12px;
+  }
+  .dc-findings .dc-row__line2 { margin-left: 76px; }
+}
+
+/* Severity badge — small mono pill, colored by severity. Editorial
+   register: no fill, just a colored ring + label. */
+.dc-badge {
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  line-height: 1;
+}
+.dc-badge--critical { color: var(--dc-critical); }
+.dc-badge--high { color: #d9756a; }
+.dc-badge--medium { color: var(--dc-muted); }
+.dc-badge--low { color: var(--dc-muted); opacity: 0.7; }
+
 /* Skeleton rows shown while the ledger fetches its first payload. */
 .dc-row--skeleton .dc-row__line1,
 .dc-row--skeleton .dc-row__line2 { gap: 8px; }
@@ -534,6 +590,28 @@ html[data-theme] body { background: var(--dc-bg); }
 /* sections (intake / faq) */
 .dc-block { padding: 96px 0; border-bottom: 1px solid var(--dc-hairline); }
 @media (max-width: 768px) { .dc-block { padding: 64px 0; } }
+
+/* Dashboard sections — compact padding inside /account where chunks of
+   information stack vertically and 96px breathing room would feel empty.
+   Also relax the marketing-poster h2 sizing so sentences like
+   "Last scan May 25, 2026, 06:00 AM UTC — 5 findings. Next May 26..."
+   read as one line, not as a haiku. */
+.dc-block--account { padding: 40px 0; }
+.dc-block--account:first-of-type { padding-top: 16px; }
+.dc-block--account:last-of-type { border-bottom: 0; padding-bottom: 16px; }
+.dc-block--account .dc-block__head { margin-bottom: 24px; max-width: none; }
+.dc-block--account .dc-block__h2 {
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.2;
+  max-width: 64ch;
+  font-variation-settings: "opsz" 32;
+}
+.dc-block--account .dc-block__sub {
+  font-size: 14px;
+  margin-top: 8px;
+  max-width: 64ch;
+}
+@media (max-width: 768px) { .dc-block--account { padding: 28px 0; } }
 .dc-block__head { margin-bottom: 48px; max-width: 720px; }
 
 /* ─── Reusable separator dot ────────────────────────────────────────────
@@ -1492,19 +1570,47 @@ html[data-theme] body { background: var(--dc-bg); }
 /* page-level banners (e.g., /upgrade canceled / error state). hairline-only,
    no fill, mono — matches the editorial-statement design. */
 .dc-notice {
-  border-top: 1px solid var(--dc-hairline);
-  border-bottom: 1px solid var(--dc-hairline);
-  padding: 12px 0;
-  margin: 24px 0;
-  font-family: var(--dc-mono);
-  font-size: 13px;
+  border: 1px solid var(--dc-hairline);
+  border-left-width: 2px;
+  border-left-color: var(--dc-accent);
+  background: color-mix(in srgb, var(--dc-accent) 5%, transparent);
+  padding: 14px 18px;
+  margin: 20px 0;
+  border-radius: 2px;
+  font-family: var(--dc-sans);
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--dc-text);
 }
 .dc-notice--alert {
-  border-top-color: var(--dc-critical);
-  border-bottom-color: var(--dc-critical);
-  color: var(--dc-critical);
+  border-left-color: var(--dc-critical);
+  background: color-mix(in srgb, var(--dc-critical) 6%, transparent);
+  color: var(--dc-text);
 }
+.dc-notice--alert strong { color: var(--dc-critical); }
+.dc-notice--sandbox {
+  border: 1px dashed var(--dc-hairline);
+  border-left-width: 1px;
+  background: transparent;
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--dc-muted);
+  padding: 10px 14px;
+}
+.dc-notice--sandbox strong {
+  color: var(--dc-accent);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-right: 8px;
+}
+.dc-notice--sandbox a {
+  color: var(--dc-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.dc-notice--sandbox a:hover { color: var(--dc-accent); }
 
 /* Subscription-active success card on /account. Persistent affirmative
    indicator that the trial converted to a paid subscription. Hairline

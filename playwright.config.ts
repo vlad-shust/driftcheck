@@ -46,10 +46,14 @@ export default defineConfig({
           url: BASE_URL,
           reuseExistingServer: !process.env["CI"],
           timeout: 120_000,
-          // The /upgrade audit_run gate tests assert the production
-          // redirect behavior, so a developer who set the bypass flag in
-          // .env.local for manual preview shouldn't see the suite go red.
-          env: { DRIFTCHECK_DEV_BYPASS_UPGRADE_GATE: "" },
+          // Dev bypasses default OFF for the e2e suite. A developer who
+          // set either flag in .env.local for local preview shouldn't see
+          // gate-related specs go red. process.env wins over .env.local
+          // in Next.js's load order, so the empty-string override sticks.
+          env: {
+            DRIFTCHECK_DEV_BYPASS_UPGRADE_GATE: "",
+            DRIFTCHECK_DEV_BYPASS_ACCOUNT_GATE: "",
+          },
         },
       }),
 

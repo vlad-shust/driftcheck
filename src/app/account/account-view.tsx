@@ -1,0 +1,447 @@
+// src/app/account/account-view.tsx
+//
+// Server-component view for /account. Split out of page.tsx so the
+// dev-only /account/sandbox route can render the exact same layout with
+// hardcoded mock data, without duplicating the JSX or drifting from prod.
+//
+// page.tsx owns auth + data loading + the no-workspace short-circuit;
+// this component just renders.
+
+import Link from "next/link";
+import {
+  BRAND_NAME,
+  BRAND_DOMAIN,
+  MONITOR_PRICE_USD,
+  MONITOR_TRIAL_DAYS,
+  SUPPORT_EMAIL,
+} from "@/lib/brand";
+import {
+  openCustomerPortalAction,
+  reuploadCsvAction,
+  signOutAction,
+} from "./actions";
+import type { AccountSnapshot } from "./account-data";
+import type { DriftFinding, Subscription } from "@/lib/db/schema";
+
+const STATUS_LABEL: Record<Subscription["status"], string> = {
+  trialing: "Trialing",
+  active: "Active",
+  past_due: "Past due",
+  canceled: "Canceled",
+  incomplete: "Incomplete",
+  incomplete_expired: "Incomplete (expired)",
+  unpaid: "Unpaid",
+  paused: "Paused",
+};
+
+export interface AccountViewProps {
+  user: { email: string };
+  snapshot: AccountSnapshot;
+  welcome: boolean;
+  reuploaded: boolean;
+  errorMsg: string | undefined;
+  isStub: boolean;
+  /** When true, replace server-action forms with non-submitting buttons. */
+  isSandbox?: boolean;
+}
+
+export function AccountView({
+  user,
+  snapshot,
+  welcome,
+  reuploaded,
+  errorMsg,
+  isStub,
+  isSandbox = false,
+}: AccountViewProps): React.ReactNode {
+  const sub = snapshot.subscription;
+  const job = snapshot.lastMonitorJob;
+  const findings = snapshot.topFindings;
+
+  return (
+    <div className="dc-page flex flex-1 flex-col">
+      <div className="dc-doc-meta" aria-label="Document meta">
+        <span>
+          {BRAND_NAME} · {BRAND_DOMAIN}
+        </span>
+        <span>Account{isSandbox ? " · sandbox preview" : ""}</span>
+      </div>
+
+      <header className="dc-nav">
+        <div className="dc-nav__inner">
+          <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
+            {BRAND_NAME}
+          </Link>
+          <nav className="dc-nav__actions" aria-label="Primary">
+            <span className="dc-nav__link" aria-label="Signed-in email">
+              {user.email}
+            </span>
+            {isSandbox ? (
+              <button
+                type="button"
+                className="dc-nav__link"
+                disabled
+                style={{
+                  background: "none",
+                  border: 0,
+                  padding: 0,
+                  cursor: "not-allowed",
+                  opacity: 0.5,
+                }}
+              >
+                Sign out
+              </button>
+            ) : (
+              <form action={signOutAction}>
+                <button
+                  type="submit"
+                  className="dc-nav__link"
+                  style={{
+                    background: "none",
+                    border: 0,
+                    padding: 0,
+                    cursor: "pointer",
+                  }}
+                >
+                  Sign out
+                </button>
+              </form>
+            )}
+          </nav>
+        </div>
+      </header>
+
+      <main
+        className="dc-container"
+        style={{ paddingTop: 64, paddingBottom: 96 }}
+      >
+        {isSandbox ? (
+          <div role="status" className="dc-notice dc-notice--sandbox">
+            <strong>Sandbox</strong>
+            <Link href="/account/sandbox?state=trialing">trialing</Link>
+            {" · "}
+            <Link href="/account/sandbox?state=active">active</Link>
+            {" · "}
+            <Link href="/account/sandbox?state=past_due">past_due</Link>
+            {" · "}
+            <Link href="/account/sandbox?state=canceling">canceling</Link>
+            {" · "}
+            <Link href="/account/sandbox?state=clean">clean</Link>
+          </div>
+        ) : null}
+
+        {welcome ? (
+          <div role="status" className="dc-notice">
+            Trial started. {MONITOR_TRIAL_DAYS} days, ${MONITOR_PRICE_USD}/mo
+            after. No card required until day {MONITOR_TRIAL_DAYS}.
+          </div>
+        ) : null}
+        {reuploaded ? (
+          <div role="status" className="dc-notice">
+            CSV uploaded. The next nightly scan (06:00 UTC) will use it.
+          </div>
+        ) : null}
+        {errorMsg ? (
+          <div role="alert" className="dc-notice dc-notice--alert">
+            {errorMsg}
+          </div>
+        ) : null}
+
+        {isStub && sub ? (
+          <div role="alert" className="dc-notice dc-notice--alert">
+            <strong>
+              Your subscription is active, but the monitor has nothing to
+              scan.
+            </strong>{" "}
+            This happens when the email used at Stripe Checkout differs from
+            the one on your audit. Email{" "}
+            <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> and
+            we&rsquo;ll merge the accounts. Or re-run a free audit at{" "}
+            <Link href="/">the homepage</Link> using the email{" "}
+            <code>{user.email}</code>.
+          </div>
+        ) : null}
+
+        {sub && sub.status === "active" && !sub.cancelAtPeriodEnd ? (
+          <div className="dc-success-card" role="status">
+            <p className="dc-success-card__eyebrow">
+              <span aria-hidden className="dc-success-card__check">
+                ✓
+              </span>{" "}
+              Active subscription
+            </p>
+            <h2 className="dc-success-card__h">
+              You&rsquo;re subscribed to {BRAND_NAME} Monitor.
+            </h2>
+            <p className="dc-success-card__sub">{renderSubLine(sub)}</p>
+          </div>
+        ) : null}
+
+        {/* ─── Subscription ──────────────────────────────────────────── */}
+        <section aria-labelledby="acct-sub-h2" className="dc-block dc-block--account">
+          <div className="dc-block__head">
+            <p className="dc-block__eyebrow">§ 01 · Subscription</p>
+            <h2 id="acct-sub-h2" className="dc-block__h2">
+              {sub
+                ? `${STATUS_LABEL[sub.status]}${sub.cancelAtPeriodEnd ? " · canceling at period end" : ""}`
+                : "Setting up your subscription…"}
+            </h2>
+            <p className="dc-block__sub">
+              {sub
+                ? renderSubLine(sub)
+                : "Stripe hasn't finished propagating your checkout. Refresh in a few seconds."}
+            </p>
+          </div>
+
+          {sub ? (
+            isSandbox ? (
+              <button type="button" className="dc-btn" disabled>
+                Manage billing →
+              </button>
+            ) : (
+              <form action={openCustomerPortalAction}>
+                <button type="submit" className="dc-btn">
+                  Manage billing →
+                </button>
+              </form>
+            )
+          ) : null}
+        </section>
+
+        {/* ─── Scan + re-upload ──────────────────────────────────────── */}
+        <section aria-labelledby="acct-scan-h2" className="dc-block dc-block--account">
+          <div className="dc-block__head">
+            <p className="dc-block__eyebrow">§ 02 · Continuous monitor</p>
+            <h2 id="acct-scan-h2" className="dc-block__h2">
+              {snapshot.hasAudit
+                ? renderScanHeadline(job, snapshot.nextScanAt)
+                : "Run your first audit to start the monitor."}
+            </h2>
+            <p className="dc-block__sub">
+              {snapshot.hasAudit ? (
+                snapshot.latestAuditRunId ? (
+                  <>
+                    Latest run:{" "}
+                    <Link href={`/audits/${snapshot.latestAuditRunId}`}>
+                      open report ↗
+                    </Link>
+                  </>
+                ) : (
+                  "Latest run is still processing."
+                )
+              ) : (
+                <>
+                  The monitor scans against the CSV from your most recent
+                  audit. Start one on the <Link href="/">homepage</Link> — it
+                  takes a couple of minutes.
+                </>
+              )}
+            </p>
+          </div>
+
+          {snapshot.hasAudit && !isStub ? (
+            <div className="dc-intake">
+              {isSandbox ? (
+                <div className="dc-form">
+                  <div className="dc-field">
+                    <label
+                      htmlFor="reupload-csv-sandbox"
+                      className="dc-field__lbl"
+                    >
+                      Re-upload your CSV
+                    </label>
+                    <input
+                      id="reupload-csv-sandbox"
+                      name="csv"
+                      type="file"
+                      accept=".csv,text/csv"
+                      disabled
+                      className="dc-input"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className="dc-btn dc-btn--block"
+                    disabled
+                  >
+                    Stage for next scan →
+                  </button>
+                  <p className="dc-form-foot">
+                    The new CSV replaces the one the monitor scans against.
+                    The next nightly tick (06:00 UTC) picks it up
+                    automatically.
+                  </p>
+                </div>
+              ) : (
+                <form action={reuploadCsvAction} className="dc-form">
+                  <div className="dc-field">
+                    <label
+                      htmlFor="reupload-csv"
+                      className="dc-field__lbl"
+                    >
+                      Re-upload your CSV
+                    </label>
+                    <input
+                      id="reupload-csv"
+                      name="csv"
+                      type="file"
+                      accept=".csv,text/csv"
+                      required
+                      className="dc-input"
+                    />
+                  </div>
+                  <button type="submit" className="dc-btn dc-btn--block">
+                    Stage for next scan →
+                  </button>
+                  <p className="dc-form-foot">
+                    The new CSV replaces the one the monitor scans against.
+                    The next nightly tick (06:00 UTC) picks it up
+                    automatically.
+                  </p>
+                </form>
+              )}
+
+              <div className="dc-intake-side">
+                <dl>
+                  <dt>What scans</dt>
+                  <dd>
+                    Same seven detectors as your free audit. Read-only against
+                    your Stripe account — we never write a byte.
+                  </dd>
+                  <dt>What you get</dt>
+                  <dd>
+                    Email digest when new findings appear. Silent otherwise.
+                  </dd>
+                </dl>
+              </div>
+            </div>
+          ) : null}
+        </section>
+
+        {/* ─── Recent findings ───────────────────────────────────────── */}
+        {findings.length > 0 ? (
+          <section
+            aria-labelledby="acct-findings-h2"
+            className="dc-block dc-block--account"
+          >
+            <div className="dc-block__head">
+              <p className="dc-block__eyebrow">§ 03 · Top findings</p>
+              <h2 id="acct-findings-h2" className="dc-block__h2">
+                {findings.length} unacknowledged
+              </h2>
+              <p className="dc-block__sub">
+                Ranked by severity. Open the latest report for full detail and
+                deep links into Stripe + CSV.
+              </p>
+            </div>
+            <div className="dc-findings">
+              {findings.map((f) => (
+                <FindingRow key={f.id} f={f} />
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </main>
+    </div>
+  );
+}
+
+function renderSubLine(sub: Subscription): string {
+  if (sub.status === "trialing" && sub.trialEnd) {
+    return `Trial ends ${fmtDate(sub.trialEnd)}. After that, $${MONITOR_PRICE_USD}/mo until you cancel.`;
+  }
+  if (sub.cancelAtPeriodEnd && sub.currentPeriodEnd) {
+    return `Access ends ${fmtDate(sub.currentPeriodEnd)}. No further charges.`;
+  }
+  if (sub.currentPeriodEnd) {
+    return `Next bill: ${fmtDate(sub.currentPeriodEnd)} — $${MONITOR_PRICE_USD}.`;
+  }
+  return `$${MONITOR_PRICE_USD}/mo. Cancel any time from the billing portal.`;
+}
+
+function renderScanHeadline(
+  job: { status: string; createdAt: Date; newFindingsCount: number } | null,
+  nextScanAt: Date,
+): string {
+  if (!job) {
+    return `Next scan: ${fmtDateTimeUtc(nextScanAt)}.`;
+  }
+  if (job.status === "completed") {
+    const found = job.newFindingsCount;
+    const last = `Last scan ${fmtDateTimeUtc(job.createdAt)}`;
+    const next = `next ${fmtDateTimeUtc(nextScanAt)}`;
+    if (found === 0) return `${last} — clean. ${next}.`;
+    return `${last} — ${found} finding${found === 1 ? "" : "s"}. ${next}.`;
+  }
+  if (job.status === "failed") {
+    return `Last scan failed. Next attempt: ${fmtDateTimeUtc(nextScanAt)}.`;
+  }
+  return `Scan in progress. Next regular tick: ${fmtDateTimeUtc(nextScanAt)}.`;
+}
+
+const DATE_FMT = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+const DATETIME_FMT = new Intl.DateTimeFormat("en-US", {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "UTC",
+  timeZoneName: "short",
+});
+
+function fmtDate(d: Date): string {
+  return DATE_FMT.format(d);
+}
+function fmtDateTimeUtc(d: Date): string {
+  return DATETIME_FMT.format(d);
+}
+
+function FindingRow({ f }: { f: DriftFinding }): React.ReactNode {
+  const dollars = (f.dollarImpactCents / 100).toFixed(2);
+  const hasAmount = f.dollarImpactCents > 0;
+  return (
+    <div className="dc-row">
+      <div className="dc-row__line1">
+        <span
+          className={`dc-row__amount${hasAmount ? "" : " dc-row__amount--zero"}`}
+          aria-label={hasAmount ? `$${dollars} impact` : "no dollar impact"}
+        >
+          {hasAmount ? `$${dollars}` : "—"}
+        </span>
+        <span className="dc-row__type">{categoryLabel(f.category)}</span>
+        <span className={`dc-badge dc-badge--${f.severity}`}>
+          {severityLabel(f.severity)}
+        </span>
+      </div>
+      {f.stripeObjectId || f.csvRowExternalId ? (
+        <div className="dc-row__line2">
+          {f.stripeObjectId ?? ""}
+          {f.stripeObjectId && f.csvRowExternalId ? " · " : ""}
+          {f.csvRowExternalId ?? ""}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+const CATEGORY_LABEL: Record<DriftFinding["category"], string> = {
+  D1: "Webhook silent failure",
+  D2: "Webhook delivery failure",
+  D3: "Subscription state mismatch",
+  D4: "Plan / price drift",
+  D5: "Customer-existence drift",
+  D6: "Failed-payment / dunning drift",
+  D7: "Trial / period drift",
+};
+function categoryLabel(c: DriftFinding["category"]): string {
+  return CATEGORY_LABEL[c];
+}
+function severityLabel(s: DriftFinding["severity"]): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
