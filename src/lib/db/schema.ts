@@ -6,12 +6,14 @@
 import {
   bigint,
   boolean,
+  date,
   index,
   integer,
   jsonb,
   numeric,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -398,6 +400,27 @@ export const marketingFindings = pgTable(
   (t) => [index("marketing_findings_created_at_idx").on(t.createdAt)],
 );
 
+// ─── V1.6 AI spend counter ────────────────────────────────────────────────
+
+/**
+ * Per-(UTC-date, kind) running total of cents spent on AI gateway calls.
+ * Backs the global spend ceiling for the column-mapping endpoint. Day key
+ * is set explicitly from JS (`new Date().toISOString().slice(0,10)`) so we
+ * never depend on the DB session timezone.
+ */
+export const aiSpendDaily = pgTable(
+  "ai_spend_daily",
+  {
+    spendDate: date("spend_date").notNull(),
+    kind: text("kind").notNull(),
+    centsSpent: bigint("cents_spent", { mode: "number" }).notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.spendDate, t.kind] })],
+);
+
 // ─── Inferred row types ───────────────────────────────────────────────────
 
 export type User = typeof users.$inferSelect;
@@ -424,3 +447,5 @@ export type EventSynced = typeof eventsSynced.$inferSelect;
 export type NewEventSynced = typeof eventsSynced.$inferInsert;
 export type MarketingFinding = typeof marketingFindings.$inferSelect;
 export type NewMarketingFinding = typeof marketingFindings.$inferInsert;
+export type AiSpendDaily = typeof aiSpendDaily.$inferSelect;
+export type NewAiSpendDaily = typeof aiSpendDaily.$inferInsert;

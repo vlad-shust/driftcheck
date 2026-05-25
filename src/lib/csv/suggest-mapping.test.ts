@@ -1,5 +1,5 @@
 // src/lib/csv/suggest-mapping.test.ts
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CANONICAL_FIELD_NAMES,
   REQUIRED_CANONICAL_FIELDS,
@@ -9,8 +9,10 @@ import {
   processSuggestMapping,
   type ModelMapping,
   type SuggestMappingDeps,
+  type SuggestMappingGenerateResult,
 } from "./suggest-mapping";
 import type { TokenBucket } from "@/lib/rate-limit/token-bucket";
+import type { SpendCeilingDeps } from "@/lib/ai/spend-ceiling";
 
 const allowBucket: TokenBucket = {
   tryConsume: () => true,
@@ -27,14 +29,39 @@ function model(mappings: ModelMapping["mappings"]): ModelMapping {
   return { mappings };
 }
 
+/** Default no-cost generate result for tests that don't care about charging. */
+function freeResult(
+  mappings: ModelMapping["mappings"] = [],
+): SuggestMappingGenerateResult {
+  return { model: model(mappings), inputTokens: 0, outputTokens: 0 };
+}
+
+function spendDeps(over: Partial<SpendCeilingDeps> = {}): SpendCeilingDeps {
+  return {
+    readTodaySpendCents: async () => 0,
+    addSpendCents: async () => {},
+    ...over,
+  };
+}
+
 function deps(over: Partial<SuggestMappingDeps> = {}): SuggestMappingDeps {
   return {
     rateLimit: allowBucket,
     aiConfigured: true,
-    generate: async () => model([]),
+    generate: async () => freeResult(),
+    spendCeiling: spendDeps(),
     ...over,
   };
 }
+
+beforeEach(() => {
+  // Silence the [suggest-mapping] warn lines from over_budget / ai_error tests.
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
 
 const IP = "203.0.113.7";
 
@@ -73,7 +100,7 @@ describe("processSuggestMapping — drift guard", () => {
 
 describe("processSuggestMapping — short-circuit", () => {
   it("answers an exact-canonical CSV without calling the AI", async () => {
-    const generate = vi.fn(async () => model([]));
+    const generate = vi.fn(async () => freeResult());
     const out = await processSuggestMapping(
       {
         headers: ["External_Customer_ID", "Email", "Plan_Code", "Status"],
@@ -101,7 +128,7 @@ describe("processSuggestMapping — short-circuit", () => {
 describe("processSuggestMapping — AI path", () => {
   it("maps synonym headers via the model", async () => {
     const generate = vi.fn(async () =>
-      model([
+      freeResult([
         { source_header: "customer_id", target_field: "external_customer_id", confidence: 0.9, reason: "id-shaped" },
         { source_header: "user_email", target_field: "email", confidence: 0.97, reason: "email-shaped" },
         { source_header: "plan", target_field: "plan_code", confidence: 0.8, reason: "tier name" },
@@ -134,7 +161,7 @@ describe("processSuggestMapping — AI path", () => {
       { headers: ["weird"], samples: [], ipAddress: IP },
       deps({
         generate: async () =>
-          model([
+          freeResult([
             { source_header: "weird", target_field: "made_up_field", confidence: 0.7, reason: "?" },
           ]),
       }),
@@ -148,7 +175,7 @@ describe("processSuggestMapping — AI path", () => {
       { headers: ["email_a", "email_b"], samples: [], ipAddress: IP },
       deps({
         generate: async () =>
-          model([
+          freeResult([
             { source_header: "email_a", target_field: "email", confidence: 0.9, reason: "primary" },
             { source_header: "email_b", target_field: "email", confidence: 0.6, reason: "secondary" },
           ]),
@@ -164,7 +191,7 @@ describe("processSuggestMapping — AI path", () => {
       { headers: ["a", "b"], samples: [], ipAddress: IP },
       deps({
         generate: async () =>
-          model([
+          freeResult([
             { source_header: "a", target_field: "email", confidence: 0.8, reason: "x" },
           ]),
       }),
@@ -180,7 +207,7 @@ describe("processSuggestMapping — AI path", () => {
       { headers: ["c1", "c2", "c3"], samples: [], ipAddress: IP },
       deps({
         generate: async () =>
-          model([
+          freeResult([
             { source_header: "c1", target_field: "email", confidence: 0.9, reason: "x" },
             { source_header: "c2", target_field: "plan_code", confidence: 0.9, reason: "x" },
             { source_header: "c3", target_field: "status", confidence: 0.9, reason: "x" },
@@ -196,7 +223,7 @@ describe("processSuggestMapping — AI path", () => {
       { headers: ["h"], samples: [], ipAddress: IP },
       deps({
         generate: async () =>
-          model([
+          freeResult([
             { source_header: "h", target_field: "email", confidence: 1.8, reason: "x" },
           ]),
       }),
@@ -216,7 +243,7 @@ describe("processSuggestMapping — AI path", () => {
       deps({
         generate: async (args) => {
           seenPrompt = args.prompt;
-          return model([]);
+          return freeResult();
         },
       }),
     );
@@ -278,5 +305,85 @@ describe("processSuggestMapping — failure modes", () => {
       deps(),
     );
     expect(out).toMatchObject({ kind: "validation", status: 422 });
+  });
+});
+
+describe("processSuggestMapping — spend ceiling", () => {
+  it("returns over_budget (503) and never calls generate when daily ceiling is hit", async () => {
+    vi.stubEnv("AI_SPEND_CEILING_CENTS_DAILY", "500");
+    const generate = vi.fn(async () => freeResult());
+    const addSpendCents = vi.fn(async () => {});
+    const out = await processSuggestMapping(
+      { headers: ["x1", "x2"], samples: [], ipAddress: IP },
+      deps({
+        generate,
+        spendCeiling: spendDeps({
+          readTodaySpendCents: async () => 500,
+          addSpendCents,
+        }),
+      }),
+    );
+    expect(out).toMatchObject({ kind: "over_budget", status: 503 });
+    expect(generate).not.toHaveBeenCalled();
+    expect(addSpendCents).not.toHaveBeenCalled();
+  });
+
+  it("records post-call spend computed from reported token usage", async () => {
+    vi.stubEnv("AI_SPEND_CEILING_CENTS_DAILY", "500");
+    const addSpendCents = vi.fn(async () => {});
+    const out = await processSuggestMapping(
+      { headers: ["a"], samples: [], ipAddress: IP },
+      deps({
+        // 100K input + 100K output = $0.10 + $0.50 = 60¢
+        generate: async () => ({
+          model: model([
+            { source_header: "a", target_field: "email", confidence: 0.9, reason: "x" },
+          ]),
+          inputTokens: 100_000,
+          outputTokens: 100_000,
+        }),
+        spendCeiling: spendDeps({ addSpendCents }),
+      }),
+    );
+    expect(out.kind).toBe("ok");
+    expect(addSpendCents).toHaveBeenCalledOnce();
+    expect(addSpendCents).toHaveBeenCalledWith("suggest_mapping", 60);
+  });
+
+  it("fails open when the counter read throws (DB blip)", async () => {
+    // A downed counter must not block legitimate users. The AI call still
+    // runs, the result still returns ok.
+    vi.stubEnv("AI_SPEND_CEILING_CENTS_DAILY", "500");
+    const generate = vi.fn(async () => freeResult());
+    const out = await processSuggestMapping(
+      { headers: ["x1", "x2"], samples: [], ipAddress: IP },
+      deps({
+        generate,
+        spendCeiling: spendDeps({
+          readTodaySpendCents: async () => {
+            throw new Error("connection refused");
+          },
+        }),
+      }),
+    );
+    expect(out.kind).toBe("ok");
+    expect(generate).toHaveBeenCalledOnce();
+  });
+
+  it("rate_limit gate fires before the spend ceiling (sharper error message)", async () => {
+    // A legit user hitting their own bucket should see "too many requests"
+    // — not the generic "AI is unavailable" we surface for the global cap.
+    vi.stubEnv("AI_SPEND_CEILING_CENTS_DAILY", "500");
+    const readTodaySpendCents = vi.fn(async () => 999); // over budget too
+    const out = await processSuggestMapping(
+      { headers: ["x1", "x2"], samples: [], ipAddress: IP },
+      deps({
+        rateLimit: denyBucket,
+        spendCeiling: spendDeps({ readTodaySpendCents }),
+      }),
+    );
+    expect(out).toMatchObject({ kind: "rate_limit", status: 429 });
+    // The ceiling was never consulted — order matters for the UX hierarchy.
+    expect(readTodaySpendCents).not.toHaveBeenCalled();
   });
 });

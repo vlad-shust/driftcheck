@@ -13,6 +13,7 @@ import {
 } from "@/lib/csv/suggest-mapping";
 import { getClientIp } from "@/lib/http/client-ip";
 import { SUGGEST_MAPPING_BUCKET } from "@/lib/rate-limit/token-bucket";
+import { defaultSpendCeilingDeps } from "@/lib/ai/spend-ceiling";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -55,8 +56,13 @@ export async function POST(req: NextRequest): Promise<Response> {
           prompt: args.prompt,
           schema: ModelMappingSchema,
         });
-        return result.object;
+        return {
+          model: result.object,
+          inputTokens: result.inputTokens ?? 0,
+          outputTokens: result.outputTokens ?? 0,
+        };
       },
+      spendCeiling: defaultSpendCeilingDeps(),
     },
   );
 

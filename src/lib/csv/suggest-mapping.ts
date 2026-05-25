@@ -15,6 +15,14 @@ import {
 import { scrubSamples } from "./scrub-samples";
 import type { TokenBucket } from "@/lib/rate-limit/token-bucket";
 import { describeError } from "@/lib/errors/describe";
+import {
+  AI_SPEND_KIND_SUGGEST_MAPPING,
+  checkBudget,
+  recordSpend,
+  type SpendCeilingDeps,
+} from "@/lib/ai/spend-ceiling";
+import { haiku45CallCents } from "@/lib/ai/pricing";
+import { loggerSafe } from "@/lib/log/safe";
 
 // ─── Input ────────────────────────────────────────────────────────────────
 
@@ -76,12 +84,32 @@ export type SuggestMappingOutcome =
   | { kind: "validation"; status: 422; detail: string }
   | { kind: "rate_limit"; status: 429; detail: string }
   | { kind: "not_configured"; status: 503; detail: string }
+  /**
+   * Daily global spend ceiling hit. Surfaces as a 503 so the UI's existing
+   * status-based degrade-to-manual branch (intake-form.tsx fetch handler)
+   * picks it up with zero changes; the distinct `kind` is for observability.
+   */
+  | { kind: "over_budget"; status: 503; detail: string }
   | { kind: "ai_error"; status: 502; detail: string };
+
+/**
+ * One AI gateway invocation, plus the usage we need to charge the spend
+ * counter. Tests pass token counts of 0 when they don't care about cost.
+ */
+export interface SuggestMappingGenerateResult {
+  model: ModelMapping;
+  inputTokens: number;
+  outputTokens: number;
+}
 
 export interface SuggestMappingDeps {
   rateLimit: TokenBucket;
   aiConfigured: boolean;
-  generate: (args: { system: string; prompt: string }) => Promise<ModelMapping>;
+  generate: (args: {
+    system: string;
+    prompt: string;
+  }) => Promise<SuggestMappingGenerateResult>;
+  spendCeiling: SpendCeilingDeps;
 }
 
 // ─── Orchestration ────────────────────────────────────────────────────────
@@ -132,11 +160,36 @@ export async function processSuggestMapping(
     };
   }
 
+  // Global daily spend ceiling — checked after the per-IP burst limit so a
+  // single legitimate user with a hot bucket fails on rate_limit first
+  // (sharper error message). Fails open on counter outage; see
+  // src/lib/ai/spend-ceiling.ts.
+  const budget = await checkBudget(
+    AI_SPEND_KIND_SUGGEST_MAPPING,
+    deps.spendCeiling,
+  );
+  if (budget.kind === "over_budget") {
+    // eslint-disable-next-line no-console
+    console.warn(
+      "[suggest-mapping] daily AI-spend ceiling hit; degrading to manual",
+      loggerSafe({
+        kind: AI_SPEND_KIND_SUGGEST_MAPPING,
+        spentCents: budget.spentCents,
+        ceilingCents: budget.ceilingCents,
+      }),
+    );
+    return {
+      kind: "over_budget",
+      status: 503,
+      detail: "AI column mapping is temporarily unavailable.",
+    };
+  }
+
   const scrubbed = scrubSamples(parsed.data.samples);
 
-  let model: ModelMapping;
+  let generated: SuggestMappingGenerateResult;
   try {
-    model = await deps.generate({
+    generated = await deps.generate({
       system: MAPPING_SYSTEM_PROMPT,
       prompt: buildMappingPrompt(headers, scrubbed),
     });
@@ -152,7 +205,19 @@ export async function processSuggestMapping(
     };
   }
 
-  const suggestions = reconcile(headers, model);
+  // Charge the spend counter post-call from the actual reported usage.
+  // recordSpend swallows errors — by here the money is spent regardless.
+  const callCents = haiku45CallCents(
+    generated.inputTokens,
+    generated.outputTokens,
+  );
+  await recordSpend(
+    AI_SPEND_KIND_SUGGEST_MAPPING,
+    callCents,
+    deps.spendCeiling,
+  );
+
+  const suggestions = reconcile(headers, generated.model);
   const unmappedRequired = REQUIRED_CANONICAL_FIELDS.filter(
     (field) => !suggestions.some((s) => s.targetField === field),
   );
