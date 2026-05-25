@@ -14,9 +14,33 @@ import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe } from "@/lib/log/safe";
+import {
+  AI_SPEND_KIND_SUGGEST_MAPPING,
+  defaultSpendCeilingDeps,
+} from "@/lib/ai/spend-ceiling";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/**
+ * Best-effort read of today's AI spend total for operator visibility. A
+ * failure here must NOT fail the healthz response — that would page on a
+ * cost-counter blip, which has nothing to do with app liveness. Returns
+ * null on any error.
+ */
+async function readTodayAiSpend(): Promise<number | null> {
+  try {
+    const deps = defaultSpendCeilingDeps();
+    return await deps.readTodaySpendCents(AI_SPEND_KIND_SUGGEST_MAPPING);
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn(
+      "[healthz] ai spend lookup failed",
+      loggerSafe({ error: describeError(err) }),
+    );
+    return null;
+  }
+}
 
 export async function GET(): Promise<Response> {
   const ts = new Date().toISOString();
@@ -26,8 +50,15 @@ export async function GET(): Promise<Response> {
     // SELECT 1 round-trip. ~5ms when healthy on the txn pooler.
     await getDb().execute(sql`select 1`);
     const dbLatencyMs = Math.round(performance.now() - start);
+    const aiSpendTodayCents = await readTodayAiSpend();
     return Response.json(
-      { ok: true, db: "ok", db_latency_ms: dbLatencyMs, ts },
+      {
+        ok: true,
+        db: "ok",
+        db_latency_ms: dbLatencyMs,
+        ai_spend_today_cents: aiSpendTodayCents,
+        ts,
+      },
       { status: 200, headers: { "Cache-Control": "no-store" } },
     );
   } catch (err) {
