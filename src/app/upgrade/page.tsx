@@ -64,8 +64,15 @@ export default async function UpgradePage({
   // The audit-completion email/PDF carries a UUIDv4 audit_run; anything
   // missing or malformed bounces to /. The Server Action repeats the
   // check (defense-in-depth) and validates DB existence.
+  //
+  // Dev/preview escape: NODE_ENV !== "production" lets the page render
+  // without a real audit so copy + layout can be eyeballed. Production
+  // still bounces. Submitting the form remains blocked by the Server
+  // Action's audit_run check regardless of env.
   if (!auditRunId || !UUID_RE.test(auditRunId)) {
-    redirect("/?from=upgrade&reason=no_audit");
+    if (process.env.NODE_ENV === "production") {
+      redirect("/?from=upgrade&reason=no_audit");
+    }
   }
 
   const emailPrefill = (sp.email ?? "").toString();
