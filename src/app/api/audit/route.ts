@@ -105,15 +105,23 @@ export async function POST(req: NextRequest): Promise<Response> {
       parseCsv: (buf, m) => parseCsv(buf, m),
       upsertWorkspace: async (args) => {
         const db = getDb();
+        // Email present → upsert on the unique email (dedupes returning users).
+        // Email absent → plain insert of an anonymous user; NULL can't be a
+        // conflict target, and each anonymous audit is its own ephemeral owner.
         const userRow = (
-          await db
-            .insert(users)
-            .values({ email: args.email })
-            .onConflictDoUpdate({
-              target: users.email,
-              set: { lastLoginAt: new Date() },
-            })
-            .returning({ id: users.id })
+          args.email === null
+            ? await db
+                .insert(users)
+                .values({ email: null })
+                .returning({ id: users.id })
+            : await db
+                .insert(users)
+                .values({ email: args.email })
+                .onConflictDoUpdate({
+                  target: users.email,
+                  set: { lastLoginAt: new Date() },
+                })
+                .returning({ id: users.id })
         )[0];
         if (!userRow) throw new Error("user upsert returned no row");
         const wsRow = (

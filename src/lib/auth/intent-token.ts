@@ -16,7 +16,8 @@ const UUID_RE =
 const BASE64_RE = /^[A-Za-z0-9+/]+=*$/;
 
 export interface IntentPayload {
-  email: string;
+  /** Null when the audit was submitted without an email (download-only flow). */
+  email: string | null;
   stripeAccountId: string;
   encryptedKey: string;
   auditId: string;
@@ -53,7 +54,8 @@ function hmacOf(payloadB64: string): string {
 function isIntentPayload(v: unknown): v is IntentPayload {
   if (typeof v !== "object" || v === null) return false;
   const o = v as Record<string, unknown>;
-  if (typeof o["email"] !== "string" || o["email"].length === 0) return false;
+  const email = o["email"];
+  if (email !== null && (typeof email !== "string" || email.length === 0)) return false;
   if (typeof o["stripeAccountId"] !== "string" || o["stripeAccountId"].length === 0) return false;
   if (typeof o["encryptedKey"] !== "string" || !BASE64_RE.test(o["encryptedKey"])) return false;
   if (typeof o["auditId"] !== "string" || !UUID_RE.test(o["auditId"])) return false;

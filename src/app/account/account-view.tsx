@@ -256,7 +256,7 @@ export function AccountView({
                       type="file"
                       accept=".csv,text/csv"
                       disabled
-                      className="dc-input"
+                      className="dc-fileinput"
                     />
                   </div>
                   <button
@@ -287,7 +287,7 @@ export function AccountView({
                       type="file"
                       accept=".csv,text/csv"
                       required
-                      className="dc-input"
+                      className="dc-fileinput"
                     />
                   </div>
                   <button type="submit" className="dc-btn dc-btn--block">
@@ -403,29 +403,33 @@ function fmtDateTimeUtc(d: Date): string {
 }
 
 function FindingRow({ f }: { f: DriftFinding }): React.ReactNode {
-  const dollars = (f.dollarImpactCents / 100).toFixed(2);
   const hasAmount = f.dollarImpactCents > 0;
+  const dollars = (f.dollarImpactCents / 100).toFixed(2);
+  const id =
+    [f.stripeObjectId, f.csvRowExternalId].filter(Boolean).join(" · ") || null;
   return (
-    <div className="dc-row">
-      <div className="dc-row__line1">
-        <span
-          className={`dc-row__amount${hasAmount ? "" : " dc-row__amount--zero"}`}
-          aria-label={hasAmount ? `$${dollars} impact` : "no dollar impact"}
-        >
-          {hasAmount ? `$${dollars}` : "—"}
-        </span>
-        <span className="dc-row__type">{categoryLabel(f.category)}</span>
+    <div className="dc-finding">
+      <div className="dc-finding__main">
+        <span className="dc-finding__type">{categoryLabel(f.category)}</span>
+        {id ? (
+          <span className="dc-finding__id" title={id}>
+            {id}
+          </span>
+        ) : null}
+      </div>
+      <div className="dc-finding__meta">
+        {hasAmount ? (
+          <span
+            className="dc-finding__amount"
+            aria-label={`$${dollars} estimated impact`}
+          >
+            ${dollars}
+          </span>
+        ) : null}
         <span className={`dc-badge dc-badge--${f.severity}`}>
           {severityLabel(f.severity)}
         </span>
       </div>
-      {f.stripeObjectId || f.csvRowExternalId ? (
-        <div className="dc-row__line2">
-          {f.stripeObjectId ?? ""}
-          {f.stripeObjectId && f.csvRowExternalId ? " · " : ""}
-          {f.csvRowExternalId ?? ""}
-        </div>
-      ) : null}
     </div>
   );
 }

@@ -46,7 +46,7 @@ export default function ExpiredLinkPage(): React.ReactNode {
           </p>
           <div className="dc-statement__cta-row">
             <Link href={BRAND_URL} className="dc-btn">Run a new audit →</Link>
-            <span className="dc-statement__cta-meta">Free. ~10 minutes.</span>
+            <span className="dc-statement__cta-meta">Free. ~5 minutes.</span>
           </div>
         </section>
       </main>

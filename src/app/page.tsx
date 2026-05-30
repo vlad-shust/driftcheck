@@ -13,7 +13,13 @@ import { LedgerPanel } from "@/components/dc/ledger-panel";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { DetectorCards } from "@/components/dc/detector-cards";
 import { FaqAccordion } from "@/components/dc/faq-accordion";
-import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+import {
+  BRAND_NAME,
+  BRAND_DOMAIN,
+  AUDIT_PRICE_USD,
+  MONITOR_PRICE_USD,
+  MONITOR_TRIAL_DAYS,
+} from "@/lib/brand";
 
 const ANCHORS: ReadonlyArray<{
   num: string;
@@ -21,23 +27,25 @@ const ANCHORS: ReadonlyArray<{
   label: string;
 }> = [
   {
-    num: "$2,300",
-    label: "leaked silently for 11 months — one founder's actual silent webhook fail",
+    num: "5%",
+    label:
+      "of Stripe webhooks fail silently in a typical month — charges and cancellations your app never hears about.",
   },
   {
     num: "$29,400",
     qual: "/ yr",
-    label: "revenue leak per 1,000 subscribers at a 5% webhook-fail rate",
+    label:
+      "what that 5% costs at 1,000 subscribers on a $49 plan: 50 silent failures every month, all year.",
   },
   {
-    num: "2 of 7",
+    num: "7 detectors",
     label:
-      "detectors run from your Stripe key alone — webhook delivery, stuck-event silent-fail. Attach a CSV to unlock the other 5.",
+      "webhook fails, ghost customers, plan drift, dunning misses, trial leaks. Two run from your key alone; a CSV unlocks the rest.",
   },
   {
     num: "Read-only",
     label:
-      "restricted Stripe key, never write access. Revoke any time.",
+      "a restricted key that physically can’t charge, refund, or edit — Stripe blocks writes, not us. Revoke in one click.",
   },
 ];
 
@@ -46,121 +54,48 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     q: "Is the Stripe key safe?",
     a: (
       <>
-        Yes. We require a{" "}
-        <strong>restricted key with read-only scopes</strong> on eight
-        resources (customers, subscriptions, invoices, charges, events,
-        webhook_endpoints, prices, products) and reject anything else on
-        submit. Keys are encrypted at rest with libsodium sealed_box; only
-        the worker that runs your audit can decrypt them. You can revoke the
-        key from your Stripe dashboard at any moment — even mid-audit. We
-        never read, write, or move money.
+        Yes — and not because we promise it. You give us a <strong>read-only</strong> restricted key, which physically can’t create a charge, issue a refund, change a subscription, or delete anything; Stripe blocks every write at the API level, so even a compromised Driftcheck couldn’t move a cent. We encrypt the key the moment it arrives, never touch card data, and you can revoke it in one click. Want to verify first? Paste a test-mode key and watch exactly what we do.
       </>
     ),
   },
   {
-    q: "Will you store my CSV?",
+    q: "Do I have to upload a CSV?",
     a: (
       <>
-        Your CSV is encrypted in your browser with sealed_box before it
-        leaves the page. We{" "}
-        <strong>hard-delete it after 30 days</strong> on a Supabase lifecycle
-        rule. We never share it, analyse it for anything other than your
-        audit, or use it to train models. To delete it sooner, remove the
-        workspace from your dashboard — the purge runs within 7 days.
+        No. The audit works with just your Stripe key. Adding a CSV of your own data is optional and unlocks more findings (like customers who exist in Stripe but not in your database).
       </>
     ),
   },
   {
-    q: "How long does the audit take?",
+    q: "How long does it take?",
     a: (
       <>
-        Under <strong>ten minutes</strong> for the typical 1,000-subscriber
-        Stripe account. Larger accounts (10k+ subscribers) can take up to
-        45 minutes; the page shows live status while you wait. The PDF is
-        emailed via Resend with SPF + DKIM set, so it should land in your
-        inbox — if it doesn&apos;t appear in 15 minutes, check spam, and the
-        link on the audit-status page works regardless.
+        Usually under 5 minutes. Your results appear right here on the page —
+        and if you add an email, we send you the PDF too.
       </>
     ),
   },
   {
-    q: "What if the audit fails partway through?",
+    q: "What do I get from the free audit?",
     a: (
       <>
-        Each step (Stripe pull, detectors, PDF, email) retries automatically
-        up to three times. If a non-critical input fails (e.g. a single
-        invoice page errored), the audit completes in{" "}
-        <strong>partial-confidence</strong> mode and the PDF labels the
-        affected findings. If the whole run fails, we email you a diagnostic
-        and you can re-run the audit free from the same form — no charge,
-        no penalty.
+        A clear report of the main silent leaks we found in your Stripe data over the last 90 days, ranked by estimated impact.
       </>
     ),
   },
   {
-    q: "How is the dollar leakage figure calculated?",
+    q: "What does the Monitor actually do?",
     a: (
       <>
-        Per finding: subscriber MRR (from Stripe) × time elapsed since the
-        drift started × a confidence multiplier (0.10–0.65 depending on the
-        detector). We document the formula on the PDF&apos;s methodology page
-        and every figure is traceable to a Stripe row you can verify.{" "}
-        <strong>We never invent numbers.</strong>
+        It re-checks your data on a schedule and emails you when new leaks appear, so you don’t have to keep running manual audits.
       </>
     ),
   },
   {
-    q: "Will my data be used to train AI?",
+    q: "Is there a guarantee?",
     a: (
       <>
-        No. We do not train models on customer data, share it with any
-        third party (Stripe and your email provider are the only external
-        systems we hit), or use it for marketing. Audit-only — purged on
-        schedule, and you can delete on demand.
-      </>
-    ),
-  },
-  {
-    q: "What does $29/mo get me on top of the free audit?",
-    a: (
-      <>
-        Continuous monitoring: hourly delta scans for new findings, nightly
-        full reconcile, Slack + email digests, dashboard with ack/dismiss,
-        a <strong>quarterly investor-diligence PDF</strong> (signed, dated,
-        suitable for a fundraising data room), and a{" "}
-        <strong>14-day free trial</strong>. Cancel anytime from your account
-        page — no charge before the trial ends, and we&apos;ll refund any
-        month on request if the monitor finds zero new leakage.
-      </>
-    ),
-  },
-  {
-    q: "Is there a money-back guarantee?",
-    a: (
-      <>
-        Yes. If your first free audit doesn&rsquo;t surface at least{" "}
-        <strong>$500/mo of recoverable drift</strong>, your first month of
-        the monitor is free — email <strong>support@driftcheck.io</strong>{" "}
-        within 30 days of starting the subscription and we&apos;ll refund
-        it, no questions. We&rsquo;re confident enough to back the claim:
-        Stripe&rsquo;s own resources cite EY estimating ~5% of revenue lost
-        to leakage industry-wide, and the median Driftcheck audit surfaces
-        well above $500 in its first run.
-      </>
-    ),
-  },
-  {
-    q: "Do I need to upload my app database as a CSV?",
-    a: (
-      <>
-        <strong>No</strong> — but the no-CSV path is narrower. Two of the
-        seven detectors run from your Stripe restricted key alone: webhook
-        delivery failure (D2, workspace-wide success ratio) and stuck-event
-        silent failure (D1, partial confidence — events Stripe fired that
-        haven&rsquo;t drained). The five cross-DB detectors (ghost customer,
-        subscription state, plan / price, dunning, trial / period drift) need
-        the CSV to compare against. If you don&rsquo;t have one handy, leave
-        the field blank and the audit still runs on D1 + D2.
+        Yes. If your first audit doesn’t surface at least $500/mo of recoverable issues, your first month of monitoring is free. Just email support@driftcheck.io within 30 days.
       </>
     ),
   },
@@ -210,6 +145,9 @@ export default async function Home({
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
+            <a className="dc-nav__link dc-nav__link--section" href="#how">How it works</a>
+            <a className="dc-nav__link dc-nav__link--section" href="#pricing">Pricing</a>
+            <a className="dc-nav__link dc-nav__link--section" href="#faq">FAQ</a>
             <a className="dc-nav__link" href="#audit">Run a free audit</a>
             <ThemeToggle />
           </nav>
@@ -222,29 +160,25 @@ export default async function Home({
           <div className="dc-container">
             <div className="dc-hero__grid">
               <div>
-                <p className="dc-eyebrow">The trust layer for SaaS billing · Read-only · Continuous</p>
+                <p className="dc-eyebrow">Free Stripe audit</p>
                 <h1 id="hero-headline" className="dc-display">
-                  Some customers stopped paying you months ago. You haven&rsquo;t noticed.
+                  Your Stripe is leaking money.
                   <span className="dc-display__accent">
-                    An audit, not a fix.
+                    You just don’t see it.
                   </span>
                 </h1>
                 <p className="dc-lede">
-                  Paste a read-only Stripe key and the free{" "}
-                  <strong>Stripe Leak Audit</strong> emails a branded PDF of
-                  every webhook delivery failure and stuck event in 90 days of
-                  your account — typically in under ten minutes. No database
-                  required.{" "}
-                  <em>Optionally</em>{" "}attach a CSV of your app&rsquo;s
-                  subscription state to unlock five more checks
-                  (ghost customer, plan, period, dunning, trial drift).
+                  Small billing problems quietly drain thousands in revenue every year.
+                  Run a free audit and see exactly where it’s happening.
                 </p>
                 <div className="dc-cta-row">
                   <a href="#audit" className="dc-btn">
-                    Paste your Stripe read-only key →
+                    Run free audit →
                   </a>
                   <span className="dc-cta-meta">
-                    No CSV needed to start · $29/mo monitor · 14-day trial · Find $500/mo of drift or your first month is free
+                    Read-only key<span className="dc-dot" aria-hidden />A few
+                    minutes<span className="dc-dot" aria-hidden />No card
+                    required
                   </span>
                 </div>
               </div>
@@ -269,8 +203,136 @@ export default async function Home({
           </div>
         </section>
 
-        {/* Detector grid */}
-        <DetectorCards />
+        {/* How it works — 3 steps for first-pass readers */}
+        <section id="how" className="dc-how" aria-labelledby="how-h2">
+          <div className="dc-container">
+            <div className="dc-how__head">
+              <p className="dc-how__eyebrow">How it works</p>
+              <h2 id="how-h2" className="dc-how__h2">
+                Three steps. Free audit. No card required.
+              </h2>
+            </div>
+            <ol className="dc-how__grid">
+              <li className="dc-how__step">
+                <span className="dc-how__num">01</span>
+                <h3 className="dc-how__title">Connect your Stripe</h3>
+                <p className="dc-how__body">
+                  Use a read-only key. We can’t change anything, and you can
+                  revoke it anytime.
+                </p>
+              </li>
+              <li className="dc-how__step">
+                <span className="dc-how__num">02</span>
+                <h3 className="dc-how__title">We find the leaks</h3>
+                <p className="dc-how__body">
+                  We scan the last 90 days of your Stripe data for silent
+                  billing problems.
+                </p>
+              </li>
+              <li className="dc-how__step">
+                <span className="dc-how__num">03</span>
+                <h3 className="dc-how__title">Get your report</h3>
+                <p className="dc-how__body">
+                  You’ll receive a clear PDF showing every leak we found,
+                  ranked by impact.
+                </p>
+              </li>
+            </ol>
+          </div>
+        </section>
+
+        {/* Detectors moved lower for clarity */}
+
+        {/* Pricing */}
+        <section id="pricing" className="dc-pricing" aria-labelledby="pricing-h2">
+          <div className="dc-container">
+            <div className="dc-pricing__head">
+              <p className="dc-pricing__eyebrow">Pricing</p>
+              <h2 id="pricing-h2" className="dc-pricing__h2">
+                See the leaks first. Pay only when you want more.
+              </h2>
+              <p className="dc-pricing__sub">
+                Your first audit is free. Re-run it for ${AUDIT_PRICE_USD} any
+                time, or let the monitor watch every night — no subscription
+                required to start.
+              </p>
+            </div>
+
+            <div className="dc-pricing__grid">
+              <article className="dc-pricing__tier">
+                <header className="dc-pricing__tier-head">
+                  <p className="dc-pricing__kicker">Start here</p>
+                  <h3 className="dc-pricing__tier-name">Free Audit</h3>
+                  <p className="dc-pricing__price">
+                    <span className="dc-pricing__amount">$0</span>
+                    <span className="dc-pricing__cadence">first audit</span>
+                  </p>
+                  <p className="dc-pricing__strap">
+                    See exactly what’s leaking, right now.
+                  </p>
+                </header>
+                <ul className="dc-pricing__features">
+                  <li>All 7 detectors over 90 days</li>
+                  <li>Findings ranked by lost revenue</li>
+                  <li>PDF report, yours to keep</li>
+                  <li>No card required</li>
+                </ul>
+              </article>
+
+              <article className="dc-pricing__tier">
+                <header className="dc-pricing__tier-head">
+                  <p className="dc-pricing__kicker">Pay per run</p>
+                  <h3 className="dc-pricing__tier-name">Audit</h3>
+                  <p className="dc-pricing__price">
+                    <span className="dc-pricing__amount">
+                      ${AUDIT_PRICE_USD.toFixed(2)}
+                    </span>
+                    <span className="dc-pricing__cadence">/ audit</span>
+                  </p>
+                  <p className="dc-pricing__strap">
+                    Re-run on your own schedule. No subscription.
+                  </p>
+                </header>
+                <ul className="dc-pricing__features">
+                  <li>Fresh 90-day scan, same 7 detectors</li>
+                  <li>Only the leaks since your last run</li>
+                  <li>Pay per run, cancel nothing</li>
+                </ul>
+              </article>
+
+              <article className="dc-pricing__tier dc-pricing__tier--accent">
+                <header className="dc-pricing__tier-head">
+                  <span className="dc-pricing__badge">Recommended</span>
+                  <h3 className="dc-pricing__tier-name">Monitor</h3>
+                  <p className="dc-pricing__price">
+                    <span className="dc-pricing__amount">
+                      ${MONITOR_PRICE_USD}
+                    </span>
+                    <span className="dc-pricing__cadence">/ month</span>
+                  </p>
+                  <p className="dc-pricing__strap">
+                    Never check manually again.
+                  </p>
+                </header>
+                <ul className="dc-pricing__features">
+                  <li>Automatic nightly scans</li>
+                  <li>Email alert the moment a leak appears</li>
+                  <li>Dashboard with full leak history</li>
+                  <li>{MONITOR_TRIAL_DAYS}-day free trial</li>
+                </ul>
+              </article>
+            </div>
+
+            <div className="dc-pricing__foot">
+              <a href="#audit" className="dc-btn dc-btn--ghost">
+                Start with the free audit ↓
+              </a>
+              <p className="dc-pricing__foot-note">
+                No risk. See the actual leaks before you pay for anything.
+              </p>
+            </div>
+          </div>
+        </section>
 
         {/* Audit intake */}
         <section id="audit" className="dc-block" aria-labelledby="audit-h2">
@@ -286,14 +348,7 @@ export default async function Home({
                 Get a statement of every silent leak in 90 days of your Stripe data.
               </h2>
               <p className="dc-block__sub">
-                One field is required: a Stripe restricted key with read-only
-                scopes. That&rsquo;s enough to surface webhook delivery
-                failures and stuck-event silent failures. The CSV field is an{" "}
-                <em>optional unlock</em>{" "}for founders who mirror Stripe state
-                into their own database — five additional cross-DB detectors
-                light up if you attach one. Leave it blank and the audit
-                still runs. We&rsquo;ll email the PDF when the scan is done —
-                typically under ten minutes for a 1,000-subscriber account.
+                One thing is required: a read-only Stripe key. That’s enough to find the main silent leaks. You can optionally add a CSV of your own data for more checks. Your results appear right here on the page when the scan finishes — add an email and we’ll send the PDF too.
               </p>
             </div>
 
@@ -304,39 +359,24 @@ export default async function Home({
                 <dl>
                   <dt>From your Stripe key alone</dt>
                   <dd>
-                    Webhook delivery failures (D2) and stuck-event silent
-                    failures in partial-confidence mode (D1) — events Stripe
-                    fired that your endpoints never acknowledged. Two of seven
-                    detectors. No CSV needed.
+                    We can already find the most common silent problems (failed webhooks and stuck events) with no CSV needed.
                   </dd>
-                  <dt>Unlocked by attaching a CSV</dt>
+                  <dt>Adding a CSV (optional)</dt>
                   <dd>
-                    Ghost customers (D5), subscription state mismatch (D3),
-                    plan / price drift (D4), failed-payment / dunning drift
-                    (D6), trial / period-end drift (D7). Five more detectors
-                    that compare your app database against Stripe. Optional —
-                    leave the CSV blank to skip.
+                    Lets us also compare your own database against Stripe. This unlocks more findings (ghost customers, plan mismatches, dunning issues, etc.). You can skip it.
                   </dd>
                   <dt>How long</dt>
                   <dd>
-                    Under ten minutes for a typical 1,000-subscriber Stripe
-                    account. We email the PDF when ready — no need to keep
-                    this tab open.
+                    Usually under 5 minutes. Results show right here on the
+                    page; add an email and we’ll send the PDF too.
                   </dd>
                   <dt>What it costs</dt>
                   <dd>
-                    The audit is <strong>free</strong>. The $29/mo continuous
-                    monitor (hourly delta scans, nightly full reconcile, Slack
-                    + email digests, quarterly investor-diligence PDF) is
-                    optional after the audit, with a 14-day trial.
+                    The audit is <strong>free</strong>. After that you can upgrade to monitoring if you want ongoing checks.
                   </dd>
                   <dt>Our guarantee</dt>
                   <dd>
-                    If your first audit doesn&rsquo;t surface at least{" "}
-                    <strong>$500/mo of recoverable drift</strong>, your first
-                    month of the monitor is on us — email{" "}
-                    {/* keep the email plain so it copy-pastes cleanly */}
-                    support@driftcheck.io within 30 days.
+                    If your first audit doesn’t surface at least <strong>$500/mo</strong> of recoverable issues, your first month of monitoring is free. Email support@driftcheck.io within 30 days.
                   </dd>
                 </dl>
               </div>
@@ -345,12 +385,12 @@ export default async function Home({
         </section>
 
         {/* FAQ */}
-        <section className="dc-block" aria-labelledby="faq-h2">
+        <section id="faq" className="dc-block" aria-labelledby="faq-h2">
           <div className="dc-container">
             <div className="dc-block__head">
               <p className="dc-block__eyebrow">§ 02 · FAQ</p>
               <h2 id="faq-h2" className="dc-block__h2 dc-block__h2--mono">
-                The nine things you want to know.
+                The six things you want to know.
               </h2>
             </div>
 

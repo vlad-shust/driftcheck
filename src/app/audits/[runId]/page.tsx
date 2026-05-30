@@ -1,9 +1,16 @@
 // src/app/audits/[runId]/page.tsx — post-submit audit-status page.
 // Server shell renders the chrome; AuditStatus is the client polling island.
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { AuditStatus } from "./audit-status";
 import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+
+// Results pages render a user's own (masked) Stripe findings, reachable by an
+// unguessable run UUID. Keep them out of search indexes.
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function AuditStatusPage({
   params,

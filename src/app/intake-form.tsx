@@ -8,6 +8,11 @@
 // Redirects to /audits/{auditRunId} on 202.
 
 import { useRef, useState } from "react";
+import {
+  KEY_WALKTHROUGH_VIDEO_URL,
+  KEY_WALKTHROUGH_POSTER_URL,
+  KEY_WALKTHROUGH_CAPTION,
+} from "@/lib/brand";
 import { encryptBytesBrowser } from "@/lib/crypto/sealed-box-browser";
 import { MAX_CSV_BYTES } from "@/lib/csv/parser";
 import { probeCsvFile } from "@/lib/csv/probe";
@@ -403,13 +408,14 @@ export function IntakeForm(): React.ReactNode {
       {state.kind === "error" ? <ErrorBanner state={state} /> : null}
 
       <div className="dc-field">
-        <label className="dc-field__lbl" htmlFor="email">Email</label>
+        <label className="dc-field__lbl" htmlFor="email">
+          Email <span className="dc-field__opt">optional</span>
+        </label>
         <input
           className="dc-input"
           id="email"
           name="email"
           type="email"
-          required
           maxLength={254}
           autoComplete="email"
           inputMode="email"
@@ -417,9 +423,56 @@ export function IntakeForm(): React.ReactNode {
           placeholder="founder@yourcompany.com"
           disabled={submitting}
         />
+        <p className="dc-help">
+          Leave it blank to view and download your results right here. Add it and
+          we&rsquo;ll also email you the PDF.
+        </p>
       </div>
 
       <div className="dc-field">
+        {/* Safety panel — the trust moment, right at the point of paste. The
+            guarantee is Stripe's, not ours: a read-only scope can't write. */}
+        <div className="dc-keytrust">
+          <p className="dc-keytrust__eyebrow">
+            Access · read-only, enforced by Stripe
+          </p>
+          <p className="dc-keytrust__lede">
+            A restricted key with read-only scopes <strong>can only read</strong>.
+            It physically cannot create a charge, issue a refund, change a
+            subscription, or delete anything — Stripe blocks every write at the
+            API level. Even in the worst case, the key can’t move a cent.
+          </p>
+          <ul className="dc-keytrust__list">
+            <li>
+              <span className="dc-keytrust__k">Can’t write</span>
+              <span className="dc-keytrust__v">
+                No charges, refunds, edits or deletes. Stripe enforces it — not us.
+              </span>
+            </li>
+            <li>
+              <span className="dc-keytrust__k">Encrypted</span>
+              <span className="dc-keytrust__v">
+                Sealed with libsodium the instant it arrives; only the audit
+                worker can open it.
+              </span>
+            </li>
+            <li>
+              <span className="dc-keytrust__k">Revocable</span>
+              <span className="dc-keytrust__v">
+                Roll the key in your Stripe dashboard anytime and our access
+                dies instantly.
+              </span>
+            </li>
+            <li>
+              <span className="dc-keytrust__k">Purged</span>
+              <span className="dc-keytrust__v">
+                Delete the workspace whenever you like; keys hard-purge within
+                7 days.
+              </span>
+            </li>
+          </ul>
+        </div>
+
         <label className="dc-field__lbl" htmlFor="stripeKey">
           Stripe restricted key (read-only scopes)
         </label>
@@ -437,10 +490,61 @@ export function IntakeForm(): React.ReactNode {
           disabled={submitting}
         />
         <p className="dc-help">
-          Required scopes (all read): customers, subscriptions, invoices,
-          charges, events, webhook_endpoints, prices, products. We reject any
-          key that includes a write scope.
+          Switch these eight scopes to <strong>Read</strong> (leave everything
+          else at None): Customers, Subscriptions, Invoices, Charges, Events,
+          Webhook endpoints, Prices, Products.
         </p>
+
+        <p className="dc-keytest">
+          <strong>Not ready for a live key?</strong> Flip Stripe to Test mode
+          and paste a <code>rk_test_…</code> key — you’ll see exactly what we do
+          against sandbox data before touching anything live.
+        </p>
+
+        <details className="dc-keyhelp">
+          <summary className="dc-keyhelp__summary">
+            How to create a read-only key — about 30 seconds
+          </summary>
+          {KEY_WALKTHROUGH_VIDEO_URL ? (
+            <figure className="dc-keyhelp__video">
+              <video
+                controls
+                preload="metadata"
+                playsInline
+                {...(KEY_WALKTHROUGH_POSTER_URL
+                  ? { poster: KEY_WALKTHROUGH_POSTER_URL }
+                  : {})}
+              >
+                <source src={KEY_WALKTHROUGH_VIDEO_URL} type="video/mp4" />
+              </video>
+              <figcaption className="dc-keyhelp__video-cap">
+                {KEY_WALKTHROUGH_CAPTION}
+              </figcaption>
+            </figure>
+          ) : null}
+          <ol className="dc-keyhelp__steps">
+            <li>
+              Open{" "}
+              <a
+                className="dc-keyhelp__link"
+                href="https://dashboard.stripe.com/apikeys/create?name=Driftcheck%20Audit"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Stripe → Create restricted key ↗
+              </a>{" "}
+              (pick Test or Live mode at the top).
+            </li>
+            <li>
+              Set the eight scopes above to <strong>Read</strong>. Leave every
+              other permission at <strong>None</strong>.
+            </li>
+            <li>
+              Create the key, copy the <code>rk_…</code> value, and paste it
+              above.
+            </li>
+          </ol>
+        </details>
       </div>
 
       <div className="dc-field">
@@ -661,11 +765,12 @@ function mapError(
         headline: "Please check the form.",
         body: detail ?? "Email and Stripe key are required.",
       };
+    case "forbidden":
     case "write_scope":
     case "write_scope_detected":
       return {
-        headline: "That key has write scopes.",
-        body: "We only accept read-only restricted keys. Create a new key in your Stripe dashboard with read-only scopes for customers, subscriptions, invoices, charges, events, webhook_endpoints, prices, and products.",
+        headline: "That key is missing a read scope.",
+        body: "Driftcheck only reads. Open the key in your Stripe dashboard and switch these to Read: Customers, Subscriptions, Invoices, Charges, Events, Webhook endpoints, Prices, and Products.",
       };
     case "auth_failed":
     case "invalid_key":

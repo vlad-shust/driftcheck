@@ -26,7 +26,9 @@ const SECURITY_HEADERS = [
       "default-src 'self'; " +
       "script-src 'self' 'unsafe-inline'; " +
       "style-src 'self' 'unsafe-inline'; " +
-      "img-src 'self' data:; " +
+      // Vercel Blob hosts the read-only-key walkthrough video + its poster.
+      "img-src 'self' data: https://*.public.blob.vercel-storage.com; " +
+      "media-src 'self' https://*.public.blob.vercel-storage.com; " +
       `connect-src 'self' https://api.stripe.com ${supabaseConnectSrc()}; ` +
       "frame-ancestors 'none'",
   },
@@ -44,6 +46,14 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // The /account CSV re-upload posts the file through a Server Action, whose
+  // body defaults to 1MB — real CSVs silently exceeded it. Raise to cover
+  // MAX_CSV_BYTES (10MB). NOTE: on Vercel the platform still caps request
+  // bodies (~4.5MB), so large CSVs need the client-side encrypt→presign→PUT
+  // path the intake form uses; tracked as a follow-up.
+  experimental: {
+    serverActions: { bodySizeLimit: "12mb" },
+  },
   serverExternalPackages: [
     "libsodium-wrappers",
     "@sparticuz/chromium",

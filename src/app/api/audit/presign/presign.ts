@@ -19,7 +19,13 @@ import {
 import { describeError } from "@/lib/errors/describe";
 
 export const PresignSchema = z.object({
-  email: emailSchema,
+  // Optional: a blank/absent email runs the download-only audit (no email
+  // sent, anonymous user). An empty string is coerced to undefined so the
+  // client can always send the field. A provided value is still validated.
+  email: z.preprocess(
+    (v) => (v === "" || v == null ? undefined : v),
+    emailSchema.optional(),
+  ),
   stripeKey: restrictedKeySchema,
   source: sourceSchema,
   hasCsv: z.boolean(),
@@ -76,7 +82,8 @@ export async function processAuditPresign(
       detail: parsed.error.issues[0]?.message ?? "invalid input",
     };
   }
-  const email = parsed.data.email.toLowerCase();
+  // emailSchema already trims + lowercases; null = anonymous download-only run.
+  const email = parsed.data.email ?? null;
   const source = parsed.data.source?.trim() ?? null;
 
   // IP bucket runs first (anyone can fake an email).
@@ -105,8 +112,10 @@ export async function processAuditPresign(
     };
   }
 
-  // H2: per-email bucket only after probe success.
-  if (!deps.rateLimitSignup.tryConsume(email)) {
+  // H2: per-email bucket only after probe success. Skipped for anonymous
+  // (no-email) runs — those are bounded by the IP bucket above + the
+  // Stripe-key probe, which already gates on a valid read-only key.
+  if (email !== null && !deps.rateLimitSignup.tryConsume(email)) {
     return {
       kind: "rate_limit",
       status: 429,

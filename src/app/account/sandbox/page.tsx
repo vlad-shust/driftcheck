@@ -179,7 +179,7 @@ async function loadRealishSnapshot(
       subscription: buildSubscription(state, wsId),
       lastMonitorJob: buildLastMonitorJob(wsId, real.topFindings.length),
     },
-    email: row.email,
+    email: row.email ?? "",
   };
 }
 

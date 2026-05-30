@@ -64,9 +64,12 @@ export interface FinalizeDeps {
   decryptCsv: (cipher: Uint8Array) => Promise<Uint8Array>;
   /** Parses the plaintext CSV. Throws CsvParseError on hard fail. */
   parseCsv: (buf: Uint8Array, mapping?: ColumnMapping) => ParseResult;
-  /** Idempotent on (owner_user_id, stripe_account_id). */
+  /**
+   * Idempotent on (owner_user_id, stripe_account_id). A null email creates a
+   * fresh anonymous user (download-only audit) — no email dedupe.
+   */
   upsertWorkspace: (args: {
-    email: string;
+    email: string | null;
     stripeAccountId: StripeAccountId;
     encryptedKey: string;
   }) => Promise<{ workspaceId: WorkspaceId }>;

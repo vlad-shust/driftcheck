@@ -123,7 +123,7 @@ export default async function AccountPage({
 
   return (
     <AccountView
-      user={{ email: user.email }}
+      user={{ email: user.email ?? "" }}
       snapshot={snapshot}
       welcome={sp.welcome === "1"}
       reuploaded={sp.reuploaded === "1"}

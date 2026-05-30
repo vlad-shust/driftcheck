@@ -145,6 +145,25 @@ Single restrained palette. Indigo means *meaningful*; firebrick means
   rows, tabular numeric tables, doc-meta strips at top of pages,
   small-caps section eyebrows.
 
+### Sanctioned exception: results-dashboard data-viz
+
+The audit **results dashboard** (`/audits/[runId]` completed state) MAY use
+hand-rolled SVG/CSS data-visualisation — a **severity donut** and **detector
+bars** — as a deliberate exception to "no charts." Scope + rules:
+
+- **Only** on the product results surface (`/audits/*`), never on marketing
+  pages. The landing stays chart-free.
+- Brand palette only: firebrick (critical/loss), indigo accent (high/other),
+  muted hairline (medium/low/track). No third-party charting library; no
+  gradients; no shadows. Tabular-nums + mono labels still do the captions.
+- Animations (donut draw-in, bar fill, count-up) are subtle and **must** be
+  gated on `prefers-reduced-motion`.
+- The loading state uses a **staged checklist + live id ticker** (reuses the
+  ledger/pulse motif), not a generic spinner.
+
+Approved by user 2026-05-30 ("consider some charts… work hard on loading
+screen, dynamic and elite"). Classes are namespaced `.dc-rpt-*` / `.dc-scan-*`.
+
 ### Signature element: live ledger evidence panel
 
 The right column of the hero is a vertically stacked list of 5–7
@@ -248,3 +267,4 @@ acct_1Q••••3K · cus_4f••••7n
 | 2026-05-02 | Live ledger evidence panel in hero (RISK 3) | Product value prop made visible in the first viewport. No SaaS competitor does this; everyone shows screenshots or illustrations. We show actual product output. |
 | 2026-05-02 | Indigo `#3D3D85` accent over Stripe's `#635BFF` | Stripe-adjacent without copying. Document-leaning (more clinical, less fintech-fun). Passes AAA on `#FAF8F3` at display size. |
 | 2026-05-02 | Firebrick `#A12C2C` reserved for loss only | Loss is sober, not panicked. Bright red would feel pushy — explicitly contradicted by the user's "not too pushy" constraint. |
+| 2026-05-30 | Sanctioned SVG data-viz on the results dashboard | User asked for charts + an elite loading screen on `/audits/[runId]`. Hand-rolled severity donut + detector bars (brand palette, no lib, reduced-motion-gated) + a staged-checklist/live-ticker loader. Scoped to the product results surface only; marketing stays chart-free. See "Sanctioned exception" under Layout. |

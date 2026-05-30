@@ -244,72 +244,66 @@ export default async function UpgradePage({
           </div>
         </section>
 
-        {/* §02 — What arrives at 6am UTC. Background gradient creates the
-            gradual color shift that cues "more below" without an arrow. */}
+        {/* §02 — What lands in your inbox. A flat editorial ledger, same
+            visual grammar as the hero ledger + audit results table: hairline
+            rows, mono firebrick amounts, masked Stripe IDs. */}
         <section className="dc-up__live" aria-labelledby="upgrade-live-h3">
           <div className="dc-container">
             <div className="dc-up__live-head">
               <span className="dc-up__eyebrow">
-                §&nbsp;02<span className="dc-dot"></span>What arrives at 6am UTC
+                §&nbsp;02<span className="dc-dot"></span>What lands in your inbox
               </span>
               <h3 id="upgrade-live-h3" className="dc-up__h3">
                 The findings, on a schedule.
               </h3>
               <p className="dc-up__sub">
-                A digest from this week. This is what lands in your inbox
-                the morning new drift appears.
+                A digest from this week — same shape as the free-audit PDF you
+                already have. This is what arrives the morning new drift
+                appears.
               </p>
             </div>
 
-            <div className="dc-up__mail">
-              <div className="dc-up__mail-chrome">
-                <span className="dc-up__mail-sender">
-                  <strong>{BRAND_NAME} Monitor</strong>
-                  <span className="dc-up__mail-from">
-                    &lt;audits@{BRAND_DOMAIN}&gt;
-                  </span>
-                </span>
-                <span className="dc-up__mail-live">Live preview</span>
-              </div>
-              <div className="dc-up__mail-body">
-                <p className="dc-up__mail-brand">
+            <div className="dc-up__digest">
+              <div className="dc-up__digest-head">
+                <p className="dc-up__digest-label">
                   Nightly monitor<span className="dc-dot"></span>acct_1FM••••E6
                 </p>
-                <h4 className="dc-up__mail-headline">
-                  3 new drifts since your last scan (1 critical).
-                </h4>
-                <ul className="dc-up__mail-list">
-                  <li>
-                    <span className="dc-up__mail-amount">$2,317.00</span>
-                    <span className="dc-up__mail-type">
-                      Silent webhook fail
-                      <span className="dc-up__mail-justnow">Just now</span>
-                    </span>
-                    <span className="dc-up__mail-meta">
-                      evt_1Pf6Sc••••YpBb
-                    </span>
-                  </li>
-                  <li>
-                    <span className="dc-up__mail-amount">$847.00</span>
-                    <span className="dc-up__mail-type">Ghost customer</span>
-                    <span className="dc-up__mail-meta">
-                      cus_PfXZ••••def1g
-                    </span>
-                  </li>
-                  <li>
-                    <span className="dc-up__mail-amount">$1,204.00</span>
-                    <span className="dc-up__mail-type">Stuck dunning</span>
-                    <span className="dc-up__mail-meta">
-                      sub_1Pf6QX••••u4yRh
-                    </span>
-                  </li>
-                </ul>
-                <a href="#" className="dc-up__mail-cta">
-                  Open dashboard →
-                </a>
+                <span className="dc-up__digest-from">
+                  3 new since last scan
+                </span>
               </div>
+              <ul className="dc-up__digest-list">
+                <li className="dc-up__digest-row">
+                  <span className="dc-up__digest-amount">$2,317.00</span>
+                  <span className="dc-up__digest-type">
+                    Silent webhook fail
+                    <span className="dc-up__digest-cadence">nightly</span>
+                  </span>
+                  <span className="dc-up__digest-id">evt_1Pf6Sc••••YpBb</span>
+                </li>
+                <li className="dc-up__digest-row">
+                  <span className="dc-up__digest-amount">$847.00</span>
+                  <span className="dc-up__digest-type">
+                    Ghost customer
+                    <span className="dc-up__digest-cadence">nightly</span>
+                  </span>
+                  <span className="dc-up__digest-id">cus_PfXZ••••def1g</span>
+                </li>
+                <li className="dc-up__digest-row">
+                  <span className="dc-up__digest-amount">$1,204.00</span>
+                  <span className="dc-up__digest-type">
+                    Stuck dunning
+                    <span className="dc-up__digest-cadence">nightly</span>
+                  </span>
+                  <span className="dc-up__digest-id">sub_1Pf6QX••••u4yRh</span>
+                </li>
+              </ul>
+              <span className="dc-up__digest-pdf">
+                → Quarterly investor-diligence PDF
+              </span>
             </div>
-            <p className="dc-up__mail-caption">
+
+            <p className="dc-up__digest-caption">
               — Same shape as the free-audit PDF you already have —
             </p>
           </div>

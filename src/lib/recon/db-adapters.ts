@@ -37,8 +37,11 @@ import type { ColumnMapping } from "@/lib/csv/canonical-fields";
 export async function loadAuditRunForPdf(auditRunId: AuditRunId): Promise<{
   workspaceId: ReturnType<typeof toWorkspaceId>;
   workspaceDisplayName: string | null;
-  /** Owner-user email — threaded into the PDF CTA upgrade URL (Spec 7). */
-  ownerEmail: string;
+  /**
+   * Owner-user email — threaded into the PDF CTA upgrade URL (Spec 7). Null
+   * for anonymous (download-only) audits; the CTA falls back to bare /upgrade.
+   */
+  ownerEmail: string | null;
   stripeAccountIdLast4: string;
   csvProvided: boolean;
   findings: Finding[];
@@ -111,7 +114,7 @@ export async function loadAuditRunForPdf(auditRunId: AuditRunId): Promise<{
  * audience in V1). Returns null if the run id matched no row.
  */
 export async function loadAuditRunForEmail(auditRunId: AuditRunId): Promise<{
-  recipientEmail: string;
+  recipientEmail: string | null;
   emailedToUserAt: Date | null;
   findingsCount: number;
   totalLeakageCents: number;

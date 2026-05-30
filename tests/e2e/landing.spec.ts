@@ -15,10 +15,10 @@ test.describe("Landing page", () => {
     await expect(page).toHaveTitle(/Driftcheck/);
 
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "Some customers stopped paying you months ago.",
+      "Your Stripe is leaking money.",
     );
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "An audit, not a fix.",
+      /you just don.t see it/i,
     );
   });
 
@@ -36,18 +36,20 @@ test.describe("Landing page", () => {
     await expect(page.locator('input[name="source"]')).toBeVisible();
   });
 
-  test("submit-empty form: email field marks valueMissing when empty", async ({
+  test("submit-empty form: required Stripe key marks valueMissing when empty", async ({
     page,
   }) => {
-    // The form has `noValidate` — clicking submit triggers React's onSubmit
-    // which immediately sets state=submitting → input disabled → barred from
-    // constraint validation. Race-prone post-click. Asserting on the static
-    // contract (input is required + empty → valueMissing=true) gives the
-    // same coverage without the timing dependency.
+    // Email is now optional (results render on-page); the Stripe key is the
+    // one required field. Asserting on the static constraint (required + empty
+    // → valueMissing=true) avoids the post-submit disabled-input race.
     await page.goto("/");
     const email = page.locator('input[name="email"]');
-    const validity = await email.evaluate((el) =>
-      (el as HTMLInputElement).validity.valueMissing,
+    expect(
+      await email.evaluate((el) => (el as HTMLInputElement).required),
+    ).toBe(false);
+    const key = page.locator('input[name="stripeKey"]');
+    const validity = await key.evaluate(
+      (el) => (el as HTMLInputElement).validity.valueMissing,
     );
     expect(validity).toBe(true);
   });
@@ -110,11 +112,11 @@ test.describe("Landing page", () => {
     await expect(page.locator(".dc-dropzone__name")).toHaveCount(0);
   });
 
-  test("FAQ section renders with all 9 questions", async ({ page }) => {
+  test("FAQ section renders with all 6 questions", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator(".dc-acc__item")).toHaveCount(9);
+    await expect(page.locator(".dc-acc__item")).toHaveCount(6);
     await expect(page.locator("#faq-h2")).toContainText(
-      "The nine things you want to know",
+      "The six things you want to know",
     );
   });
 

@@ -1,7 +1,9 @@
 "use client";
 
 // Client island that polls /api/audit-runs/:id every 5s per spec §7.8 and
-// renders pending / running / completed / failed state.
+// renders the audit lifecycle: an elite staged loading screen while it runs,
+// then a dashboard report (severity donut + KPIs + detector bars + top
+// findings). Identifiers are masked on-page; the full detail is in the PDF.
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -10,16 +12,39 @@ import { formatDollars } from "@/lib/util/format-dollars";
 const POLL_INTERVAL_MS = 5000;
 
 type RunStatus = "pending" | "running" | "completed" | "failed";
+type Severity = "critical" | "high" | "medium" | "low";
+type Category = "D1" | "D2" | "D3" | "D4" | "D5" | "D6" | "D7";
+
+interface ReportBlock {
+  severityCounts: Record<Severity, number>;
+  perDetector: Array<{
+    category: Category;
+    name: string;
+    count: number;
+    cents: number;
+  }>;
+  topFindings: Array<{
+    name: string;
+    category: Category;
+    severity: Severity;
+    cents: number;
+    summary: string;
+  }>;
+  csvProvided: boolean;
+  detectorsFired: number;
+  detectorsPossible: number;
+  endpointsObserved: number;
+  avgSuccessRatio: number | null;
+}
 
 interface RunSnapshot {
   status: RunStatus;
   findingsCount: number;
   totalLeakageCents: number;
   hasPdf: boolean;
-  /** Short-lived signed URL minted per poll. May be null in dev (no Supabase). */
   pdfDownloadUrl: string | null;
-  /** ISO timestamp when the audit-ready email was delivered to Resend; null until then. */
   emailedToUserAt: string | null;
+  report: ReportBlock | null;
   partialErrors: string[] | null;
   errorMessage: string | null;
   createdAt: string;
@@ -30,6 +55,25 @@ type FetchState =
   | { kind: "ok"; snapshot: RunSnapshot }
   | { kind: "not_found" }
   | { kind: "error"; message: string };
+
+const SEVERITY_ORDER: readonly Severity[] = [
+  "critical",
+  "high",
+  "medium",
+  "low",
+];
+const SEVERITY_COLOR: Record<Severity, string> = {
+  critical: "var(--dc-critical)",
+  high: "var(--dc-accent)",
+  medium: "var(--dc-muted)",
+  low: "color-mix(in srgb, var(--dc-muted) 55%, transparent)",
+};
+const SEVERITY_LABEL: Record<Severity, string> = {
+  critical: "Critical",
+  high: "High",
+  medium: "Medium",
+  low: "Low",
+};
 
 export function AuditStatus({ runId }: { runId: string }): React.ReactNode {
   const [state, setState] = useState<FetchState>({ kind: "loading" });
@@ -80,14 +124,10 @@ export function AuditStatus({ runId }: { runId: string }): React.ReactNode {
       }
       if (current.kind === "ok") {
         const s = current.snapshot;
-        // Failed runs are terminal — stop polling.
         if (s.status === "failed") {
           clearInterval(handle);
           return;
         }
-        // Completed but PDF is still rendering (later Inngest step) — keep
-        // polling so the "Download PDF" CTA shows up when the blob lands.
-        // Stop once the PDF has been minted AND a signed URL came back.
         if (s.status === "completed" && s.hasPdf && s.pdfDownloadUrl) {
           clearInterval(handle);
           return;
@@ -106,7 +146,6 @@ export function AuditStatus({ runId }: { runId: string }): React.ReactNode {
 }
 
 function shortRunId(runId: string): string {
-  // 'run_8c4f2e9a-8d3e-4f...' → 'run_8c4f2e9a' for editorial display.
   if (runId.length <= 12) return runId;
   return runId.slice(0, 12);
 }
@@ -119,29 +158,21 @@ function StatusView({
   runId: string;
 }): React.ReactNode {
   if (state.kind === "loading") {
-    return (
-      <section className="dc-statement" aria-busy="true">
-        <p className="dc-statement__eyebrow dc-statement__eyebrow--neutral">
-          <span><Spinner /> Loading audit status</span>
-          <span>{shortRunId(runId)}</span>
-        </p>
-        <p className="dc-statement__lede">Fetching the latest snapshot from the worker.</p>
-      </section>
-    );
+    return <ScanProgress phase="pending" runId={runId} createdAt={null} />;
   }
 
   if (state.kind === "not_found") {
     return (
-      <section className="dc-statement">
-        <p className="dc-statement__eyebrow dc-statement__eyebrow--critical">
+      <section className="dc-rpt">
+        <p className="dc-rpt__eyebrow dc-rpt__eyebrow--critical">
           <span>Not found</span>
           <span>{shortRunId(runId)}</span>
         </p>
-        <h1 className="dc-statement__h1">Audit not found.</h1>
-        <p className="dc-statement__lede">
+        <h1 className="dc-rpt__h1">Audit not found.</h1>
+        <p className="dc-rpt__lede">
           We couldn&rsquo;t find an audit with that id. If you just submitted
           one, the link in your email is the most reliable. Otherwise{" "}
-          <Link href="/" className="dc-nav__link" style={{ color: "var(--dc-accent)" }}>
+          <Link href="/" className="dc-rpt__inline-link">
             run a new audit
           </Link>
           .
@@ -152,13 +183,7 @@ function StatusView({
 
   if (state.kind === "error") {
     return (
-      <section className="dc-statement" aria-busy="true">
-        <p className="dc-statement__eyebrow dc-statement__eyebrow--neutral">
-          <span><Spinner /> Retrying</span>
-          <span>{shortRunId(runId)}</span>
-        </p>
-        <p className="dc-statement__lede">{state.message}</p>
-      </section>
+      <ScanProgress phase="pending" runId={runId} createdAt={null} note={state.message} />
     );
   }
 
@@ -166,106 +191,162 @@ function StatusView({
 
   if (snapshot.status === "pending" || snapshot.status === "running") {
     return (
-      <section className="dc-statement" aria-busy="true">
-        <p className="dc-statement__eyebrow">
-          <span>{snapshot.status === "pending" ? "Queued" : "Scanning"}</span>
-          <span>{shortRunId(runId)}</span>
-          <span>{formatRelative(snapshot.createdAt)}</span>
-        </p>
-        <h1 className="dc-statement__h1">
-          <Spinner /> Your Stripe Leak Audit is running.
-        </h1>
-        <p className="dc-statement__lede">
-          Typical scan finishes in under 10 minutes. You can leave this tab
-          open or close it &mdash; the PDF lands either way.
-        </p>
-        <p className="dc-statement__meta">
-          We&rsquo;ll email a link to the branded PDF when the scan finishes.
-        </p>
-      </section>
+      <ScanProgress
+        phase={snapshot.status}
+        runId={runId}
+        createdAt={snapshot.createdAt}
+      />
     );
   }
 
   if (snapshot.status === "failed") {
     return (
-      <section className="dc-statement">
-        <p className="dc-statement__eyebrow dc-statement__eyebrow--critical">
+      <section className="dc-rpt">
+        <p className="dc-rpt__eyebrow dc-rpt__eyebrow--critical">
           <span>Failed</span>
           <span>{shortRunId(runId)}</span>
           <span>{formatRelative(snapshot.createdAt)}</span>
         </p>
-        <h1 className="dc-statement__h1">The scan didn&rsquo;t complete.</h1>
-        <p className="dc-statement__lede">
+        <h1 className="dc-rpt__h1">The scan didn&rsquo;t complete.</h1>
+        <p className="dc-rpt__lede">
           {snapshot.errorMessage ??
             "An unexpected error stopped the audit. We were notified."}
         </p>
-        <div className="dc-statement__cta-row">
+        <div className="dc-rpt__cta-row">
           <Link href="/" className="dc-btn">Try again →</Link>
-          <span className="dc-statement__cta-meta">No charge. Free audit.</span>
+          <span className="dc-rpt__cta-meta">No charge. Free audit.</span>
         </div>
       </section>
     );
   }
 
-  // Completed.
-  const dollars = formatDollars(snapshot.totalLeakageCents);
-  const findingsLabel =
-    snapshot.findingsCount === 1 ? "finding" : "findings";
+  // Completed but the PDF (and report) may still be a tick behind — keep the
+  // loader's "Compiling report" stage until the report block arrives.
+  if (snapshot.report === null) {
+    return (
+      <ScanProgress
+        phase="compiling"
+        runId={runId}
+        createdAt={snapshot.createdAt}
+      />
+    );
+  }
+
+  return <CompletedReport snapshot={snapshot} runId={runId} />;
+}
+
+// ── Completed dashboard ─────────────────────────────────────────────────────
+
+function CompletedReport({
+  snapshot,
+  runId,
+}: {
+  snapshot: RunSnapshot;
+  runId: string;
+}): React.ReactNode {
+  const animatedCents = useCountUp(snapshot.totalLeakageCents);
+  const report = snapshot.report;
+  const findingsLabel = snapshot.findingsCount === 1 ? "finding" : "findings";
+
+  if (snapshot.findingsCount === 0 || report === null) {
+    return (
+      <section className="dc-rpt">
+        <p className="dc-rpt__eyebrow">
+          <span>Complete</span>
+          <span>{shortRunId(runId)}</span>
+          <span>90&nbsp;day window</span>
+        </p>
+        <h1 className="dc-rpt__h1">No silent leaks found.</h1>
+        <p className="dc-rpt__lede">
+          We scanned 90 days of your Stripe data and every webhook, customer,
+          and subscription we checked lined up. Keep it that way &mdash; the
+          monitor re-checks automatically and pings you the moment something
+          drifts.
+        </p>
+        <ReportCtaRow snapshot={snapshot} runId={runId} />
+      </section>
+    );
+  }
 
   return (
-    <section className="dc-statement">
-      <p className="dc-statement__eyebrow">
+    <section className="dc-rpt">
+      <p className="dc-rpt__eyebrow">
         <span>Complete</span>
+        <span className="dc-dot" aria-hidden />
         <span>{shortRunId(runId)}</span>
+        <span className="dc-dot" aria-hidden />
         <span>{formatRelative(snapshot.createdAt)}</span>
+        <span className="dc-dot" aria-hidden />
         <span>90&nbsp;day window</span>
       </p>
 
-      <h1 className="dc-statement__h1">
-        We found {snapshot.findingsCount} {findingsLabel}.
-      </h1>
-
-      <p className="dc-statement__stat">
-        Estimated leakage{" "}
-        <span className="dc-amount">{dollars}</span>
-      </p>
-
-      <p className="dc-statement__lede">
-        Directional, severity-weighted. Methodology and the per-finding deep
-        dives are in the PDF.
-      </p>
-
-      <div className="dc-statement__cta-row">
-        {snapshot.hasPdf && snapshot.pdfDownloadUrl ? (
-          <>
-            <a
-              href={snapshot.pdfDownloadUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="dc-btn"
-            >
-              Download PDF →
-            </a>
-            {snapshot.emailedToUserAt !== null ? (
-              <span className="dc-statement__cta-meta">
-                Also sent to your inbox
-              </span>
-            ) : null}
-          </>
-        ) : snapshot.hasPdf ? (
-          <span className="dc-statement__cta-meta">
-            Your PDF is ready but the download link couldn&rsquo;t be minted
-            this tick &mdash; refresh in a moment.
-          </span>
-        ) : (
-          <span className="dc-statement__cta-meta">
-            <Spinner /> Rendering PDF. We&rsquo;ll email the link when it&rsquo;s ready.
-          </span>
-        )}
+      {/* Hero — leakage number + severity donut */}
+      <div className="dc-rpt__hero">
+        <div className="dc-rpt__hero-figure">
+          <p className="dc-rpt__hero-label">Estimated revenue leaking</p>
+          <p className="dc-rpt__hero-amount">{formatDollars(animatedCents)}</p>
+          <p className="dc-rpt__hero-sub">
+            across{" "}
+            <strong>
+              {snapshot.findingsCount} {findingsLabel}
+            </strong>{" "}
+            in the last 90 days &middot; directional, severity-weighted
+          </p>
+        </div>
+        <SeverityDonut
+          counts={report.severityCounts}
+          total={snapshot.findingsCount}
+        />
       </div>
 
+      <KpiStrip snapshot={snapshot} report={report} />
+
+      {report.perDetector.length > 0 ? (
+        <div className="dc-rpt__panel">
+          <p className="dc-rpt__panel-h">Where it&rsquo;s leaking</p>
+          <DetectorBars detectors={report.perDetector} />
+        </div>
+      ) : null}
+
+      {report.topFindings.length > 0 ? (
+        <div className="dc-rpt__panel">
+          <p className="dc-rpt__panel-h">
+            Top findings{" "}
+            <span className="dc-rpt__panel-note">
+              identifiers masked &middot; full detail in the PDF
+            </span>
+          </p>
+          <ul className="dc-rpt__cards">
+            {report.topFindings.map((f, i) => (
+              <li key={i} className="dc-rpt__card">
+                <div className="dc-rpt__card-head">
+                  <span
+                    className="dc-rpt__sev"
+                    style={{
+                      color: SEVERITY_COLOR[f.severity],
+                      borderColor: SEVERITY_COLOR[f.severity],
+                    }}
+                  >
+                    {f.severity}
+                  </span>
+                  <span className="dc-rpt__card-name">{f.name}</span>
+                  {f.cents > 0 ? (
+                    <span className="dc-rpt__card-amount">
+                      {formatDollars(f.cents)}
+                    </span>
+                  ) : null}
+                </div>
+                <p className="dc-rpt__card-summary">{f.summary}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <ReportCtaRow snapshot={snapshot} runId={runId} />
+
       {snapshot.partialErrors && snapshot.partialErrors.length > 0 ? (
-        <details className="dc-statement__warn">
+        <details className="dc-rpt__warn">
           <summary>
             Some inputs were unavailable during this scan ·{" "}
             {snapshot.partialErrors.length}
@@ -285,8 +366,391 @@ function StatusView({
   );
 }
 
-function Spinner(): React.ReactNode {
-  return <span aria-hidden className="dc-spinner" />;
+// ── Severity donut (hand-rolled SVG) ────────────────────────────────────────
+
+function SeverityDonut({
+  counts,
+  total,
+}: {
+  counts: Record<Severity, number>;
+  total: number;
+}): React.ReactNode {
+  const present = SEVERITY_ORDER.filter((s) => counts[s] > 0);
+  const sum = present.reduce((n, s) => n + counts[s], 0) || 1;
+  const draw = useDrawIn();
+
+  const R = 52;
+  const C = 2 * Math.PI * R;
+  const GAP = present.length > 1 ? 0.012 : 0; // small gap between segments
+
+  let offsetFrac = 0;
+  const segments = present.map((s) => {
+    const frac = counts[s] / sum;
+    const seg = {
+      sev: s,
+      // dash: visible arc length minus a gap
+      len: Math.max(0, frac - GAP) * C,
+      gapLen: C - Math.max(0, frac - GAP) * C,
+      rotation: offsetFrac * 360,
+    };
+    offsetFrac += frac;
+    return seg;
+  });
+
+  return (
+    <div className="dc-rpt__donut">
+      <svg viewBox="0 0 128 128" className="dc-rpt__donut-svg" role="img" aria-label="Findings by severity">
+        {/* track */}
+        <circle
+          cx="64"
+          cy="64"
+          r={R}
+          fill="none"
+          stroke="var(--dc-hairline)"
+          strokeWidth="12"
+          opacity="0.5"
+        />
+        {segments.map((seg) => (
+          <circle
+            key={seg.sev}
+            cx="64"
+            cy="64"
+            r={R}
+            fill="none"
+            stroke={SEVERITY_COLOR[seg.sev]}
+            strokeWidth="12"
+            strokeDasharray={`${seg.len} ${seg.gapLen}`}
+            strokeDashoffset={draw ? 0 : C}
+            transform={`rotate(${seg.rotation - 90} 64 64)`}
+            style={{
+              transition: "stroke-dashoffset 900ms cubic-bezier(0.22,1,0.36,1)",
+            }}
+          />
+        ))}
+        <text x="64" y="60" className="dc-rpt__donut-num">
+          {total}
+        </text>
+        <text x="64" y="78" className="dc-rpt__donut-cap">
+          findings
+        </text>
+      </svg>
+      <ul className="dc-rpt__legend">
+        {present.map((s) => (
+          <li key={s} className="dc-rpt__legend-row">
+            <span
+              className="dc-rpt__legend-dot"
+              style={{ background: SEVERITY_COLOR[s] }}
+            />
+            <span className="dc-rpt__legend-label">{SEVERITY_LABEL[s]}</span>
+            <span className="dc-rpt__legend-val">{counts[s]}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+// ── KPI strip ───────────────────────────────────────────────────────────────
+
+function KpiStrip({
+  snapshot,
+  report,
+}: {
+  snapshot: RunSnapshot;
+  report: ReportBlock;
+}): React.ReactNode {
+  const cells: Array<{ value: string; label: string }> = [
+    { value: String(snapshot.findingsCount), label: "Findings" },
+    { value: String(report.severityCounts.critical), label: "Critical" },
+    {
+      value: `${report.detectorsFired}/${report.detectorsPossible}`,
+      label: "Detectors fired",
+    },
+  ];
+  if (report.endpointsObserved > 0) {
+    cells.push({
+      value:
+        report.avgSuccessRatio != null
+          ? `${Math.round(report.avgSuccessRatio * 100)}%`
+          : "—",
+      label: "Webhook delivery",
+    });
+  }
+  cells.push({ value: report.csvProvided ? "Yes" : "No", label: "CSV joined" });
+
+  return (
+    <ul className="dc-rpt__kpis">
+      {cells.map((c, i) => (
+        <li key={i} className="dc-rpt__kpi">
+          <span className="dc-rpt__kpi-val">{c.value}</span>
+          <span className="dc-rpt__kpi-label">{c.label}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// ── Detector bars (full-width, count-proportional) ──────────────────────────
+
+function DetectorBars({
+  detectors,
+}: {
+  detectors: ReportBlock["perDetector"];
+}): React.ReactNode {
+  const maxCount = Math.max(...detectors.map((d) => d.count), 1);
+  const draw = useDrawIn();
+  return (
+    <ul className="dc-rpt__bars">
+      {detectors.map((d) => {
+        const pct = Math.round((d.count / maxCount) * 100);
+        const hasDollars = d.cents > 0;
+        return (
+          <li key={d.category} className="dc-rpt__bar">
+            <div className="dc-rpt__bar-head">
+              <span className="dc-rpt__bar-name">{d.name}</span>
+              <span className="dc-rpt__bar-meta">
+                <span className="dc-rpt__bar-count">{d.count}×</span>
+                <span className="dc-rpt__bar-amount">
+                  {hasDollars ? formatDollars(d.cents) : "—"}
+                </span>
+              </span>
+            </div>
+            <span className="dc-rpt__bar-track">
+              <span
+                className="dc-rpt__bar-fill"
+                style={{
+                  width: draw ? `${pct}%` : "0%",
+                  background: hasDollars
+                    ? "var(--dc-critical)"
+                    : "var(--dc-accent)",
+                }}
+              />
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ReportCtaRow({
+  snapshot,
+  runId,
+}: {
+  snapshot: RunSnapshot;
+  runId: string;
+}): React.ReactNode {
+  return (
+    <div className="dc-rpt__cta-row">
+      {snapshot.hasPdf ? (
+        <>
+          {/* Link to the redirect route, not a pre-minted signed URL: it
+              re-mints on every click, so the download never expires even if
+              this page has been open a while. */}
+          <a
+            href={`/api/audit-runs/${runId}/pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="dc-btn"
+          >
+            Download the full PDF →
+          </a>
+          {snapshot.emailedToUserAt !== null ? (
+            <span className="dc-rpt__cta-meta">Also sent to your inbox</span>
+          ) : null}
+        </>
+      ) : (
+        <span className="dc-rpt__cta-meta">
+          <span aria-hidden className="dc-spinner" /> Rendering your PDF…
+        </span>
+      )}
+      <Link href="/upgrade" className="dc-btn dc-btn--ghost">
+        Monitor this automatically →
+      </Link>
+    </div>
+  );
+}
+
+// ── Elite staged loading screen ─────────────────────────────────────────────
+
+type LoadPhase = "pending" | "running" | "compiling";
+
+const STAGES: readonly string[] = [
+  "Connecting to Stripe",
+  "Pulling 90 days of events",
+  "Reconciling against your data",
+  "Running the 7 detectors",
+  "Compiling your report",
+];
+
+// Mock object ticker — purely cosmetic "work happening" feedback. Never real
+// customer data; deterministic so SSR/CSR agree until the interval advances.
+const TICKER_SEED: readonly string[] = [
+  "cus_••••4f7n · sub_••••Q2x9",
+  "evt_••••8aL0 · in_••••71Kd",
+  "cus_••••0bxF · sub_••••Ls6w",
+  "whk_••••3Kd2 · evt_••••9pV2",
+  "in_••••iRdB · cus_••••ST5v",
+  "sub_••••NfX9 · evt_••••hPV2",
+  "cus_••••7m1a · in_••••44Zc",
+  "evt_••••2cQ7 · whk_••••5xRf",
+];
+
+function ScanProgress({
+  phase,
+  runId,
+  createdAt,
+  note,
+}: {
+  phase: LoadPhase;
+  runId: string;
+  createdAt: string | null;
+  note?: string;
+}): React.ReactNode {
+  const activeStage = useStageProgress(phase, createdAt);
+  const ticker = useTicker(phase !== "pending");
+
+  const heading =
+    phase === "compiling"
+      ? "Compiling your report…"
+      : phase === "running"
+        ? "Scanning your Stripe account…"
+        : "Your audit is queued…";
+
+  return (
+    <section className="dc-scan" aria-busy="true">
+      <p className="dc-rpt__eyebrow">
+        <span>{phase === "pending" ? "Queued" : "Scanning"}</span>
+        <span>{shortRunId(runId)}</span>
+        {createdAt ? <span>{formatRelative(createdAt)}</span> : null}
+      </p>
+
+      <h1 className="dc-scan__h1">{heading}</h1>
+      <p className="dc-scan__lede">
+        Typical scan finishes in under 5 minutes. Your results appear right
+        here &mdash; leave this tab open or close it, either way.
+      </p>
+
+      <ol className="dc-scan__stages">
+        {STAGES.map((label, i) => {
+          const status =
+            i < activeStage ? "done" : i === activeStage ? "active" : "idle";
+          return (
+            <li key={label} className={`dc-scan__stage dc-scan__stage--${status}`}>
+              <span className="dc-scan__marker" aria-hidden />
+              <span className="dc-scan__stage-label">{label}</span>
+              {status === "active" ? (
+                <span className="dc-scan__beam" aria-hidden />
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="dc-scan__ticker" aria-hidden>
+        <span className="dc-scan__ticker-h">
+          <span className="dc-scan__live" /> Inspecting
+        </span>
+        {ticker.map((line, i) => (
+          <span key={`${line}-${i}`} className="dc-scan__ticker-row">
+            {line}
+          </span>
+        ))}
+      </div>
+
+      {note ? <p className="dc-scan__note">{note}</p> : null}
+    </section>
+  );
+}
+
+// Advance the active stage from elapsed time while running; pin to the last
+// stage when compiling. ~7s per stage is a calm, believable cadence.
+function useStageProgress(phase: LoadPhase, createdAt: string | null): number {
+  const [stage, setStage] = useState(phase === "pending" ? 0 : 1);
+
+  useEffect(() => {
+    if (phase === "compiling") {
+      setStage(STAGES.length - 1);
+      return;
+    }
+    if (phase === "pending") {
+      setStage(0);
+      return;
+    }
+    // running: advance over elapsed time, capped before the final stage.
+    const startMs = createdAt ? new Date(createdAt).getTime() : Date.now();
+    const cap = STAGES.length - 2; // hold before "Compiling"
+    const compute = (): number => {
+      const elapsed = (Date.now() - startMs) / 1000;
+      return Math.min(cap, 1 + Math.floor(elapsed / 7));
+    };
+    setStage(compute());
+    const id = setInterval(() => setStage(compute()), 1000);
+    return () => clearInterval(id);
+  }, [phase, createdAt]);
+
+  return stage;
+}
+
+// Rotating cosmetic ticker of masked ids. Static under reduced motion.
+function useTicker(active: boolean): string[] {
+  const ROWS = 4;
+  const [start, setStart] = useState(0);
+
+  useEffect(() => {
+    if (!active) return;
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) return;
+    const id = setInterval(
+      () => setStart((s) => (s + 1) % TICKER_SEED.length),
+      720,
+    );
+    return () => clearInterval(id);
+  }, [active]);
+
+  return Array.from(
+    { length: ROWS },
+    (_, i) => TICKER_SEED[(start + i) % TICKER_SEED.length]!,
+  );
+}
+
+// ── small hooks ─────────────────────────────────────────────────────────────
+
+/** Flip false→true after mount so CSS/SVG transitions animate in once. */
+function useDrawIn(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setOn(true));
+    return () => cancelAnimationFrame(id);
+  }, []);
+  return on;
+}
+
+/** Animate 0 → target (eased) when target changes. Respects reduced motion. */
+function useCountUp(target: number, durationMs = 900): number {
+  const [val, setVal] = useState(0);
+  useEffect(() => {
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || target <= 0) {
+      setVal(target);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (now: number): void => {
+      const p = Math.min(1, (now - t0) / durationMs);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setVal(Math.round(target * eased));
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [target, durationMs]);
+  return val;
 }
 
 function formatRelative(iso: string): string {

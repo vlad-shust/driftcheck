@@ -90,10 +90,13 @@ export const users = pgTable(
   "users",
   {
     id: uuid("id").primaryKey().defaultRandom().$type<UserId>(),
-    // Unique. Callers lowercase the email before insert (per §7.6); making
-    // this a real unique constraint (not a functional index on `lower(email)`)
-    // lets Drizzle's `onConflictDoUpdate({ target: users.email })` work.
-    email: text("email").notNull().unique(),
+    // Nullable: audits submitted without an email create an anonymous user
+    // (download-only flow). Postgres allows multiple NULLs under a UNIQUE
+    // constraint. When present, callers lowercase the email before insert
+    // (per §7.6); the real unique constraint (not a functional index on
+    // `lower(email)`) lets Drizzle's `onConflictDoUpdate({ target: users.email })`
+    // work for the email-provided path.
+    email: text("email").unique(),
     lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()

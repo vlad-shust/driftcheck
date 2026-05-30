@@ -53,7 +53,8 @@ export interface DigestFinding {
 export interface DigestContext {
   workspaceId: WorkspaceId;
   monitorJobId: string;
-  recipientEmail: string;
+  /** Null only for an anonymous workspace — digests skip rather than send. */
+  recipientEmail: string | null;
   scanAt: Date;
   stripeAccountIdLast4: string;
   currentRunFindings: DigestFinding[];
@@ -74,7 +75,7 @@ export interface SendMonitorDigestDeps {
 
 export type SendMonitorDigestResult =
   | { ok: true; sent: true; variant: DigestVariant; newCount: number }
-  | { ok: true; sent: false; skipped: "no-job" | "already-sent" | "no-new-and-not-first" }
+  | { ok: true; sent: false; skipped: "no-job" | "already-sent" | "no-new-and-not-first" | "no-recipient" }
   | { ok: false; transient: boolean; message: string };
 
 /** Pure: pick variant from a populated context, or null when no email should fire. */
@@ -98,6 +99,11 @@ export async function sendMonitorDigest(
   if (!ctx) return { ok: true, sent: false, skipped: "no-job" };
   if (ctx.digestAlreadySent) {
     return { ok: true, sent: false, skipped: "already-sent" };
+  }
+  if (!ctx.recipientEmail) {
+    // Anonymous workspace (no email). Monitor enrollment requires an email,
+    // so this is defensive — skip rather than send to a null address.
+    return { ok: true, sent: false, skipped: "no-recipient" };
   }
 
   const newFindings = ctx.currentRunFindings.filter(
