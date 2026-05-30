@@ -140,6 +140,24 @@ export class StripeClient {
     );
   }
 
+  // §7.4 D8/D9: every non-canceled subscription (Stripe's default status
+  // filter), regardless of creation date — an expiring card or stale coupon
+  // isn't bound to the 90d window. Expansions: discounts→coupon for D8,
+  // default_payment_method→card for D9, items.price.unit_amount for $ impact,
+  // customer for the explanation/email.
+  listActiveSubscriptions(): AsyncGenerator<StripeSubscription> {
+    return this.paginate<StripeSubscription>(
+      listPath("/subscriptions", {
+        "expand[]": [
+          "data.customer",
+          "data.discounts",
+          "data.default_payment_method",
+          "data.items.data.price",
+        ],
+      }),
+    );
+  }
+
   // Stripe's `events` API retains 30d by default; the spec promises 90d and
   // the API delivers what it has.
   listEventsSince(sinceEpochSeconds: number): AsyncGenerator<StripeEvent> {

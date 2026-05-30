@@ -10,7 +10,9 @@ interface Finding {
 }
 
 const VISIBLE_COUNT = 6;
-const TICK_MS = 4000;
+// Unhurried cadence — one new row eases in at the top every 7s. Slower than
+// a live feed; this is quiet evidence, not a stock ticker.
+const TICK_MS = 7000;
 const POLL_MS = 30_000;
 const SKELETON_ROWS = 6;
 
@@ -41,6 +43,9 @@ export function LedgerPanel(): React.ReactNode {
   const [usingFallback, setUsingFallback] = useState(false);
   const [start, setStart] = useState(0);
   const reducedMotionRef = useRef(false);
+  // Pause the rotation while the reader is hovering, so they can actually
+  // read a row before it scrolls.
+  const pausedRef = useRef(false);
 
   // Initial fetch + poll. Silent failure — this is a decorative widget.
   // After a short grace period without successful data we surface the
@@ -87,25 +92,42 @@ export function LedgerPanel(): React.ReactNode {
     if (reducedMotionRef.current) return;
     if (findings.length === 0) return;
     const id = setInterval(() => {
-      setStart((s) => (s + 1) % findings.length);
+      // Monotonic decrement: the window slides so a new finding appears at the
+      // TOP and the rest shift down. Keys (start + i) stay stable for carried
+      // rows, so only the freshly-mounted top row runs its fade-in.
+      if (!pausedRef.current) setStart((s) => s - 1);
     }, TICK_MS);
     return () => clearInterval(id);
   }, [findings.length]);
 
   const loading = findings.length === 0;
   const rows: Finding[] = [];
+  const keys: number[] = [];
   if (!loading) {
+    const n = findings.length;
     for (let i = 0; i < VISIBLE_COUNT; i++) {
-      const idx = (start + i) % findings.length;
+      const idx = (((start + i) % n) + n) % n;
       const f = findings[idx];
-      if (f) rows.push(f);
+      if (f) {
+        rows.push(f);
+        keys.push(start + i);
+      }
     }
   }
   // Avoid unused-state TS6133 if React strict mode trims hooks.
   void usingFallback;
 
   return (
-    <aside className="dc-ledger" aria-label="Recent findings ledger">
+    <aside
+      className="dc-ledger"
+      aria-label="Recent findings ledger"
+      onMouseEnter={() => {
+        pausedRef.current = true;
+      }}
+      onMouseLeave={() => {
+        pausedRef.current = false;
+      }}
+    >
       <div className="dc-ledger__header">
         <span className="dc-ledger__title">Recent findings · last 24h</span>
         <span className="dc-ledger__live" aria-hidden="true">Live</span>
@@ -124,7 +146,7 @@ export function LedgerPanel(): React.ReactNode {
               </div>
             ))
           : rows.map((f, i) => (
-              <div key={`${start}-${i}`} className="dc-row">
+              <div key={keys[i]} className="dc-row dc-ledger__row">
                 <div className="dc-row__line1">
                   <span className="dc-row__amount">{f.amount}</span>
                   <span className="dc-row__type">{f.type}</span>

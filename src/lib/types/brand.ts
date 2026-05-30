@@ -56,7 +56,9 @@ export type DriftCategory =
   | "D4" // plan/price drift
   | "D5" // customer-existence drift
   | "D6" // failed-payment / dunning drift
-  | "D7"; // trial / period-end drift
+  | "D7" // trial / period-end drift
+  | "D8" // expired coupon still applied
+  | "D9"; // payment card expiring soon
 
 export type DriftSeverity = "low" | "medium" | "high" | "critical";
 

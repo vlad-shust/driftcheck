@@ -55,6 +55,7 @@ export default function AuditErrorBoundary({
             href="/"
             aria-label={`${BRAND_NAME} home`}
           >
+            <img className="dc-wordmark__mark" src="/brandmark.jpg" alt="" />
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
@@ -96,7 +97,10 @@ export default function AuditErrorBoundary({
               className="dc-btn"
               onClick={() => reset()}
             >
-              Try again →
+              Try again
+              <span className="dc-btn__arrow" aria-hidden>
+                →
+              </span>
             </button>
             <span className="dc-statement__cta-meta">
               Refreshes the polling page.

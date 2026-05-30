@@ -66,7 +66,7 @@ export function SubscriptionActiveEmail(
             <Section>
               <Text style={paragraphStyle}>
                 Card on file. The monitor keeps running nightly at{" "}
-                <strong>06:00 UTC</strong> — same seven detectors, same logic
+                <strong>06:00 UTC</strong> — same nine detectors, same logic
                 as your free audit. Digest emails only when new drift appears.
               </Text>
             </Section>

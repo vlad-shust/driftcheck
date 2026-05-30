@@ -137,8 +137,8 @@ async function buildReport(auditRunId: AuditRunId): Promise<ReportBlock> {
     topFindings,
     csvProvided,
     detectorsFired: perDetector.length,
-    // Without a CSV only D1+D2 can run; with a CSV all 7 are possible.
-    detectorsPossible: csvProvided ? 7 : 2,
+    // Key-only detectors (no CSV): D1, D2, D8, D9. With a CSV all 9 run.
+    detectorsPossible: csvProvided ? 9 : 4,
     endpointsObserved: endpointRows.length,
     avgSuccessRatio,
   };

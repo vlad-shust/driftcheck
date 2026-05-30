@@ -178,7 +178,8 @@ acct_1Q••••3K · cus_4f••••7n
   Geist Mono muted.
 - Line 2: redacted Stripe IDs in Geist Mono muted.
 - Hairline between rows. Live indicator (pulsing indigo dot) in the header.
-- Real anonymized findings, refreshed every 4s on a slow tick.
+- Real anonymized findings. One new row eases in at the top every ~7s
+  (others shift down); rotation pauses while hovered so rows stay readable.
 - This is the product's value prop made visible without scrolling. **Do not
   replace with a static product screenshot or a marketing illustration.**
 
@@ -195,7 +196,8 @@ acct_1Q••••3K · cus_4f••••7n
   - Medium (page enter fade): 200ms
 - **Forbidden:** scroll-triggered animation, parallax, hover transforms
   beyond color changes, page transitions on route change.
-- **The one exception:** ledger panel ticks new entries in every 4s.
+- **The one exception:** ledger panel ticks a new entry in at the top every
+  ~7s (pauses on hover).
   Single 200ms ease-out fade per new row.
 
 ## Page-level patterns

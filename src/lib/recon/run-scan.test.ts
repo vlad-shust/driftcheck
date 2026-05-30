@@ -82,6 +82,7 @@ function buildMockStripeClient(overrides: Partial<StripeMock> = {}): StripeMock 
     listPaidInvoicesSince: () => iterate<StripeInvoice>([]),
     listSubscriptionsForCustomer: () => iterate<StripeSubscription>([]),
     listSubscriptionsCreatedSince: () => iterate<StripeSubscription>([]),
+    listActiveSubscriptions: () => iterate<StripeSubscription>([]),
     ...overrides,
   };
 }
@@ -94,6 +95,8 @@ interface DepOverrides extends Partial<RunScanDeps> {
   subsByCustomer?: Map<string, StripeSubscription[]>;
   /** Subscriptions returned by listSubscriptionsCreatedSince() for D3. */
   subscriptionsCreated?: StripeSubscription[];
+  /** Subscriptions returned by listActiveSubscriptions() for D8/D9. */
+  activeSubscriptions?: StripeSubscription[];
   scanAt?: Date;
   csvBlobRef?: string | null;
   csvRows?: ParsedRow[];
@@ -107,6 +110,7 @@ function makeDeps(overrides: DepOverrides = {}): RunScanDeps {
   const invoices = overrides.invoices ?? [];
   const subsByCustomer = overrides.subsByCustomer ?? new Map();
   const subscriptionsCreated = overrides.subscriptionsCreated ?? [];
+  const activeSubscriptions = overrides.activeSubscriptions ?? [];
 
   return {
     loadContext:
@@ -136,6 +140,8 @@ function makeDeps(overrides: DepOverrides = {}): RunScanDeps {
             iterate<StripeSubscription>(subsByCustomer.get(id) ?? []),
           listSubscriptionsCreatedSince: () =>
             iterate<StripeSubscription>(subscriptionsCreated),
+          listActiveSubscriptions: () =>
+            iterate<StripeSubscription>(activeSubscriptions),
         }),
       ),
     markRunning: overrides.markRunning ?? vi.fn().mockResolvedValue(true),
@@ -186,6 +192,61 @@ describe("runScan", () => {
     const d1 = persistArg.findings.find((f: Finding) => f.category === "D1");
     expect(d1?.severity).toBe("medium");
     expect(d1?.stripeObjectType).toBe("event");
+  });
+
+  it("runs D8 + D9 key-only (no CSV) from the active-subscriptions pull", async () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const expiredCouponSub: StripeSubscription = {
+      id: "sub_coupon",
+      status: "active",
+      customer: { id: "cus_a", email: "a@b.com" },
+      created: 1700000000,
+      items: { data: [{ price: { id: "price_a", unit_amount: 5000 } }] },
+      discounts: [
+        {
+          id: "di_1",
+          coupon: {
+            id: "co_bf",
+            valid: true,
+            percent_off: 20,
+            amount_off: null,
+            duration: "forever",
+            redeem_by: Math.floor(scanAt.getTime() / 1000) - 30 * 24 * 3600,
+            name: "BLACKFRIDAY",
+          },
+        },
+      ],
+    };
+    const expiringCardSub: StripeSubscription = {
+      id: "sub_card",
+      status: "active",
+      customer: { id: "cus_b", email: "b@b.com" },
+      created: 1700000000,
+      items: { data: [{ price: { id: "price_b", unit_amount: 2900 } }] },
+      default_payment_method: {
+        id: "pm_1",
+        type: "card",
+        card: { brand: "visa", last4: "4242", exp_month: 5, exp_year: 2026 },
+      },
+    };
+    const deps = makeDeps({
+      scanAt,
+      csvBlobRef: null, // key-only path — no CSV
+      activeSubscriptions: [expiredCouponSub, expiringCardSub],
+      persistFindings: persist,
+    });
+
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+
+    const findings = persist.mock.calls[0]?.[0].findings as Finding[];
+    const d8 = findings.find((f) => f.category === "D8");
+    const d9 = findings.find((f) => f.category === "D9");
+    expect(d8?.stripeObjectId).toBe("sub_coupon");
+    expect(d8?.dollarImpactCents).toBe(1000); // 20% of 5000
+    expect(d9?.stripeObjectId).toBe("sub_card");
+    expect(d9?.dollarImpactCents).toBe(1450); // round(2900 * 0.5)
   });
 
   it("short-circuits when markRunning returns false (Inngest retry on terminal state)", async () => {
@@ -428,6 +489,7 @@ describe("runScan", () => {
         listPaidInvoicesSince: () => iterate<StripeInvoice>([]),
         listSubscriptionsForCustomer: () => iterate<StripeSubscription>([]),
         listSubscriptionsCreatedSince: subsCreated,
+        listActiveSubscriptions: () => iterate<StripeSubscription>([]),
       }),
     });
     const out = await runScan(RUN, deps);

@@ -186,6 +186,7 @@ const result = await runScan(RUN, {
       listSubscriptionsForCustomer: (id) => c.listSubscriptionsForCustomer(id),
       listSubscriptionsCreatedSince: (since) =>
         c.listSubscriptionsCreatedSince(since),
+      listActiveSubscriptions: () => c.listActiveSubscriptions(),
     };
   },
   markRunning: async () => {

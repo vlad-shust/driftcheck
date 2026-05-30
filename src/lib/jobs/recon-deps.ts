@@ -47,6 +47,7 @@ export function buildReconDeps(): RunScanDeps {
           client.listSubscriptionsForCustomer(id),
         listSubscriptionsCreatedSince: (since) =>
           client.listSubscriptionsCreatedSince(since),
+        listActiveSubscriptions: () => client.listActiveSubscriptions(),
       };
     },
     markRunning,

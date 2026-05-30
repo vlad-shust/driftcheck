@@ -38,9 +38,9 @@ const ANCHORS: ReadonlyArray<{
       "what that 5% costs at 1,000 subscribers on a $49 plan: 50 silent failures every month, all year.",
   },
   {
-    num: "7 detectors",
+    num: "9 detectors",
     label:
-      "webhook fails, ghost customers, plan drift, dunning misses, trial leaks. Two run from your key alone; a CSV unlocks the rest.",
+      "webhook fails, ghost customers, plan/price drift, dunning misses, trial leaks, expired coupons, expiring cards. Four run from your key alone; a CSV unlocks the rest.",
   },
   {
     num: "Read-only",
@@ -142,6 +142,7 @@ export default async function Home({
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
+            <img className="dc-wordmark__mark" src="/brandmark.jpg" alt="" />
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
@@ -173,7 +174,10 @@ export default async function Home({
                 </p>
                 <div className="dc-cta-row">
                   <a href="#audit" className="dc-btn">
-                    Run free audit →
+                    Run free audit
+                    <span className="dc-btn__arrow" aria-hidden>
+                      →
+                    </span>
                   </a>
                   <span className="dc-cta-meta">
                     Read-only key<span className="dc-dot" aria-hidden />A few
@@ -272,7 +276,7 @@ export default async function Home({
                   </p>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>All 7 detectors over 90 days</li>
+                  <li>All 9 detectors over 90 days</li>
                   <li>Findings ranked by lost revenue</li>
                   <li>PDF report, yours to keep</li>
                   <li>No card required</li>
@@ -294,7 +298,7 @@ export default async function Home({
                   </p>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>Fresh 90-day scan, same 7 detectors</li>
+                  <li>Fresh 90-day scan, same 9 detectors</li>
                   <li>Only the leaks since your last run</li>
                   <li>Pay per run, cancel nothing</li>
                 </ul>
@@ -302,7 +306,9 @@ export default async function Home({
 
               <article className="dc-pricing__tier dc-pricing__tier--accent">
                 <header className="dc-pricing__tier-head">
-                  <span className="dc-pricing__badge">Recommended</span>
+                  <p className="dc-pricing__kicker dc-pricing__kicker--rec">
+                    Recommended
+                  </p>
                   <h3 className="dc-pricing__tier-name">Monitor</h3>
                   <p className="dc-pricing__price">
                     <span className="dc-pricing__amount">
@@ -325,7 +331,10 @@ export default async function Home({
 
             <div className="dc-pricing__foot">
               <a href="#audit" className="dc-btn dc-btn--ghost">
-                Start with the free audit ↓
+                Start with the free audit
+                <span className="dc-btn__arrow" aria-hidden>
+                  ↓
+                </span>
               </a>
               <p className="dc-pricing__foot-note">
                 No risk. See the actual leaks before you pay for anything.

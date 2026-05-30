@@ -70,6 +70,7 @@ export function AccountView({
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
+            <img className="dc-wordmark__mark" src="/brandmark.jpg" alt="" />
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
@@ -196,12 +197,18 @@ export function AccountView({
           {sub ? (
             isSandbox ? (
               <button type="button" className="dc-btn" disabled>
-                Manage billing →
+                Manage billing
+                <span className="dc-btn__arrow" aria-hidden>
+                  →
+                </span>
               </button>
             ) : (
               <form action={openCustomerPortalAction}>
                 <button type="submit" className="dc-btn">
-                  Manage billing →
+                  Manage billing
+                  <span className="dc-btn__arrow" aria-hidden>
+                    →
+                  </span>
                 </button>
               </form>
             )
@@ -264,7 +271,10 @@ export function AccountView({
                     className="dc-btn dc-btn--block"
                     disabled
                   >
-                    Stage for next scan →
+                    Stage for next scan
+                    <span className="dc-btn__arrow" aria-hidden>
+                      →
+                    </span>
                   </button>
                   <p className="dc-form-foot">
                     The new CSV replaces the one the monitor scans against.
@@ -291,7 +301,10 @@ export function AccountView({
                     />
                   </div>
                   <button type="submit" className="dc-btn dc-btn--block">
-                    Stage for next scan →
+                    Stage for next scan
+                    <span className="dc-btn__arrow" aria-hidden>
+                      →
+                    </span>
                   </button>
                   <p className="dc-form-foot">
                     The new CSV replaces the one the monitor scans against.
@@ -305,7 +318,7 @@ export function AccountView({
                 <dl>
                   <dt>What scans</dt>
                   <dd>
-                    Same seven detectors as your free audit. Read-only against
+                    Same nine detectors as your free audit. Read-only against
                     your Stripe account — we never write a byte.
                   </dd>
                   <dt>What you get</dt>
@@ -442,6 +455,8 @@ const CATEGORY_LABEL: Record<DriftFinding["category"], string> = {
   D5: "Customer-existence drift",
   D6: "Failed-payment / dunning drift",
   D7: "Trial / period drift",
+  D8: "Expired coupon still applied",
+  D9: "Card expiring soon",
 };
 function categoryLabel(c: DriftFinding["category"]): string {
   return CATEGORY_LABEL[c];

@@ -21,6 +21,7 @@ export default function ExpiredLinkPage(): React.ReactNode {
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link className="dc-wordmark" href={BRAND_URL} aria-label={`${BRAND_NAME} home`}>
+            <img className="dc-wordmark__mark" src="/brandmark.jpg" alt="" />
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
@@ -45,7 +46,12 @@ export default function ExpiredLinkPage(): React.ReactNode {
             Re-run your audit anytime &mdash; it stays free.
           </p>
           <div className="dc-statement__cta-row">
-            <Link href={BRAND_URL} className="dc-btn">Run a new audit →</Link>
+            <Link href={BRAND_URL} className="dc-btn">
+              Run a new audit
+              <span className="dc-btn__arrow" aria-hidden>
+                →
+              </span>
+            </Link>
             <span className="dc-statement__cta-meta">Free. ~5 minutes.</span>
           </div>
         </section>

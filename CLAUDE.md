@@ -41,12 +41,13 @@ npm run db:push           # apply schema to Supabase
   orchestration logic in pure functions.
 - **Vitest tests colocate** (`foo.ts` + `foo.test.ts`).
 - **No commits unless explicitly asked** (per global CLAUDE.md).
-- **Detector run order pinned:** `D2 → D5 → D3 → D6 → D7 → D4 → D1`.
+- **Detector run order pinned:** `D2 → D8 → D9 → D5 → D3 → D6 → D7 → D4 → D1`
+  (D2/D8/D9 are key-only and run before the CSV-gated block).
 - Always read `DESIGN.md` before any visual/UI decision.
 
 ## What's in V1 (shipped)
 
-### Detectors — 7/7
+### Detectors — 9/9
 | Code | Name | Needs CSV? |
 |---|---|---|
 | D1 | Webhook silent failure | yes (or partial-confidence) |
@@ -56,6 +57,8 @@ npm run db:push           # apply schema to Supabase
 | D5 | Customer-existence drift | yes |
 | D6 | Failed-payment / dunning drift | yes |
 | D7 | Trial / period-end drift | yes |
+| D8 | Expired coupon still applied | no (key-only) |
+| D9 | Card expiring soon (this/next month) | no (key-only) |
 
 ### Pipeline
 intake → encrypt → Supabase Storage upload → audit_run row → Inngest

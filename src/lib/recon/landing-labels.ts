@@ -21,5 +21,9 @@ export function landingLabel(category: DriftCategory): string {
       return "stuck dunning";
     case "D7":
       return "trial never converted";
+    case "D8":
+      return "expired coupon";
+    case "D9":
+      return "card expiring soon";
   }
 }

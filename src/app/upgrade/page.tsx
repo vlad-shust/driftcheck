@@ -100,6 +100,7 @@ export default async function UpgradePage({
             href="/"
             aria-label={`${BRAND_NAME} home`}
           >
+            <img className="dc-wordmark__mark" src="/brandmark.jpg" alt="" />
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
@@ -141,7 +142,7 @@ export default async function UpgradePage({
 
             <p className="dc-up__lede">
               Your free audit showed what&rsquo;s already there.{" "}
-              {BRAND_NAME}{" "}Monitor runs the same seven detectors every
+              {BRAND_NAME}{" "}Monitor runs the same nine detectors every
               night so the next silent webhook, ghost customer, or stuck
               dunning shows up in your inbox the morning it happens — not
               next quarter, when you reconcile.
@@ -165,7 +166,7 @@ export default async function UpgradePage({
                   <CheckIcon />
                   <span>
                     Nightly reconcile against your audit&rsquo;s CSV — same
-                    7 detectors, same logic
+                    9 detectors, same logic
                   </span>
                 </li>
                 <li>
@@ -231,7 +232,10 @@ export default async function UpgradePage({
                     />
                   ) : null}
                   <button type="submit" className="dc-up__form-btn">
-                    Start the {MONITOR_TRIAL_DAYS}-day trial →
+                    Start the {MONITOR_TRIAL_DAYS}-day trial
+                    <span className="dc-btn__arrow" aria-hidden>
+                      →
+                    </span>
                   </button>
                 </div>
                 <p className="dc-up__form-foot">
@@ -333,7 +337,7 @@ export default async function UpgradePage({
                   <li>
                     <CheckIcon />
                     <span>
-                      Same 7 detectors: silent webhook, delivery fail, sub
+                      Same 9 detectors: silent webhook, delivery fail, sub
                       state, plan / price, ghost, dunning, period drift
                     </span>
                   </li>

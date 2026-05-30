@@ -1,4 +1,4 @@
-// src/app/detectors/page.tsx — full reference for all 7 detectors + the
+// src/app/detectors/page.tsx — full reference for all 9 detectors + the
 // monitor roadmap tile. Linked from the landing detector grid via anchors
 // (#d1 … #d7, #monitor). Editorial single-column read.
 
@@ -141,6 +141,40 @@ const DETECTORS: ReadonlyArray<Detector> = [
       ["delta", "9d (DB late)"],
     ],
   },
+  {
+    anchor: "d8",
+    code: "D8",
+    title: "Expired coupon still applied",
+    catches:
+      "A promo code's redemption window closed, but the discount it created keeps applying to existing subscribers every cycle. The Black Friday code you never turned off is still taking 20% off in March.",
+    mechanism:
+      "For each active or trialing subscription, inspect its discounts. If the coupon's redeem_by has passed (or Stripe already marked it invalid) yet the discount is still attached, emit a finding. Estimated give-away = amount_off, or percent_off × the item's unit price.",
+    inputs: "Stripe subscriptions + coupons (key-only — no CSV)",
+    severity: "High",
+    example: [
+      ["customer", "cus_9x2k…"],
+      ["coupon", "BLACKFRIDAY (20% off)"],
+      ["redeem_by", "2025-11-30 (passed)"],
+      ["still_applied", "yes · $10.00/mo"],
+    ],
+  },
+  {
+    anchor: "d9",
+    code: "D9",
+    title: "Card expiring soon",
+    catches:
+      "An active subscription's card expires this month or next, with no updated card on file. The next renewal fails silently and you lose a paying customer to involuntary churn.",
+    mechanism:
+      "For each active or trialing subscription, read the default payment method's card expiry. If it falls in the current or next calendar month (or has already passed), emit a finding. At-risk revenue = the item's unit price × an involuntary-churn factor.",
+    inputs: "Stripe subscriptions + payment methods (key-only — no CSV)",
+    severity: "High",
+    example: [
+      ["customer", "cus_4f8p…"],
+      ["card", "visa ···· 4242"],
+      ["expires", "05/2026 (this month)"],
+      ["at_risk", "$29.00/mo"],
+    ],
+  },
 ];
 
 export default function DetectorsPage(): React.ReactNode {
@@ -158,6 +192,7 @@ export default function DetectorsPage(): React.ReactNode {
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
+            <img className="dc-wordmark__mark" src="/brandmark.jpg" alt="" />
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
@@ -256,7 +291,10 @@ export default function DetectorsPage(): React.ReactNode {
               </h2>
               <div className="dc-detector-cta__row">
                 <Link href="/#audit" className="dc-btn">
-                  Paste your Stripe read-only key →
+                  Paste your Stripe read-only key
+                  <span className="dc-btn__arrow" aria-hidden>
+                    →
+                  </span>
                 </Link>
                 <span className="dc-detector-cta__meta">
                   No CSV needed to start · 14-day trial on the $29/mo monitor

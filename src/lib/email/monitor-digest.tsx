@@ -62,6 +62,8 @@ const CATEGORY_LABEL: Record<DriftCategory, string> = {
   D5: "Ghost customer",
   D6: "Dunning / failed payment",
   D7: "Trial / period-end drift",
+  D8: "Expired coupon still applied",
+  D9: "Card expiring soon",
 };
 
 const SEVERITY_LABEL: Record<DriftSeverity, string> = {

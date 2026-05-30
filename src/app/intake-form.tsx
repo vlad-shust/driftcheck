@@ -700,7 +700,12 @@ export function IntakeForm(): React.ReactNode {
             <span>Queueing your audit…</span>
           </>
         ) : (
-          "Run my free Stripe Leak Audit →"
+          <>
+            Run my free Stripe Leak Audit
+            <span className="dc-btn__arrow" aria-hidden>
+              →
+            </span>
+          </>
         )}
       </button>
       <p className="dc-form-foot">

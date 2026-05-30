@@ -124,9 +124,57 @@ export interface StripeSubscription {
   items?: {
     data: Array<{
       current_period_end?: number;
-      price?: { id: string };
+      price?: { id: string; unit_amount?: number | null };
     }>;
   };
+  /**
+   * D8: active discounts on the subscription. Basil uses the `discounts`
+   * array; older API versions use the singular `discount`. We read both.
+   * Expanded so each entry carries its full `coupon` object.
+   */
+  discounts?: ReadonlyArray<string | StripeDiscount> | null;
+  discount?: StripeDiscount | null;
+  /**
+   * D9: the card Stripe charges for this subscription. Expanded from
+   * `default_payment_method`; null when the sub inherits the customer default
+   * (which we don't chase in V1 — documented limitation).
+   */
+  default_payment_method?: string | StripePaymentMethod | null;
+}
+
+/** Subset of `/v1/coupons` we read (via an expanded discount). */
+export interface StripeCoupon {
+  id: string;
+  /** false once redeem_by has passed or max redemptions hit — but existing
+   *  discounts keep applying, which is exactly the D8 leak. */
+  valid: boolean;
+  percent_off: number | null;
+  amount_off: number | null;
+  duration: "forever" | "once" | "repeating";
+  /** Epoch seconds; the date the coupon was meant to stop being usable. */
+  redeem_by: number | null;
+  name?: string | null;
+}
+
+/** A discount applied to a subscription/customer; carries its coupon. */
+export interface StripeDiscount {
+  id: string;
+  coupon: StripeCoupon;
+}
+
+/** Card details off a `card`-type payment method. */
+export interface StripeCard {
+  brand: string;
+  last4: string;
+  exp_month: number; // 1–12
+  exp_year: number; // 4-digit
+}
+
+/** Subset of `/v1/payment_methods` we read. */
+export interface StripePaymentMethod {
+  id: string;
+  type: string;
+  card?: StripeCard | null;
 }
 
 /** Resolve `expand`-able fields uniformly. */
@@ -135,4 +183,24 @@ export function expandedCustomer(
 ): StripeCustomer | null {
   if (v === null) return null;
   return typeof v === "string" ? { id: v, email: null } : v;
+}
+
+/** Resolve an `expand`-able default_payment_method uniformly. */
+export function expandedPaymentMethod(
+  v: string | StripePaymentMethod | null | undefined,
+): StripePaymentMethod | null {
+  if (v === null || v === undefined) return null;
+  return typeof v === "string" ? { id: v, type: "card" } : v;
+}
+
+/** Flatten a subscription's discounts (array + legacy singular) to coupons. */
+export function subscriptionDiscounts(
+  sub: StripeSubscription,
+): StripeDiscount[] {
+  const out: StripeDiscount[] = [];
+  if (sub.discount && typeof sub.discount === "object") out.push(sub.discount);
+  for (const d of sub.discounts ?? []) {
+    if (typeof d === "object" && d !== null) out.push(d);
+  }
+  return out;
 }

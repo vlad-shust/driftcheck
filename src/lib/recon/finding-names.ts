@@ -28,5 +28,9 @@ export function findingTypeName(category: DriftCategory): string {
       return "Dunning drift";
     case "D7":
       return "Trial / period drift";
+    case "D8":
+      return "Expired discount still applied";
+    case "D9":
+      return "Card expiring soon";
   }
 }

@@ -1,4 +1,4 @@
-// src/components/dc/detector-cards.tsx — §02 proof-grid of all 7 detectors
+// src/components/dc/detector-cards.tsx — §02 proof-grid of all 9 detectors
 // + monitor-roadmap tile. Theme-aware (uses --dc-* tokens), hairline-only
 // borders, no shadows. Server component — copy is hard-coded, no state.
 //
@@ -167,6 +167,44 @@ const CARDS: ReadonlyArray<Card> = [
       </div>
     ),
   },
+  {
+    code: "D8",
+    anchor: "d8",
+    title: "Expired coupon still applied",
+    blurb:
+      "A promo code's window closed, but the discount keeps applying. Your Black Friday code is still running in March.",
+    viz: (
+      <div className="dc-det__rows">
+        <div className="dc-det__row">
+          <span className="dc-det__label">CO</span>
+          <span className="dc-det__mono">redeem_by passed</span>
+        </div>
+        <div className="dc-det__row">
+          <span className="dc-det__label">SUB</span>
+          <span className="dc-det__mono dc-det__mono--bad">−20% still live</span>
+        </div>
+      </div>
+    ),
+  },
+  {
+    code: "D9",
+    anchor: "d9",
+    title: "Card expiring soon",
+    blurb:
+      "An active sub's card expires this month — no backup on file. The next renewal fails and you lose them silently.",
+    viz: (
+      <div className="dc-det__rows">
+        <div className="dc-det__row">
+          <span className="dc-det__label">PM</span>
+          <span className="dc-det__mono">visa ···· 4242</span>
+        </div>
+        <div className="dc-det__row">
+          <span className="dc-det__label">EXP</span>
+          <span className="dc-det__mono dc-det__mono--bad">05/2026</span>
+        </div>
+      </div>
+    ),
+  },
 ];
 
 export function DetectorCards(): React.ReactNode {
@@ -174,13 +212,13 @@ export function DetectorCards(): React.ReactNode {
     <section className="dc-detectors" aria-labelledby="detectors-h2">
       <div className="dc-container">
         <div className="dc-detectors__head">
-          <p className="dc-detectors__eyebrow">Detectors · D1–D7</p>
+          <p className="dc-detectors__eyebrow">Detectors · D1–D9</p>
           <h2 id="detectors-h2" className="dc-detectors__h2">
             Every silent way Stripe and your DB stop telling each other the truth.
           </h2>
           <p className="dc-detectors__lede">
-            D1 and D2 run from a read-only Stripe key alone. D3 through D7
-            unlock when you attach a CSV of your subscription table.
+            D1, D2, D8 and D9 run from a read-only Stripe key alone. D3 through
+            D7 unlock when you attach a CSV of your subscription table.
           </p>
 
           <dl className="dc-detectors__legend" aria-label="Detector evidence labels">

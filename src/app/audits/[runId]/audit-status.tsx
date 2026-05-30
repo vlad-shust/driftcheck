@@ -13,7 +13,8 @@ const POLL_INTERVAL_MS = 5000;
 
 type RunStatus = "pending" | "running" | "completed" | "failed";
 type Severity = "critical" | "high" | "medium" | "low";
-type Category = "D1" | "D2" | "D3" | "D4" | "D5" | "D6" | "D7";
+type Category =
+  | "D1" | "D2" | "D3" | "D4" | "D5" | "D6" | "D7" | "D8" | "D9";
 
 interface ReportBlock {
   severityCounts: Record<Severity, number>;
@@ -213,7 +214,12 @@ function StatusView({
             "An unexpected error stopped the audit. We were notified."}
         </p>
         <div className="dc-rpt__cta-row">
-          <Link href="/" className="dc-btn">Try again →</Link>
+          <Link href="/" className="dc-btn">
+            Try again
+            <span className="dc-btn__arrow" aria-hidden>
+              →
+            </span>
+          </Link>
           <span className="dc-rpt__cta-meta">No charge. Free audit.</span>
         </div>
       </section>
@@ -556,7 +562,10 @@ function ReportCtaRow({
             rel="noopener noreferrer"
             className="dc-btn"
           >
-            Download the full PDF →
+            Download the full PDF
+            <span className="dc-btn__arrow" aria-hidden>
+              →
+            </span>
           </a>
           {snapshot.emailedToUserAt !== null ? (
             <span className="dc-rpt__cta-meta">Also sent to your inbox</span>
@@ -568,7 +577,10 @@ function ReportCtaRow({
         </span>
       )}
       <Link href="/upgrade" className="dc-btn dc-btn--ghost">
-        Monitor this automatically →
+        Monitor this automatically
+        <span className="dc-btn__arrow" aria-hidden>
+          →
+        </span>
       </Link>
     </div>
   );
@@ -582,7 +594,7 @@ const STAGES: readonly string[] = [
   "Connecting to Stripe",
   "Pulling 90 days of events",
   "Reconciling against your data",
-  "Running the 7 detectors",
+  "Running the 9 detectors",
   "Compiling your report",
 ];
 

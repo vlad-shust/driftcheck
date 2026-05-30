@@ -13,6 +13,8 @@ export const LEAKAGE_PROBS = {
   planDrift: 0.1,
   /** D1: probability a silent-webhook mismatch converts to refund / churn. */
   silentWebhook: 0.3,
+  /** D9: probability an expiring card causes involuntary churn if not updated. */
+  expiringCard: 0.5,
 } as const;
 
 /** D4 plan_code → price_id auto-derivation thresholds (§7.4). */

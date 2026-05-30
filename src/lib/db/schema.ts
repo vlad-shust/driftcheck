@@ -43,7 +43,7 @@ import type { ColumnMapping } from "@/lib/csv/canonical-fields";
 // ─── Enums ────────────────────────────────────────────────────────────────
 
 export const driftCategory = pgEnum("drift_category", [
-  "D1", "D2", "D3", "D4", "D5", "D6", "D7",
+  "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9",
 ]);
 
 export const driftSeverity = pgEnum("drift_severity", [

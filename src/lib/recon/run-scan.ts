@@ -1,6 +1,7 @@
 // src/lib/recon/run-scan.ts
 //
-// Detector run order pinned (§7.4): D2 → D5 → D3 → D6 → D7 → D4 → D1.
+// Detector run order pinned (§7.4): D2 → D8 → D9 → D5 → D3 → D6 → D7 → D4 → D1.
+// (D2/D8/D9 are key-only and run before the CSV-gated block.)
 
 import type {
   AuditId,
@@ -29,6 +30,8 @@ import { detectD6 } from "./detectors/d6-failed-payment";
 import { detectD7 } from "./detectors/d7-period-end-drift";
 import { detectD4 } from "./detectors/d4-plan-price";
 import { detectD1 } from "./detectors/d1-webhook-silent-failure";
+import { detectD8 } from "./detectors/d8-expired-coupon";
+import { detectD9 } from "./detectors/d9-card-expiry";
 import { derivePlanMap } from "./plan-map";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
@@ -61,6 +64,9 @@ export interface RunScanDeps {
     listSubscriptionsCreatedSince: (
       since: number,
     ) => AsyncIterable<StripeSubscription>;
+    /** D8/D9: every non-canceled subscription, expanded (discounts, default
+     *  payment method, item prices). Key-only — no CSV dependency. */
+    listActiveSubscriptions: () => AsyncIterable<StripeSubscription>;
   };
   /** Returns true if the row was transitioned (`pending` → `running`); false if the row was already in a terminal state and we should short-circuit. */
   markRunning: (auditRunId: AuditRunId) => Promise<boolean>;
@@ -170,19 +176,25 @@ export async function runScan(
       csvBlobRef !== null
         ? collect(client.listSubscriptionsCreatedSince(sinceEpoch))
         : Promise.resolve<StripeSubscription[]>([]),
+      // Key-only pull (not CSV-gated) feeding D8/D9.
+      collect(client.listActiveSubscriptions()),
     ]);
-    const [csvSettled, invoicesSettled, subsSettled] = settle;
+    const [csvSettled, invoicesSettled, subsSettled, activeSubsSettled] =
+      settle;
     const indexedCsv =
       csvSettled.status === "fulfilled" ? csvSettled.value : null;
     const invoices: StripeInvoice[] =
       invoicesSettled.status === "fulfilled" ? invoicesSettled.value : [];
     const subscriptions: StripeSubscription[] =
       subsSettled.status === "fulfilled" ? subsSettled.value : [];
+    const activeSubscriptions: StripeSubscription[] =
+      activeSubsSettled.status === "fulfilled" ? activeSubsSettled.value : [];
 
     for (const [label, s] of [
       ["loadCsv", csvSettled],
       ["listPaidInvoicesSince", invoicesSettled],
       ["listSubscriptionsCreatedSince", subsSettled],
+      ["listActiveSubscriptions", activeSubsSettled],
     ] as const) {
       if (s.status === "rejected") {
         // Scrub PII (Stripe IDs, keys, emails) embedded in error bodies
@@ -201,6 +213,23 @@ export async function runScan(
     const d2 = detectD2({ workspaceId, auditRunId, endpoints, events, scanAt });
     const findings: Finding[] = [...d2.findings];
     let planMap: Record<string, PriceId> = {};
+
+    // D8/D9 are key-only — run regardless of CSV, on the active-subs pull.
+    const d8 = detectD8({
+      workspaceId,
+      auditRunId,
+      subscriptions: activeSubscriptions,
+      scanAt,
+    });
+    findings.push(...d8.findings);
+
+    const d9 = detectD9({
+      workspaceId,
+      auditRunId,
+      subscriptions: activeSubscriptions,
+      scanAt,
+    });
+    findings.push(...d9.findings);
 
     // D5/D3/D6/D7 require CSV + invoices/subs. Skip silently on partial
     // failure — D2 still produces findings, audit still completes.
