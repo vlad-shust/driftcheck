@@ -180,8 +180,8 @@ export default async function Home({
                     </span>
                   </a>
                   <span className="dc-cta-meta">
-                    Read-only key<span className="dc-dot" aria-hidden />A few
-                    minutes<span className="dc-dot" aria-hidden />No card
+                    Read-only key<span className="dc-cta-meta__sep" aria-hidden />A few
+                    minutes<span className="dc-cta-meta__sep" aria-hidden />No card
                     required
                   </span>
                 </div>
@@ -230,7 +230,11 @@ export default async function Home({
                 <h3 className="dc-how__title">We find the leaks</h3>
                 <p className="dc-how__body">
                   We scan the last 90 days of your Stripe data for silent
-                  billing problems.
+                  billing problems —{" "}
+                  <Link className="dc-inline-link" href="/detectors">
+                    across all 9 detectors
+                  </Link>
+                  .
                 </p>
               </li>
               <li className="dc-how__step">
@@ -299,7 +303,8 @@ export default async function Home({
                 </header>
                 <ul className="dc-pricing__features">
                   <li>Fresh 90-day scan, same 9 detectors</li>
-                  <li>Only the leaks since your last run</li>
+                  <li>Full report re-emailed as a new PDF</li>
+                  <li>PDF report each run, yours to keep</li>
                   <li>Pay per run, cancel nothing</li>
                 </ul>
               </article>
@@ -357,7 +362,8 @@ export default async function Home({
                 Get a statement of every silent leak in 90 days of your Stripe data.
               </h2>
               <p className="dc-block__sub">
-                One thing is required: a read-only Stripe key. That’s enough to find the main silent leaks. You can optionally add a CSV of your own data for more checks. Your results appear right here on the page when the scan finishes — add an email and we’ll send the PDF too.
+                Paste a read-only Stripe key — that alone surfaces the main
+                silent leaks. A CSV of your own data is optional and finds more.
               </p>
             </div>
 
@@ -368,24 +374,29 @@ export default async function Home({
                 <dl>
                   <dt>From your Stripe key alone</dt>
                   <dd>
-                    We can already find the most common silent problems (failed webhooks and stuck events) with no CSV needed.
+                    Finds the most common silent problems — failed webhooks and
+                    stuck events. No CSV needed.
                   </dd>
                   <dt>Adding a CSV (optional)</dt>
                   <dd>
-                    Lets us also compare your own database against Stripe. This unlocks more findings (ghost customers, plan mismatches, dunning issues, etc.). You can skip it.
+                    Compares your own database against Stripe too, unlocking
+                    ghost customers, plan mismatches, and dunning issues.
                   </dd>
                   <dt>How long</dt>
                   <dd>
-                    Usually under 5 minutes. Results show right here on the
-                    page; add an email and we’ll send the PDF too.
+                    Under 5 minutes. Results appear right here on the page.
                   </dd>
                   <dt>What it costs</dt>
                   <dd>
-                    The audit is <strong>free</strong>. After that you can upgrade to monitoring if you want ongoing checks.
+                    The audit is <strong>free</strong>. Upgrade to monitoring
+                    later for ongoing checks.
                   </dd>
                   <dt>Our guarantee</dt>
                   <dd>
-                    If your first audit doesn’t surface at least <strong>$500/mo</strong> of recoverable issues, your first month of monitoring is free. Email support@driftcheck.io within 30 days.
+                    If your first audit doesn’t surface at least{" "}
+                    <strong>$500/mo</strong> of recoverable issues, your first
+                    month of monitoring is free — email support@driftcheck.io
+                    within 30 days.
                   </dd>
                 </dl>
               </div>

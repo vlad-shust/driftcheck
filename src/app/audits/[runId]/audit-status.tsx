@@ -8,6 +8,12 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatDollars } from "@/lib/util/format-dollars";
+import {
+  AUDIT_PRICE_USD,
+  MONITOR_PRICE_USD,
+  MONITOR_TRIAL_DAYS,
+} from "@/lib/brand";
+import { createRerunCheckoutAction } from "@/app/upgrade/actions";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -576,8 +582,23 @@ function ReportCtaRow({
           <span aria-hidden className="dc-spinner" /> Rendering your PDF…
         </span>
       )}
-      <Link href="/upgrade" className="dc-btn dc-btn--ghost">
-        Monitor this automatically
+      {snapshot.status === "completed" ? (
+        <form action={createRerunCheckoutAction} className="dc-rpt__cta-form">
+          <input type="hidden" name="auditRunId" value={runId} />
+          <button type="submit" className="dc-btn dc-btn--ghost">
+            Re-run this audit — ${AUDIT_PRICE_USD.toFixed(2)}
+            <span className="dc-btn__arrow" aria-hidden>
+              →
+            </span>
+          </button>
+        </form>
+      ) : null}
+      <Link
+        href={`/upgrade?audit_run=${runId}`}
+        className="dc-btn dc-btn--ghost"
+      >
+        Monitor nightly — ${MONITOR_PRICE_USD}/mo, {MONITOR_TRIAL_DAYS}-day free
+        trial
         <span className="dc-btn__arrow" aria-hidden>
           →
         </span>

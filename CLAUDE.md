@@ -212,6 +212,37 @@ pass-through. The counter records actual billed cost (not list price
 3. Optional: set `AI_SPEND_CEILING_CENTS_DAILY` (default 500¢).
 4. Push the branch — 8 V1.6 commits are local-only.
 
+## V1.7 status — $12.99 one-time audit re-run
+
+Paid re-run on the completed-audit results page. "Re-run this audit —
+$12.99" button (`audit-status.tsx` `ReportCtaRow`) posts the `audit_run`
+UUID to `createRerunCheckoutAction` (`src/app/upgrade/actions.ts`), which
+re-fetches the owner email + pre-flights `loadContext` (refuses if no
+stored key) then opens a `mode:"payment"` Checkout
+(`createRerunCheckoutSession` in `checkout.ts`). On success Stripe hits
+`/api/billing/rerun-success`, which verifies `payment_status==="paid"`
+then calls `fulfillRerun` (`src/lib/billing/rerun-fulfillment.ts`):
+re-runs the SAME audit's CSV+key by inserting a fresh `audit_runs`
+(trigger=`rerun`) and firing `audit.run.requested` → the existing
+recon→pdf→email pipeline emails a fresh PDF.
+
+**Idempotency, no migration:** the new run's id is derived
+deterministically from the Stripe session id
+(`deriveRerunAuditRunId`), so the sync success route, a browser
+refresh, and the webhook backstop (`handleRerunCheckout` in
+`webhook.ts`) all converge on one row (`INSERT … ON CONFLICT (id) DO
+NOTHING` + Inngest event id `rerun-<sessionId>`).
+
+**Manual steps before it works in prod:**
+1. Stripe Dashboard → Products → add a **one-time** (not recurring)
+   price: $12.99 USD. Copy the `price_…` id.
+2. Set `STRIPE_PRICE_ID_RERUN=price_…` in `.env.local` (dev) and Vercel
+   (prod). Without it the action redirects with
+   `rerun_error=billing_unconfigured`.
+3. **No new Stripe webhook subscription needed** —
+   `checkout.session.completed` is already subscribed; the handler
+   branches payment-mode rerun sessions before the subscription path.
+
 ### Product still TODO
 - **D8 metered-usage drift** detector (deferred from V1).
 - **Magic-link email verification** (H3) before workspace mutation.

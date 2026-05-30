@@ -28,16 +28,27 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("@/lib/env", () => ({
-  env: { STRIPE_PRICE_ID_MONTHLY: "price_test_monthly" },
+  env: {
+    STRIPE_PRICE_ID_MONTHLY: "price_test_monthly",
+    STRIPE_PRICE_ID_RERUN: "price_test_rerun",
+  },
 }));
 
 const mockGetOwner = vi.fn<(id: string) => Promise<string | null>>();
+const mockLoadContext = vi.fn<(id: string) => Promise<unknown>>();
 vi.mock("@/lib/recon/db-adapters", () => ({
   getAuditRunOwnerEmail: (id: string) => mockGetOwner(id),
+  loadContext: (id: string) => mockLoadContext(id),
 }));
 
 const mockCreateCheckout = vi.fn<
   (args: { email: string; auditRunId?: string }) => Promise<{
+    url: string;
+    sessionId: string;
+  }>
+>();
+const mockCreateRerunCheckout = vi.fn<
+  (args: { email: string; auditRunId: string }) => Promise<{
     url: string;
     sessionId: string;
   }>
@@ -47,9 +58,14 @@ vi.mock("@/lib/billing/checkout", () => ({
     email: string;
     auditRunId?: string;
   }): Promise<{ url: string; sessionId: string }> => mockCreateCheckout(args),
+  createRerunCheckoutSession: (args: {
+    email: string;
+    auditRunId: string;
+  }): Promise<{ url: string; sessionId: string }> =>
+    mockCreateRerunCheckout(args),
 }));
 
-import { createCheckoutAction } from "./actions";
+import { createCheckoutAction, createRerunCheckoutAction } from "./actions";
 
 const VALID_UUID = "11111111-2222-3333-4444-555555555555";
 
@@ -62,6 +78,8 @@ function fd(entries: Record<string, string>): FormData {
 beforeEach(() => {
   mockGetOwner.mockReset();
   mockCreateCheckout.mockReset();
+  mockLoadContext.mockReset();
+  mockCreateRerunCheckout.mockReset();
 });
 
 afterEach(() => {
@@ -141,6 +159,67 @@ describe("createCheckoutAction — audit_run gate", () => {
       ),
     ).rejects.toMatchObject({
       path: `/upgrade?audit_run=${VALID_UUID}&error=checkout_failed`,
+    });
+  });
+});
+
+describe("createRerunCheckoutAction — $12.99 re-run gate", () => {
+  it("redirects home with reason=no_audit when auditRunId is missing", async () => {
+    await expect(
+      createRerunCheckoutAction(fd({})),
+    ).rejects.toMatchObject({ path: "/?from=rerun&reason=no_audit" });
+    expect(mockGetOwner).not.toHaveBeenCalled();
+    expect(mockCreateRerunCheckout).not.toHaveBeenCalled();
+  });
+
+  it("redirects home with reason=invalid_audit when the audit_run is unknown", async () => {
+    mockGetOwner.mockResolvedValueOnce(null);
+    await expect(
+      createRerunCheckoutAction(fd({ auditRunId: VALID_UUID })),
+    ).rejects.toMatchObject({ path: "/?from=rerun&reason=invalid_audit" });
+    expect(mockCreateRerunCheckout).not.toHaveBeenCalled();
+  });
+
+  it("refuses checkout (no_key) when loadContext throws — no charge", async () => {
+    mockGetOwner.mockResolvedValueOnce("owner@example.com");
+    mockLoadContext.mockRejectedValueOnce(new Error("no encrypted key"));
+    await expect(
+      createRerunCheckoutAction(fd({ auditRunId: VALID_UUID })),
+    ).rejects.toMatchObject({
+      path: `/audits/${VALID_UUID}?rerun_error=no_key`,
+    });
+    expect(mockCreateRerunCheckout).not.toHaveBeenCalled();
+  });
+
+  it("uses the DB owner email — not the form email — when creating the session", async () => {
+    mockGetOwner.mockResolvedValueOnce("Owner@Example.com");
+    mockLoadContext.mockResolvedValueOnce({ workspaceId: "ws", auditId: "a" });
+    mockCreateRerunCheckout.mockResolvedValueOnce({
+      url: "https://checkout.stripe.com/c/rerun_xyz",
+      sessionId: "cs_rerun_xyz",
+    });
+
+    await expect(
+      createRerunCheckoutAction(
+        fd({ email: "attacker@evil.example", auditRunId: VALID_UUID }),
+      ),
+    ).rejects.toMatchObject({ path: "https://checkout.stripe.com/c/rerun_xyz" });
+
+    expect(mockCreateRerunCheckout).toHaveBeenCalledTimes(1);
+    const arg = mockCreateRerunCheckout.mock.calls[0]?.[0];
+    expect(arg?.email).toBe("owner@example.com");
+    expect(arg?.auditRunId).toBe(VALID_UUID);
+  });
+
+  it("bounces to the run page with rerun_error=checkout_failed when Stripe fails", async () => {
+    mockGetOwner.mockResolvedValueOnce("owner@example.com");
+    mockLoadContext.mockResolvedValueOnce({ workspaceId: "ws", auditId: "a" });
+    mockCreateRerunCheckout.mockRejectedValueOnce(new Error("stripe 500"));
+
+    await expect(
+      createRerunCheckoutAction(fd({ auditRunId: VALID_UUID })),
+    ).rejects.toMatchObject({
+      path: `/audits/${VALID_UUID}?rerun_error=checkout_failed`,
     });
   });
 });

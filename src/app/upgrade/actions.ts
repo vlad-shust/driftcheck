@@ -13,11 +13,14 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { createCheckoutSession } from "@/lib/billing/checkout";
+import {
+  createCheckoutSession,
+  createRerunCheckoutSession,
+} from "@/lib/billing/checkout";
 import { env } from "@/lib/env";
 import { BRAND_URL } from "@/lib/brand";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
-import { getAuditRunOwnerEmail } from "@/lib/recon/db-adapters";
+import { getAuditRunOwnerEmail, loadContext } from "@/lib/recon/db-adapters";
 import { AuditRunId } from "@/lib/types/brand";
 
 // RFC 5321 caps email address at 254 octets. Anything longer is malformed
@@ -124,6 +127,92 @@ export async function createCheckoutAction(formData: FormData): Promise<void> {
       message: scrubString(err instanceof Error ? err.message : String(err)),
     });
     redirect(`/upgrade?audit_run=${auditRunId}&error=checkout_failed`);
+  }
+
+  redirect(url);
+}
+
+// $12.99 one-time "re-run this audit" checkout. Invoked by the form on the
+// completed-audit results page (`audit-status.tsx`), which posts the
+// `auditRunId` of the run being viewed. Mirrors the subscription action's
+// gate: the audit_run UUID is the proof of a prior free audit, and its owner
+// email + workspace are the source of truth — the client supplies neither.
+export async function createRerunCheckoutAction(
+  formData: FormData,
+): Promise<void> {
+  const auditRunId = (formData.get("auditRunId") ?? "")
+    .toString()
+    .trim()
+    .slice(0, 64);
+
+  if (!auditRunId || !UUID_RE.test(auditRunId)) {
+    redirect(`/?from=rerun&reason=no_audit`);
+  }
+
+  let ownerEmail: string | null;
+  try {
+    ownerEmail = await getAuditRunOwnerEmail(AuditRunId(auditRunId));
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error(
+      "[rerun] audit_run owner lookup failed",
+      loggerSafe({
+        auditRunId,
+        message: scrubString(err instanceof Error ? err.message : String(err)),
+      }),
+    );
+    redirect(`/?from=rerun&reason=invalid_audit`);
+  }
+
+  if (!ownerEmail) {
+    // eslint-disable-next-line no-console
+    console.warn("[rerun] audit_run id not found", loggerSafe({ auditRunId }));
+    redirect(`/?from=rerun&reason=invalid_audit`);
+  }
+
+  const email = ownerEmail.toLowerCase();
+  if (!isValidEmail(email)) {
+    redirect(`/audits/${auditRunId}?rerun_error=invalid_email`);
+  }
+
+  // Pre-flight: a re-run needs the workspace's stored encrypted Stripe key.
+  // loadContext throws when it's missing — refuse BEFORE charging so we never
+  // take $12.99 for a run the pipeline can't execute.
+  try {
+    await loadContext(AuditRunId(auditRunId));
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn(
+      "[rerun] preflight loadContext failed — refusing checkout",
+      loggerSafe({
+        auditRunId,
+        message: scrubString(err instanceof Error ? err.message : String(err)),
+      }),
+    );
+    redirect(`/audits/${auditRunId}?rerun_error=no_key`);
+  }
+
+  const origin = await getOrigin();
+  const priceId = env.STRIPE_PRICE_ID_RERUN;
+  if (!priceId) {
+    redirect(`/audits/${auditRunId}?rerun_error=billing_unconfigured`);
+  }
+
+  let url: string;
+  try {
+    const result = await createRerunCheckoutSession({
+      email,
+      priceId,
+      origin,
+      auditRunId,
+    });
+    url = result.url;
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.error("[rerun] checkout session creation failed", {
+      message: scrubString(err instanceof Error ? err.message : String(err)),
+    });
+    redirect(`/audits/${auditRunId}?rerun_error=checkout_failed`);
   }
 
   redirect(url);

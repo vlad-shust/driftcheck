@@ -75,6 +75,13 @@ export const env = {
       "must start with price_",
     );
   },
+  get STRIPE_PRICE_ID_RERUN(): string {
+    return readKey(
+      "STRIPE_PRICE_ID_RERUN",
+      (v) => STRIPE_PRICE_RE.test(v),
+      "must start with price_ (one-time $12.99 audit re-run price)",
+    );
+  },
   get SESSION_COOKIE_SECRET(): string {
     return readKey(
       "SESSION_COOKIE_SECRET",

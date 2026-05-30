@@ -42,6 +42,12 @@ import {
 } from "./workspace-binding";
 import { sendTrialWelcome } from "@/lib/email/send-trial-welcome";
 import { sendSubscriptionActive } from "@/lib/email/send-subscription-active";
+import {
+  defaultFulfillRerunDeps,
+  fulfillRerun,
+  rerunAuditRunIdFromSession,
+} from "./rerun-fulfillment";
+import { AuditRunId } from "@/lib/types/brand";
 
 export type SubscriptionStatus = Subscription["status"];
 
@@ -104,6 +110,12 @@ export interface WebhookDeps {
     to: string;
     nextBillAt: Date | null;
   }) => Promise<unknown>;
+  /** Idempotent backstop for a paid audit re-run. Mirrors the sync
+   *  success route so a missed redirect still spins the run. */
+  fulfillRerun: (args: {
+    sessionId: string;
+    originatingAuditRunId: AuditRunId;
+  }) => Promise<{ newRunId: AuditRunId }>;
 }
 
 export type WebhookResult =
@@ -198,11 +210,18 @@ async function dispatch(
   deps: WebhookDeps,
 ): Promise<WebhookResult> {
   switch (event.type) {
-    case "checkout.session.completed":
-      return handleCheckoutCompleted(
-        event.data.object as Stripe.Checkout.Session,
-        deps,
-      );
+    case "checkout.session.completed": {
+      const session = event.data.object as Stripe.Checkout.Session;
+      // A $12.99 re-run is a one-time `payment` session and carries
+      // `kind:"rerun"` metadata. It MUST NOT fall through to
+      // handleCheckoutCompleted, which requires a `subscription` field and
+      // 500s without one. Branch here.
+      const rerunOriginating = rerunAuditRunIdFromSession(session);
+      if (rerunOriginating) {
+        return handleRerunCheckout(session, rerunOriginating, deps);
+      }
+      return handleCheckoutCompleted(session, deps);
+    }
     case "customer.subscription.created":
     case "customer.subscription.updated":
       return handleSubscriptionUpdated(
@@ -283,6 +302,22 @@ async function handleCheckoutCompleted(
       workspaceId: binding.workspaceId,
       via: binding.via,
     },
+  };
+}
+
+async function handleRerunCheckout(
+  session: Stripe.Checkout.Session,
+  originatingAuditRunId: string,
+  deps: WebhookDeps,
+): Promise<WebhookResult> {
+  const { newRunId } = await deps.fulfillRerun({
+    sessionId: session.id,
+    originatingAuditRunId: AuditRunId(originatingAuditRunId),
+  });
+  return {
+    kind: "processed",
+    eventType: "checkout.session.completed",
+    details: { kind: "rerun", newRunId },
   };
 }
 
@@ -476,5 +511,6 @@ export function defaultWebhookDeps(): WebhookDeps {
     },
     sendTrialWelcome: async (args) => sendTrialWelcome(args),
     sendSubscriptionActive: async (args) => sendSubscriptionActive(args),
+    fulfillRerun: async (args) => fulfillRerun(args, defaultFulfillRerunDeps()),
   };
 }

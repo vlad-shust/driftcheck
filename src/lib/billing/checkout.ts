@@ -102,3 +102,65 @@ export async function createCheckoutSession(
   }
   return { url: session.url, sessionId: session.id };
 }
+
+export interface CreateRerunCheckoutArgs {
+  /** Customer email — pre-fills the Stripe Checkout form. Re-fetched from the
+   *  originating audit_run owner server-side; never trusted from the client. */
+  email: string;
+  /** One-time price ID for a $12.99 audit re-run (env.STRIPE_PRICE_ID_RERUN). */
+  priceId: string;
+  /** Origin (`https://driftcheck.io`) used to build success/cancel URLs. */
+  origin: string;
+  /** The completed audit_run UUID the user is re-running. Carried through so
+   *  fulfillment can resolve workspace + audit and the cancel URL can return
+   *  the user to their results page. */
+  auditRunId: string;
+}
+
+/**
+ * Build a one-time ($12.99) Checkout Session for re-running a completed audit.
+ *
+ * Unlike the subscription path, this is `mode: "payment"` — Stripe collects a
+ * card and charges once. On success Stripe redirects to `rerun-success`, which
+ * verifies payment then spins a fresh audit_run. The `rerun:` reference +
+ * `kind: "rerun"` metadata let the webhook backstop and the success route both
+ * recognize this as a re-run (vs. the subscription checkout).
+ */
+export async function createRerunCheckoutSession(
+  args: CreateRerunCheckoutArgs,
+  deps: CreateCheckoutDeps = {},
+): Promise<CreateCheckoutResult> {
+  const stripe = deps.stripe ?? getStripe();
+
+  const taxEnabled = process.env["STRIPE_AUTOMATIC_TAX"] === "true";
+
+  const rerunMeta = { kind: "rerun", audit_run_id: args.auditRunId };
+
+  const params: Stripe.Checkout.SessionCreateParams = {
+    mode: "payment",
+    line_items: [{ price: args.priceId, quantity: 1 }],
+    customer_email: args.email,
+    client_reference_id: `rerun:${args.auditRunId}`,
+    // Metadata is read back by both the success route and the webhook
+    // backstop to route this session to rerun fulfillment. Mirror it onto the
+    // PaymentIntent so it's also visible on the charge in the dashboard.
+    metadata: rerunMeta,
+    payment_intent_data: { metadata: rerunMeta },
+    allow_promotion_codes: true,
+    ...(taxEnabled
+      ? {
+          automatic_tax: { enabled: true },
+          tax_id_collection: { enabled: true },
+          customer_update: { address: "auto", name: "auto" },
+        }
+      : {}),
+    success_url: `${args.origin}/api/billing/rerun-success?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${args.origin}/audits/${args.auditRunId}?rerun_canceled=1`,
+  };
+
+  const session = await stripe.checkout.sessions.create(params);
+  if (!session.url) {
+    throw new Error("Stripe Checkout returned no URL");
+  }
+  return { url: session.url, sessionId: session.id };
+}

@@ -411,6 +411,17 @@ html[data-theme] body { background: var(--dc-bg); }
   font-family: var(--dc-mono);
   letter-spacing: -0.005em;
 }
+/* Hairline divider between reassurance items — quieter than a bullet and
+   in keeping with the hairline-over-shadow design language. */
+.dc-cta-meta__sep {
+  display: inline-block;
+  width: 1px;
+  height: 0.9em;
+  background: currentColor;
+  opacity: 0.3;
+  margin: 0 0.85em -0.04em;
+  vertical-align: middle;
+}
 
 /* ledger */
 .dc-ledger {
@@ -3121,15 +3132,26 @@ html[data-theme] body { background: var(--dc-bg); }
   display: flex;
   flex-direction: column;
   position: relative;
+  transition: background-color 220ms ease;
 }
 .dc-pricing__tier:last-child { border-right: 0; }
+/* Quiet hover — the column warms toward the surface tone, inviting a read
+   without motion or shadow. The accent tier keeps its fixed fill. */
+.dc-pricing__tier:hover {
+  background: color-mix(in srgb, var(--dc-surface) 55%, transparent);
+}
 @media (max-width: 860px) {
   .dc-pricing__tier { border-right: 0; border-bottom: 1px solid var(--dc-hairline); }
   .dc-pricing__tier:last-child { border-bottom: 0; }
 }
-/* Recommended tier lifts off the paper bg with a surface fill + accent rule
-   along the top — no shadow, per the design system. */
-.dc-pricing__tier--accent { background: var(--dc-surface); }
+/* Recommended tier lifts off the paper bg with a surface fill, a faint accent
+   hairline ring, and an accent rule along the top — no shadow, per the design
+   system. The ring is a 1px inset border, not depth. */
+.dc-pricing__tier--accent,
+.dc-pricing__tier--accent:hover { background: var(--dc-surface); }
+.dc-pricing__tier--accent {
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dc-accent) 22%, transparent);
+}
 .dc-pricing__tier--accent::before {
   content: "";
   position: absolute;
@@ -3149,7 +3171,20 @@ html[data-theme] body { background: var(--dc-bg); }
 /* Recommended tier: same kicker slot as the others (so the tier names line up
    across columns) but in accent — the bordered badge used to sit taller and
    pushed "Monitor" down. */
-.dc-pricing__kicker--rec { color: var(--dc-accent); }
+.dc-pricing__kicker--rec {
+  color: var(--dc-accent);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+/* Small filled accent square marks the one tier we point at — a quiet
+   terminal-style cue, not a badge. */
+.dc-pricing__kicker--rec::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  background: var(--dc-accent);
+}
 .dc-pricing__badge {
   display: inline-block;
   font-family: var(--dc-mono);
@@ -3179,12 +3214,14 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-pricing__amount {
   font-family: var(--dc-mono);
-  font-size: 36px;
+  font-size: 40px;
   font-weight: 500;
   color: var(--dc-text);
   letter-spacing: -0.025em;
   line-height: 1.05;
 }
+/* The recommended price carries the accent — the eye lands here first. */
+.dc-pricing__tier--accent .dc-pricing__amount { color: var(--dc-accent); }
 .dc-pricing__cadence {
   font-family: var(--dc-mono);
   font-size: 13px;
@@ -3206,7 +3243,7 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-text);
 }
 .dc-pricing__features li {
-  padding: 10px 0;
+  padding: 13px 0;
   border-top: 1px solid var(--dc-hairline);
 }
 .dc-pricing__features li:first-child { border-top: 0; padding-top: 0; }

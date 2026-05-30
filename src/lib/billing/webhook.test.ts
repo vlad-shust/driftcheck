@@ -11,9 +11,9 @@ import {
 } from "./webhook";
 import type { BindWorkspaceDeps } from "./workspace-binding";
 import {
+  AuditRunId,
   UserId,
   WorkspaceId,
-  type AuditRunId,
 } from "@/lib/types/brand";
 
 const UID = UserId("aaaaaaaa-0000-0000-0000-000000000001");
@@ -46,6 +46,7 @@ interface DepsWithSpies {
     setPlan: ReturnType<typeof vi.fn>;
     sendTrialWelcome: ReturnType<typeof vi.fn>;
     sendSubscriptionActive: ReturnType<typeof vi.fn>;
+    fulfillRerun: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -83,6 +84,7 @@ function buildDeps(opts: {
   const setPlan = vi.fn(async () => undefined);
   const sendTrialWelcome = vi.fn(async () => undefined);
   const sendSubscriptionActive = vi.fn(async () => undefined);
+  const fulfillRerun = vi.fn(async () => ({ newRunId: AuditRunId("new-run") }));
   const deps: WebhookDeps = {
     tryClaimEvent: tryClaim,
     markEventProcessed: markProcessed,
@@ -92,6 +94,7 @@ function buildDeps(opts: {
     setWorkspacePlan: setPlan,
     sendTrialWelcome,
     sendSubscriptionActive,
+    fulfillRerun,
   };
   return {
     deps,
@@ -103,8 +106,29 @@ function buildDeps(opts: {
       setPlan,
       sendTrialWelcome,
       sendSubscriptionActive,
+      fulfillRerun,
     },
   };
+}
+
+function rerunCheckoutEvent(overrides: {
+  id?: string;
+  auditRunId?: string;
+} = {}): Stripe.Event {
+  const arid = overrides.auditRunId ?? "55555555-1234-4234-8234-555555555555";
+  return {
+    id: overrides.id ?? "evt_test_rerun_1",
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        id: "cs_test_rerun",
+        mode: "payment",
+        metadata: { kind: "rerun", audit_run_id: arid },
+        client_reference_id: `rerun:${arid}`,
+        // Deliberately NO `subscription` — the old path would 500 here.
+      },
+    },
+  } as unknown as Stripe.Event;
 }
 
 function checkoutCompletedEvent(overrides: {
