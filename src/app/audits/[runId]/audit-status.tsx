@@ -383,18 +383,21 @@ function SeverityDonut({
   const C = 2 * Math.PI * R;
   const GAP = present.length > 1 ? 0.012 : 0; // small gap between segments
 
-  let offsetFrac = 0;
-  const segments = present.map((s) => {
+  const segments = present.map((s, i) => {
     const frac = counts[s] / sum;
-    const seg = {
+    // Exclusive prefix sum of the preceding fractions → this segment's start
+    // angle. Computed inline (no render-scope mutation) so the React Compiler
+    // immutability rule is satisfied; present.length ≤ 4, so O(n²) is moot.
+    const offsetFrac = present
+      .slice(0, i)
+      .reduce((n, p) => n + counts[p] / sum, 0);
+    return {
       sev: s,
       // dash: visible arc length minus a gap
       len: Math.max(0, frac - GAP) * C,
       gapLen: C - Math.max(0, frac - GAP) * C,
       rotation: offsetFrac * 360,
     };
-    offsetFrac += frac;
-    return seg;
   });
 
   return (
@@ -670,6 +673,9 @@ function useStageProgress(phase: LoadPhase, createdAt: string | null): number {
 
   useEffect(() => {
     if (phase === "compiling") {
+      // Intentional: pin the stage to its phase-derived value. Not cascading —
+      // the effect re-runs only when `phase` changes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setStage(STAGES.length - 1);
       return;
     }
@@ -736,6 +742,9 @@ function useCountUp(target: number, durationMs = 900): number {
       typeof window !== "undefined" &&
       window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (reduce || target <= 0) {
+      // Intentional: snap straight to the target (no animation) for reduced
+      // motion or non-positive targets. Single set, not a cascade.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setVal(target);
       return;
     }
