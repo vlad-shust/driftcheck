@@ -162,6 +162,13 @@ export function AuditStatus({
     };
   }, [runId]);
 
+  // Free-audit gate: this Stripe account already used its one free live audit.
+  // Don't re-display the prior (paid-value) report — show a paywall with the
+  // two paid paths instead, so a second free scan is never implied.
+  if (rerunNotice === "free_used") {
+    return <FreeUsedGate runId={runId} />;
+  }
+
   return (
     <>
       {rerunNotice && !dismissed ? (
@@ -172,6 +179,52 @@ export function AuditStatus({
       ) : null}
       <StatusView state={state} runId={runId} />
     </>
+  );
+}
+
+// Paywall shown when a returning founder re-submits the free audit for an
+// account that already used its free live run. Deliberately renders NO findings
+// and NO PDF download — those are the value the paid re-run regenerates.
+function FreeUsedGate({ runId }: { runId: string }): React.ReactNode {
+  return (
+    <div className="dc-rpt">
+      <p className="dc-rpt__eyebrow">Free audit already used</p>
+      <h1 className="dc-rpt__headline">
+        You&rsquo;ve already run your one free live audit.
+      </h1>
+      <p className="dc-rpt__lede">
+        We keep one free live audit per Stripe account. To see a fresh 90-day
+        scan, re-run this report for ${AUDIT_PRICE_USD.toFixed(2)} — or start
+        continuous monitoring and we&rsquo;ll re-check automatically and ping you
+        the moment something drifts.
+      </p>
+      <div className="dc-rpt__cta">
+        <div className="dc-rpt__cta-actions">
+          <form action={createRerunCheckoutAction} className="dc-rpt__cta-form">
+            <input type="hidden" name="auditRunId" value={runId} />
+            <button type="submit" className="dc-btn">
+              Re-run this audit — ${AUDIT_PRICE_USD.toFixed(2)}
+              <span className="dc-btn__arrow" aria-hidden>
+                →
+              </span>
+            </button>
+          </form>
+          <Link
+            href={`/upgrade?audit_run=${runId}`}
+            className="dc-btn dc-btn--ghost"
+          >
+            Start nightly monitoring — ${MONITOR_PRICE_USD}/mo
+            <span className="dc-btn__arrow" aria-hidden>
+              →
+            </span>
+          </Link>
+        </div>
+        <p className="dc-rpt__cta-foot">
+          Monitoring includes a {MONITOR_TRIAL_DAYS}-day free trial — cancel
+          anytime.
+        </p>
+      </div>
+    </div>
   );
 }
 
