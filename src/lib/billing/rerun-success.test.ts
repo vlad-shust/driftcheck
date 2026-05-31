@@ -47,6 +47,7 @@ describe("processRerunSuccess", () => {
     expect(fulfill).toHaveBeenCalledWith({
       sessionId: "cs_test_1",
       originatingAuditRunId: VALID,
+      collectedEmail: null,
     });
   });
 

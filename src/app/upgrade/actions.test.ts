@@ -168,21 +168,13 @@ describe("createRerunCheckoutAction — $12.99 re-run gate", () => {
     await expect(
       createRerunCheckoutAction(fd({})),
     ).rejects.toMatchObject({ path: "/?from=rerun&reason=no_audit" });
-    expect(mockGetOwner).not.toHaveBeenCalled();
-    expect(mockCreateRerunCheckout).not.toHaveBeenCalled();
-  });
-
-  it("redirects home with reason=invalid_audit when the audit_run is unknown", async () => {
-    mockGetOwner.mockResolvedValueOnce(null);
-    await expect(
-      createRerunCheckoutAction(fd({ auditRunId: VALID_UUID })),
-    ).rejects.toMatchObject({ path: "/?from=rerun&reason=invalid_audit" });
+    expect(mockLoadContext).not.toHaveBeenCalled();
     expect(mockCreateRerunCheckout).not.toHaveBeenCalled();
   });
 
   it("refuses checkout (no_key) when loadContext throws — no charge", async () => {
-    mockGetOwner.mockResolvedValueOnce("owner@example.com");
-    mockLoadContext.mockRejectedValueOnce(new Error("no encrypted key"));
+    // loadContext throws for both a missing run and a missing stored key.
+    mockLoadContext.mockRejectedValueOnce(new Error("not found / no key"));
     await expect(
       createRerunCheckoutAction(fd({ auditRunId: VALID_UUID })),
     ).rejects.toMatchObject({
@@ -191,9 +183,30 @@ describe("createRerunCheckoutAction — $12.99 re-run gate", () => {
     expect(mockCreateRerunCheckout).not.toHaveBeenCalled();
   });
 
-  it("uses the DB owner email — not the form email — when creating the session", async () => {
-    mockGetOwner.mockResolvedValueOnce("Owner@Example.com");
+  it("proceeds without a prefill email when the audit has none (Stripe collects it)", async () => {
+    // Email is required at intake, so this is the legacy/edge path: an audit
+    // with no stored owner email still gets a checkout — Stripe collects the
+    // address at payment and fulfillment binds it back.
     mockLoadContext.mockResolvedValueOnce({ workspaceId: "ws", auditId: "a" });
+    mockGetOwner.mockResolvedValueOnce(null);
+    mockCreateRerunCheckout.mockResolvedValueOnce({
+      url: "https://checkout.stripe.com/c/rerun_anon",
+      sessionId: "cs_rerun_anon",
+    });
+    await expect(
+      createRerunCheckoutAction(fd({ auditRunId: VALID_UUID })),
+    ).rejects.toMatchObject({ path: "https://checkout.stripe.com/c/rerun_anon" });
+    expect(mockCreateRerunCheckout).toHaveBeenCalledTimes(1);
+    // No email passed → Stripe Checkout shows its own email field.
+    const arg = mockCreateRerunCheckout.mock.calls[0]?.[0] as {
+      email?: string;
+    };
+    expect(arg.email).toBeUndefined();
+  });
+
+  it("uses the DB owner email — not the form email — when creating the session", async () => {
+    mockLoadContext.mockResolvedValueOnce({ workspaceId: "ws", auditId: "a" });
+    mockGetOwner.mockResolvedValueOnce("Owner@Example.com");
     mockCreateRerunCheckout.mockResolvedValueOnce({
       url: "https://checkout.stripe.com/c/rerun_xyz",
       sessionId: "cs_rerun_xyz",
@@ -212,8 +225,8 @@ describe("createRerunCheckoutAction — $12.99 re-run gate", () => {
   });
 
   it("bounces to the run page with rerun_error=checkout_failed when Stripe fails", async () => {
-    mockGetOwner.mockResolvedValueOnce("owner@example.com");
     mockLoadContext.mockResolvedValueOnce({ workspaceId: "ws", auditId: "a" });
+    mockGetOwner.mockResolvedValueOnce("owner@example.com");
     mockCreateRerunCheckout.mockRejectedValueOnce(new Error("stripe 500"));
 
     await expect(

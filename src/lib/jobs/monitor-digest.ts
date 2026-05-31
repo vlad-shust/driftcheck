@@ -53,7 +53,8 @@ export interface DigestFinding {
 export interface DigestContext {
   workspaceId: WorkspaceId;
   monitorJobId: string;
-  /** Null only for an anonymous workspace — digests skip rather than send. */
+  /** Null only for a legacy anonymous workspace — digests skip rather than
+   *  send. (Email is now required at intake.) */
   recipientEmail: string | null;
   scanAt: Date;
   stripeAccountIdLast4: string;

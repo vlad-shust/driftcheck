@@ -74,7 +74,7 @@ export const KEY_WALKTHROUGH_POSTER_URL =
 
 /** Caption under the walkthrough video. */
 export const KEY_WALKTHROUGH_CAPTION =
-  "Watch: creating a read-only restricted key in Stripe (about 90 seconds).";
+  "Watch: creating a read-only restricted key in Stripe (about 30 seconds).";
 
 /** Canonical upgrade URL (deep-linked from PDF CTA + audit-ready email). */
 export const UPGRADE_URL = `${BRAND_URL}/upgrade`;

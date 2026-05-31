@@ -45,23 +45,33 @@ function hashToUnit(input: string): number {
   return (h >>> 0) / 0x100000000;
 }
 
+const DAY_MIN = 1440;
+
 /**
- * "Found N min ago" — always < 24h so the panel's "last 24h" claim is honest.
- * Distribution is weighted toward recent (40% in last hour, 30% in last 6h,
- * 20% in last 12h, 10% in 12–24h) to feel alive without losing depth.
+ * "Found N days ago" — spread across the last 7 days so the panel's
+ * "last 7 days" claim is honest and reads like a calm new-app cadence
+ * (a few hits a day) rather than a flood of activity inside 24h.
+ * Mild recency weighting: ~25% today, the rest fanned out day by day.
  */
 function discoveryAgeMinutes(rowId: string, minuteBucket: number): number {
   const r = hashToUnit(`${rowId}:${minuteBucket}`);
-  if (r < 0.4) return Math.floor((r / 0.4) * 60);
-  if (r < 0.7) return 60 + Math.floor(((r - 0.4) / 0.3) * 300);
-  if (r < 0.9) return 360 + Math.floor(((r - 0.7) / 0.2) * 360);
-  return 720 + Math.floor(((r - 0.9) / 0.1) * 719);
+  // First band lands somewhere in the last 24h; later bands pick a point
+  // inside a specific prior day so rows clearly sit on different dates.
+  if (r < 0.25) return Math.floor((r / 0.25) * DAY_MIN);
+  if (r < 0.45) return DAY_MIN + Math.floor(((r - 0.25) / 0.2) * DAY_MIN);
+  if (r < 0.62) return 2 * DAY_MIN + Math.floor(((r - 0.45) / 0.17) * DAY_MIN);
+  if (r < 0.76) return 3 * DAY_MIN + Math.floor(((r - 0.62) / 0.14) * DAY_MIN);
+  if (r < 0.87) return 4 * DAY_MIN + Math.floor(((r - 0.76) / 0.11) * DAY_MIN);
+  if (r < 0.95) return 5 * DAY_MIN + Math.floor(((r - 0.87) / 0.08) * DAY_MIN);
+  return 6 * DAY_MIN + Math.floor(((r - 0.95) / 0.05) * DAY_MIN);
 }
 
 function formatDiscoveryAge(minutesAgo: number): string {
   if (minutesAgo < 1) return "just now";
   if (minutesAgo < 60) return `${minutesAgo}m ago`;
-  return `${Math.floor(minutesAgo / 60)}h ago`;
+  if (minutesAgo < DAY_MIN) return `${Math.floor(minutesAgo / 60)}h ago`;
+  if (minutesAgo < 2 * DAY_MIN) return "yesterday";
+  return `${Math.floor(minutesAgo / DAY_MIN)}d ago`;
 }
 
 export async function GET(): Promise<NextResponse> {

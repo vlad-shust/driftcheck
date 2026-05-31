@@ -58,3 +58,5 @@ next-env.d.ts
 .idea/
 .vscode/
 .gstack/
+
+*.bak

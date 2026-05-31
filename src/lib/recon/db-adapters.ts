@@ -39,7 +39,8 @@ export async function loadAuditRunForPdf(auditRunId: AuditRunId): Promise<{
   workspaceDisplayName: string | null;
   /**
    * Owner-user email — threaded into the PDF CTA upgrade URL (Spec 7). Null
-   * for anonymous (download-only) audits; the CTA falls back to bare /upgrade.
+   * only for legacy anonymous rows (email is now required at intake); the CTA
+   * falls back to bare /upgrade.
    */
   ownerEmail: string | null;
   stripeAccountIdLast4: string;

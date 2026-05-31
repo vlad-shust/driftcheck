@@ -15,6 +15,7 @@ function makeDeps(overrides: Partial<FulfillRerunDeps> = {}): {
   deps: FulfillRerunDeps;
   resolveContext: ReturnType<typeof vi.fn>;
   insertRerunRun: ReturnType<typeof vi.fn>;
+  bindOwnerEmailIfMissing: ReturnType<typeof vi.fn>;
   fireAuditRequested: ReturnType<typeof vi.fn>;
 } {
   const resolveContext = vi.fn().mockResolvedValue({
@@ -22,14 +23,22 @@ function makeDeps(overrides: Partial<FulfillRerunDeps> = {}): {
     auditId: AuditId("audit-1"),
   });
   const insertRerunRun = vi.fn().mockResolvedValue(true);
+  const bindOwnerEmailIfMissing = vi.fn().mockResolvedValue(undefined);
   const fireAuditRequested = vi.fn().mockResolvedValue(undefined);
   const deps: FulfillRerunDeps = {
     resolveContext,
     insertRerunRun,
+    bindOwnerEmailIfMissing,
     fireAuditRequested,
     ...overrides,
   };
-  return { deps, resolveContext, insertRerunRun, fireAuditRequested };
+  return {
+    deps,
+    resolveContext,
+    insertRerunRun,
+    bindOwnerEmailIfMissing,
+    fireAuditRequested,
+  };
 }
 
 describe("fulfillRerun", () => {
@@ -51,6 +60,31 @@ describe("fulfillRerun", () => {
       auditRunId: expectedId,
       sessionId: SESSION,
     });
+  });
+
+  it("binds the Stripe-collected email onto the owner before firing", async () => {
+    const { deps, bindOwnerEmailIfMissing } = makeDeps();
+    await fulfillRerun(
+      {
+        sessionId: SESSION,
+        originatingAuditRunId: ORIGINATING,
+        collectedEmail: "buyer@acme.io",
+      },
+      deps,
+    );
+    expect(bindOwnerEmailIfMissing).toHaveBeenCalledWith(
+      WorkspaceId("ws-1"),
+      "buyer@acme.io",
+    );
+  });
+
+  it("skips the email bind when Stripe collected none", async () => {
+    const { deps, bindOwnerEmailIfMissing } = makeDeps();
+    await fulfillRerun(
+      { sessionId: SESSION, originatingAuditRunId: ORIGINATING },
+      deps,
+    );
+    expect(bindOwnerEmailIfMissing).not.toHaveBeenCalled();
   });
 
   it("reports created=false when the row already exists but still fires", async () => {

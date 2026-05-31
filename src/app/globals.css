@@ -400,6 +400,43 @@ html[data-theme] body { background: var(--dc-bg); }
   opacity: 1;
 }
 .dc-btn--block { width: 100%; justify-content: center; padding: 16px 20px; }
+
+/* Notice banner — warm paper card with a hairline, firebrick variant for
+   alerts. Used by the audit-results re-run notices and the /upgrade page. */
+/* Re-run / free-audit-gate notice banner on the report page. Distinct from
+   the legacy `.dc-notice` (further down — sandbox + page banners): this is a
+   centered, dismissible box. Kept under its own name so the two don't collide
+   in the cascade. */
+.dc-rpt__notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin: 16px auto;
+  max-width: 760px;
+  padding: 14px 16px;
+  background: color-mix(in srgb, var(--dc-accent) 6%, var(--dc-bg));
+  border: 1px solid color-mix(in srgb, var(--dc-accent) 35%, transparent);
+  border-radius: 3px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--dc-text);
+}
+.dc-rpt__notice--alert {
+  background: color-mix(in srgb, var(--dc-critical) 6%, var(--dc-bg));
+  border-color: color-mix(in srgb, var(--dc-critical) 35%, transparent);
+}
+.dc-rpt__notice__close {
+  margin-left: auto;
+  flex: none;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--dc-muted);
+  padding: 0 2px;
+}
+.dc-rpt__notice__close:hover { color: var(--dc-text); }
 /* Trailing arrow as its own element so it doesn't crowd the label. Inside
    `.dc-btn` the flex `gap` already spaces it; non-flex buttons get an explicit
    margin. Slightly lighter weight than the label for a calmer arrow. */
@@ -706,27 +743,29 @@ html[data-theme] body { background: var(--dc-bg); }
    Replaces the middle-dot `·` character anywhere we want a separator.
    Scales with surrounding text-size via em units so the same rule works
    for 10px mono eyebrows and 22px wordmarks. */
+/* Inline separator — a thin vertical hairline rather than a bullet, matching
+   the hairline-over-shadow design language. */
 .dc-dot {
   display: inline-block;
-  width: 0.5em;
-  height: 0.5em;
-  border-radius: 50%;
+  width: 1px;
+  height: 0.92em;
   background: currentColor;
   vertical-align: middle;
-  margin: 0 0.75em -0.06em;
-  opacity: 0.55;
+  margin: 0 0.7em -0.04em;
+  opacity: 0.3;
 }
-.dc-doc-meta .dc-dot, .dc-foot .dc-dot { opacity: 0.7; }
+.dc-doc-meta .dc-dot, .dc-foot .dc-dot { opacity: 0.4; }
 
 /* doc-meta separator — middle-dot character, properly sized + spaced */
 .dc-doc-meta__sep::before {
-  content: "·";
+  content: "";
   display: inline-block;
-  font-size: 14px;
-  line-height: 1;
+  width: 1px;
+  height: 0.85em;
+  background: currentColor;
   margin: 0 14px;
-  opacity: 0.55;
-  vertical-align: 1px;
+  opacity: 0.4;
+  vertical-align: middle;
 }
 @media (max-width: 640px) {
   .dc-doc-meta__sep::before { margin: 0 10px; }
@@ -1198,6 +1237,7 @@ html[data-theme] body { background: var(--dc-bg); }
   display: block;
   font-family: var(--dc-mono);
   font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--dc-muted);
@@ -1209,6 +1249,8 @@ html[data-theme] body { background: var(--dc-bg); }
   letter-spacing: 0.08em;
 }
 .dc-field__opt::before { content: "· "; }
+/* "required" reads as a real constraint, not a muted aside like "optional". */
+.dc-field__opt--req { color: var(--dc-accent); }
 .dc-input {
   display: block;
   width: 100%;
@@ -1484,6 +1526,7 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-keytrust__k {
   font-family: var(--dc-mono);
   font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--dc-accent);
@@ -1526,19 +1569,43 @@ html[data-theme] body { background: var(--dc-bg); }
   user-select: none;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  opacity: 0.85;
+  transition: opacity 150ms ease;
 }
+.dc-keyhelp__summary:hover { opacity: 1; }
 .dc-keyhelp__summary::-webkit-details-marker { display: none; }
 .dc-keyhelp__summary::before { content: "+"; font-family: var(--dc-mono); }
 .dc-keyhelp[open] .dc-keyhelp__summary::before { content: "–"; }
+/* Hairline-separated steps with numbered markers, same quiet row rhythm as
+   the pricing feature lists. */
 .dc-keyhelp__steps {
-  margin: 14px 0 0;
-  padding-left: 20px;
-  font-size: 13px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: kstep;
+  font-size: 13.5px;
   line-height: 1.6;
   color: var(--dc-muted);
 }
-.dc-keyhelp__steps li { margin: 0 0 8px; }
+.dc-keyhelp__steps li {
+  margin: 0;
+  padding: 12px 0 12px 26px;
+  border-top: 1px solid var(--dc-hairline);
+  counter-increment: kstep;
+  position: relative;
+}
+.dc-keyhelp__steps li::before {
+  content: counter(kstep) ".";
+  position: absolute;
+  left: 0;
+  font-family: var(--dc-mono);
+  color: var(--dc-accent);
+}
+.dc-keyhelp__steps li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
 .dc-keyhelp__link {
   color: var(--dc-accent);
   border-bottom: 1px solid var(--dc-accent);
@@ -2383,16 +2450,53 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 
 /* CTA row */
-.dc-rpt__cta-row {
-  display: flex;
-  gap: 16px;
-  align-items: center;
-  flex-wrap: wrap;
+.dc-rpt__cta {
   margin-top: 40px;
   padding-top: 28px;
   border-top: 1px solid var(--dc-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
 }
+.dc-rpt__cta-actions {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+/* The form wrapper shouldn't introduce its own box in the flex row — let the
+   button participate directly so it aligns with the siblings. */
+.dc-rpt__cta-form { display: contents; }
 .dc-rpt__cta-meta {
+  font-family: var(--dc-mono);
+  font-size: 12px;
+  color: var(--dc-muted);
+  letter-spacing: 0.02em;
+}
+/* Tertiary action — a quiet underlined text link, not a third boxed button,
+   so the primary download + monitor upsell keep the visual weight. */
+.dc-page .dc-rpt__cta-link {
+  font-family: var(--dc-sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--dc-muted);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--dc-hairline);
+  transition: color 150ms ease-out, border-color 150ms ease-out;
+}
+.dc-page .dc-rpt__cta-link:hover,
+.dc-page .dc-rpt__cta-link:focus-visible {
+  color: var(--dc-accent);
+  border-bottom-color: var(--dc-accent);
+}
+.dc-rpt__cta-foot {
+  margin: 0;
   font-family: var(--dc-mono);
   font-size: 12px;
   color: var(--dc-muted);
@@ -2680,6 +2784,7 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-det__link {
   display: grid;
+  cursor: pointer;
   grid-template-rows: auto auto 1fr auto auto;
   gap: 10px;
   padding: 26px 24px 24px;
@@ -2793,6 +2898,7 @@ html[data-theme] body { background: var(--dc-bg); }
 @media (max-width: 520px) { .dc-toc { grid-template-columns: 1fr; } }
 .dc-toc__item {
   display: flex;
+  cursor: pointer;
   gap: 16px;
   padding: 16px 18px;
   border-right: 1px solid var(--dc-hairline);
@@ -3126,13 +3232,23 @@ html[data-theme] body { background: var(--dc-bg); }
 @media (max-width: 860px) {
   .dc-pricing__grid { grid-template-columns: 1fr; }
 }
+/* Each tier is a whole-card link to the intake — no inner button. Hover warms
+   the column; keyboard focus rings the whole card. */
 .dc-pricing__tier {
   padding: 40px 32px;
   border-right: 1px solid var(--dc-hairline);
   display: flex;
   flex-direction: column;
   position: relative;
+  cursor: pointer;
+  color: inherit;
+  text-decoration: none;
   transition: background-color 220ms ease;
+}
+.dc-pricing__tier:focus-visible {
+  outline: none;
+  background: color-mix(in srgb, var(--dc-surface) 55%, transparent);
+  box-shadow: inset 0 0 0 2px var(--dc-accent);
 }
 .dc-pricing__tier:last-child { border-right: 0; }
 /* Quiet hover — the column warms toward the surface tone, inviting a read
@@ -3219,6 +3335,9 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-text);
   letter-spacing: -0.025em;
   line-height: 1.05;
+  /* Optically align the "$" ink with the column's left text edge — the mono
+     glyph carries left side-bearing the sans labels above/below don't. */
+  margin-left: -0.07em;
 }
 /* The recommended price carries the accent — the eye lands here first. */
 .dc-pricing__tier--accent .dc-pricing__amount { color: var(--dc-accent); }
@@ -3248,7 +3367,7 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-pricing__features li:first-child { border-top: 0; padding-top: 0; }
 .dc-pricing__foot {
-  margin-top: 36px;
+  margin-top: 56px;
   display: flex;
   align-items: center;
   gap: 24px;
@@ -3259,7 +3378,7 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-muted);
   line-height: 1.5;
   margin: 0;
-  max-width: 56ch;
+  max-width: none;
   font-family: var(--dc-mono);
   letter-spacing: -0.005em;
 }

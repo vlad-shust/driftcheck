@@ -149,35 +149,10 @@ export async function createRerunCheckoutAction(
     redirect(`/?from=rerun&reason=no_audit`);
   }
 
-  let ownerEmail: string | null;
-  try {
-    ownerEmail = await getAuditRunOwnerEmail(AuditRunId(auditRunId));
-  } catch (err) {
-    // eslint-disable-next-line no-console
-    console.error(
-      "[rerun] audit_run owner lookup failed",
-      loggerSafe({
-        auditRunId,
-        message: scrubString(err instanceof Error ? err.message : String(err)),
-      }),
-    );
-    redirect(`/?from=rerun&reason=invalid_audit`);
-  }
-
-  if (!ownerEmail) {
-    // eslint-disable-next-line no-console
-    console.warn("[rerun] audit_run id not found", loggerSafe({ auditRunId }));
-    redirect(`/?from=rerun&reason=invalid_audit`);
-  }
-
-  const email = ownerEmail.toLowerCase();
-  if (!isValidEmail(email)) {
-    redirect(`/audits/${auditRunId}?rerun_error=invalid_email`);
-  }
-
   // Pre-flight: a re-run needs the workspace's stored encrypted Stripe key.
-  // loadContext throws when it's missing — refuse BEFORE charging so we never
-  // take $12.99 for a run the pipeline can't execute.
+  // loadContext throws when the run doesn't exist OR the key is missing —
+  // refuse BEFORE charging so we never take $12.99 for a run the pipeline
+  // can't execute. Runs first so existence is confirmed before the email check.
   try {
     await loadContext(AuditRunId(auditRunId));
   } catch (err) {
@@ -192,6 +167,30 @@ export async function createRerunCheckoutAction(
     redirect(`/audits/${auditRunId}?rerun_error=no_key`);
   }
 
+  // Prefill the checkout email from the audit owner WHEN we have one. Legacy
+  // audits (from before email was required at intake) may have none — that's
+  // fine: Stripe collects an email at payment and we bind it back to the owner
+  // during fulfillment, so the fresh PDF still gets delivered. A lookup failure
+  // is non-fatal — proceed without a prefill rather than block the sale.
+  let ownerEmail: string | null = null;
+  try {
+    ownerEmail = await getAuditRunOwnerEmail(AuditRunId(auditRunId));
+  } catch (err) {
+    // eslint-disable-next-line no-console
+    console.warn(
+      "[rerun] owner email lookup failed — proceeding without prefill",
+      loggerSafe({
+        auditRunId,
+        message: scrubString(err instanceof Error ? err.message : String(err)),
+      }),
+    );
+  }
+  // Only prefill a well-formed address; otherwise let Stripe collect a fresh one.
+  const email =
+    ownerEmail && isValidEmail(ownerEmail.toLowerCase())
+      ? ownerEmail.toLowerCase()
+      : null;
+
   const origin = await getOrigin();
   const priceId = env.STRIPE_PRICE_ID_RERUN;
   if (!priceId) {
@@ -201,7 +200,7 @@ export async function createRerunCheckoutAction(
   let url: string;
   try {
     const result = await createRerunCheckoutSession({
-      email,
+      ...(email ? { email } : {}),
       priceId,
       origin,
       auditRunId,

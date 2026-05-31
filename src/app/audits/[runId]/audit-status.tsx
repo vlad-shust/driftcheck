@@ -50,6 +50,8 @@ interface RunSnapshot {
   totalLeakageCents: number;
   hasPdf: boolean;
   pdfDownloadUrl: string | null;
+  /** Whether the $12.99 re-run checkout is configured on this environment. */
+  rerunAvailable: boolean;
   emailedToUserAt: string | null;
   report: ReportBlock | null;
   partialErrors: string[] | null;
@@ -82,8 +84,19 @@ const SEVERITY_LABEL: Record<Severity, string> = {
   low: "Low",
 };
 
-export function AuditStatus({ runId }: { runId: string }): React.ReactNode {
+export function AuditStatus({
+  runId,
+  rerunNotice,
+}: {
+  runId: string;
+  /** Set when the user was bounced back from the $12.99 re-run checkout
+   *  ("no_key", "checkout_failed", "billing_unconfigured", "invalid_email",
+   *  or "canceled"), or routed here from the intake form's free-audit gate
+   *  ("free_used"). Rendered as a banner above the report. */
+  rerunNotice?: string | undefined;
+}): React.ReactNode {
   const [state, setState] = useState<FetchState>({ kind: "loading" });
+  const [dismissed, setDismissed] = useState(false);
   const stateRef = useRef(state);
 
   useEffect(() => {
@@ -149,7 +162,74 @@ export function AuditStatus({ runId }: { runId: string }): React.ReactNode {
     };
   }, [runId]);
 
-  return <StatusView state={state} runId={runId} />;
+  return (
+    <>
+      {rerunNotice && !dismissed ? (
+        <RerunNotice
+          code={rerunNotice}
+          onDismiss={() => setDismissed(true)}
+        />
+      ) : null}
+      <StatusView state={state} runId={runId} />
+    </>
+  );
+}
+
+const RERUN_NOTICE_COPY: Record<
+  string,
+  { tone: "info" | "alert"; text: string }
+> = {
+  no_key: {
+    tone: "alert",
+    text: "We no longer have a Stripe key on file for this audit, so it can't be re-run. Start a fresh audit from the homepage.",
+  },
+  billing_unconfigured: {
+    tone: "alert",
+    text: "Re-run billing isn't configured on this environment yet. Email support@driftcheck.io and we'll sort it out.",
+  },
+  checkout_failed: {
+    tone: "alert",
+    text: "We couldn't reach Stripe to start the re-run. Try again, or email support@driftcheck.io if it keeps happening.",
+  },
+  invalid_email: {
+    tone: "alert",
+    text: "The email on this audit looks malformed, so we can't start the re-run. Email support@driftcheck.io and we'll fix it.",
+  },
+  canceled: {
+    tone: "info",
+    text: "Re-run checkout canceled — nothing was charged.",
+  },
+  free_used: {
+    tone: "info",
+    text: "This Stripe account already used its one free live audit. Re-run this report for $12.99, or start continuous monitoring — both below.",
+  },
+};
+
+function RerunNotice({
+  code,
+  onDismiss,
+}: {
+  code: string;
+  onDismiss: () => void;
+}): React.ReactNode {
+  const copy = RERUN_NOTICE_COPY[code];
+  if (!copy) return null;
+  return (
+    <div
+      role={copy.tone === "alert" ? "alert" : "status"}
+      className={`dc-rpt__notice${copy.tone === "alert" ? " dc-rpt__notice--alert" : ""}`}
+    >
+      <span>{copy.text}</span>
+      <button
+        type="button"
+        className="dc-rpt__notice__close"
+        aria-label="Dismiss"
+        onClick={onDismiss}
+      >
+        ×
+      </button>
+    </div>
+  );
 }
 
 function shortRunId(runId: string): string {
@@ -219,14 +299,16 @@ function StatusView({
           {snapshot.errorMessage ??
             "An unexpected error stopped the audit. We were notified."}
         </p>
-        <div className="dc-rpt__cta-row">
-          <Link href="/" className="dc-btn">
-            Try again
-            <span className="dc-btn__arrow" aria-hidden>
-              →
-            </span>
-          </Link>
-          <span className="dc-rpt__cta-meta">No charge. Free audit.</span>
+        <div className="dc-rpt__cta">
+          <div className="dc-rpt__cta-actions">
+            <Link href="/" className="dc-btn">
+              Try again
+              <span className="dc-btn__arrow" aria-hidden>
+                →
+              </span>
+            </Link>
+          </div>
+          <p className="dc-rpt__cta-foot">No charge. Free audit.</p>
         </div>
       </section>
     );
@@ -556,12 +638,12 @@ function ReportCtaRow({
   runId: string;
 }): React.ReactNode {
   return (
-    <div className="dc-rpt__cta-row">
-      {snapshot.hasPdf ? (
-        <>
-          {/* Link to the redirect route, not a pre-minted signed URL: it
-              re-mints on every click, so the download never expires even if
-              this page has been open a while. */}
+    <div className="dc-rpt__cta">
+      <div className="dc-rpt__cta-actions">
+        {snapshot.hasPdf ? (
+          // Link to the redirect route, not a pre-minted signed URL: it
+          // re-mints on every click, so the download never expires even if
+          // this page has been open a while.
           <a
             href={`/api/audit-runs/${runId}/pdf`}
             target="_blank"
@@ -573,36 +655,39 @@ function ReportCtaRow({
               →
             </span>
           </a>
-          {snapshot.emailedToUserAt !== null ? (
-            <span className="dc-rpt__cta-meta">Also sent to your inbox</span>
-          ) : null}
-        </>
-      ) : (
-        <span className="dc-rpt__cta-meta">
-          <span aria-hidden className="dc-spinner" /> Rendering your PDF…
-        </span>
-      )}
-      {snapshot.status === "completed" ? (
-        <form action={createRerunCheckoutAction} className="dc-rpt__cta-form">
-          <input type="hidden" name="auditRunId" value={runId} />
-          <button type="submit" className="dc-btn dc-btn--ghost">
-            Re-run this audit — ${AUDIT_PRICE_USD.toFixed(2)}
-            <span className="dc-btn__arrow" aria-hidden>
-              →
-            </span>
-          </button>
-        </form>
-      ) : null}
-      <Link
-        href={`/upgrade?audit_run=${runId}`}
-        className="dc-btn dc-btn--ghost"
-      >
-        Monitor nightly — ${MONITOR_PRICE_USD}/mo, {MONITOR_TRIAL_DAYS}-day free
-        trial
-        <span className="dc-btn__arrow" aria-hidden>
-          →
-        </span>
-      </Link>
+        ) : (
+          <span className="dc-rpt__cta-meta">
+            <span aria-hidden className="dc-spinner" /> Rendering your PDF…
+          </span>
+        )}
+        <Link
+          href={`/upgrade?audit_run=${runId}`}
+          className="dc-btn dc-btn--ghost"
+        >
+          Start nightly monitoring — ${MONITOR_PRICE_USD}/mo
+          <span className="dc-btn__arrow" aria-hidden>
+            →
+          </span>
+        </Link>
+        {snapshot.status === "completed" && snapshot.rerunAvailable ? (
+          <form action={createRerunCheckoutAction} className="dc-rpt__cta-form">
+            <input type="hidden" name="auditRunId" value={runId} />
+            <button type="submit" className="dc-rpt__cta-link">
+              Re-run this audit — ${AUDIT_PRICE_USD.toFixed(2)}
+              <span className="dc-btn__arrow" aria-hidden>
+                →
+              </span>
+            </button>
+          </form>
+        ) : null}
+      </div>
+      <p className="dc-rpt__cta-foot">
+        {snapshot.emailedToUserAt !== null
+          ? "Also sent to your inbox. "
+          : ""}
+        Monitoring includes a {MONITOR_TRIAL_DAYS}-day free trial — cancel
+        anytime.
+      </p>
     </div>
   );
 }

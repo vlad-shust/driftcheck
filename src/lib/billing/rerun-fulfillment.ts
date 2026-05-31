@@ -13,9 +13,10 @@
 // fan-out. The downstream pipeline is itself idempotent (markRunning CAS,
 // findings onConflictDoNothing), so at worst a duplicate call is a no-op.
 
+import { and, eq, isNull, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb } from "@/lib/db/client";
-import { auditRuns } from "@/lib/db/schema";
+import { auditRuns, users } from "@/lib/db/schema";
 import { loadContext } from "@/lib/recon/db-adapters";
 import { inngest } from "@/lib/jobs/inngest-client";
 import { AuditId, AuditRunId, WorkspaceId } from "@/lib/types/brand";
@@ -53,6 +54,11 @@ export interface FulfillRerunArgs {
   sessionId: string;
   /** The completed audit_run the user paid to re-run. */
   originatingAuditRunId: AuditRunId;
+  /** Email Stripe collected at payment. When a legacy originating audit has no
+   *  owner email (email is now required at intake), we bind this onto the owner
+   *  so the fresh PDF gets delivered. Null when Stripe captured none (shouldn't
+   *  happen). */
+  collectedEmail?: string | null;
 }
 
 export interface FulfillRerunResult {
@@ -71,6 +77,13 @@ export interface FulfillRerunDeps {
   /** Insert the fresh rerun row. Returns true when newly inserted, false when
    *  the deterministic id already existed. */
   insertRerunRun: (newRunId: AuditRunId, auditId: AuditId) => Promise<boolean>;
+  /** Fill the workspace owner's email ONLY when it's currently blank — so a
+   *  paid re-run of an anonymous audit can still email the PDF. Never
+   *  overwrites an existing address. Best-effort: must not throw. */
+  bindOwnerEmailIfMissing: (
+    workspaceId: WorkspaceId,
+    email: string,
+  ) => Promise<void>;
   /** Fire the recon→pdf→email pipeline for the new run. */
   fireAuditRequested: (args: {
     workspaceId: WorkspaceId;
@@ -90,6 +103,13 @@ export async function fulfillRerun(
 
   const newRunId = AuditRunId(deriveRerunAuditRunId(args.sessionId));
   const created = await deps.insertRerunRun(newRunId, auditId);
+
+  // Bind the Stripe-collected email onto the owner if it was blank, BEFORE
+  // firing — so the pipeline's email step has a recipient for the fresh PDF.
+  // No-op when the owner already had an email (never overwrites).
+  if (args.collectedEmail) {
+    await deps.bindOwnerEmailIfMissing(workspaceId, args.collectedEmail);
+  }
 
   // Always fire — the Inngest event id makes a second send a no-op, and the
   // pipeline is idempotent. Firing even when created=false closes the gap
@@ -128,6 +148,41 @@ export function defaultFulfillRerunDeps(): FulfillRerunDeps {
         .returning({ id: auditRuns.id });
       return rows.length > 0;
     },
+    bindOwnerEmailIfMissing: async (workspaceId, email) => {
+      const normalized = email.trim().toLowerCase();
+      if (!normalized) return;
+      try {
+        const db = getDb();
+        // Fill the owner's email only when it's currently NULL — never
+        // overwrite an existing address (that's the audit's real owner). The
+        // owner is resolved via a scalar subquery on the workspace. A unique
+        // collision (the email already belongs to another user) is swallowed:
+        // the on-page report still renders, so a missed email delivery must
+        // not fail a paid fulfillment.
+        await db
+          .update(users)
+          .set({ email: normalized })
+          .where(
+            and(
+              eq(
+                users.id,
+                sql`(SELECT owner_user_id FROM workspaces WHERE id = ${workspaceId})`,
+              ),
+              isNull(users.email),
+            ),
+          );
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.warn(
+          "[rerun] bindOwnerEmailIfMissing failed — PDF email may be skipped",
+          loggerSafe({
+            message: scrubString(
+              err instanceof Error ? err.message : String(err),
+            ),
+          }),
+        );
+      }
+    },
     fireAuditRequested: async ({ workspaceId, auditId, auditRunId, sessionId }) => {
       await inngest.send({
         name: "audit.run.requested",
@@ -148,6 +203,7 @@ export interface RerunSuccessDeps {
   fulfill: (args: {
     sessionId: string;
     originatingAuditRunId: AuditRunId;
+    collectedEmail?: string | null;
   }) => Promise<{ newRunId: AuditRunId }>;
 }
 
@@ -199,6 +255,7 @@ export async function processRerunSuccess(
     const { newRunId } = await deps.fulfill({
       sessionId,
       originatingAuditRunId: AuditRunId(originating),
+      collectedEmail: session.customer_details?.email ?? null,
     });
     return { kind: "fulfilled", newRunId };
   } catch (err) {

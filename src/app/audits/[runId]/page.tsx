@@ -14,10 +14,27 @@ export const metadata: Metadata = {
 
 export default async function AuditStatusPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ runId: string }>;
+  searchParams: Promise<{
+    rerun_error?: string;
+    rerun_canceled?: string;
+    free_used?: string;
+  }>;
 }): Promise<React.ReactNode> {
   const { runId } = await params;
+  // The $12.99 re-run checkout bounces back here with a flag when it can't
+  // proceed (no email on file, no stored key, Stripe error) or was canceled.
+  // `free_used=1` lands here from the intake form when this Stripe account had
+  // already used its one free live audit — route to the paid CTAs below.
+  const sp = await searchParams;
+  const rerunNotice =
+    sp.free_used === "1"
+      ? "free_used"
+      : sp.rerun_canceled === "1"
+        ? "canceled"
+        : (sp.rerun_error ?? "").toString().slice(0, 32) || undefined;
 
   return (
     <div className="dc-page flex flex-1 flex-col">
@@ -39,7 +56,7 @@ export default async function AuditStatusPage({
       </header>
 
       <main className="dc-container" style={{ paddingTop: 64, paddingBottom: 96 }}>
-        <AuditStatus runId={runId} />
+        <AuditStatus runId={runId} rerunNotice={rerunNotice} />
       </main>
     </div>
   );

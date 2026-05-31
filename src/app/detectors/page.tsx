@@ -208,7 +208,7 @@ export default function DetectorsPage(): React.ReactNode {
             <div className="dc-block__head">
               <p className="dc-block__eyebrow">Reference · Detectors</p>
               <h1 id="detectors-page-h1" className="dc-block__h2 dc-block__h2--mono">
-                Seven checks on the boundary between Stripe and your app DB.
+                Nine checks on the boundary between Stripe and your app DB.
               </h1>
               <p className="dc-block__sub">
                 Every detector below is a deterministic comparison between two
@@ -285,9 +285,9 @@ export default function DetectorsPage(): React.ReactNode {
         <section className="dc-block" aria-label="Run an audit">
           <div className="dc-container">
             <div className="dc-detector-cta">
-              <p className="dc-detector-cta__eyebrow">That’s all seven</p>
+              <p className="dc-detector-cta__eyebrow">That’s all nine</p>
               <h2 className="dc-detector-cta__h2">
-                Run the audit. See what fires.
+                Run the free audit. See where you’re leaking.
               </h2>
               <div className="dc-detector-cta__row">
                 <Link href="/#audit" className="dc-btn">

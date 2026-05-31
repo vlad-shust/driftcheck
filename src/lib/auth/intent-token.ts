@@ -16,7 +16,8 @@ const UUID_RE =
 const BASE64_RE = /^[A-Za-z0-9+/]+=*$/;
 
 export interface IntentPayload {
-  /** Null when the audit was submitted without an email (download-only flow). */
+  /** Null only for legacy tokens minted before email became required at
+   *  intake; new intakes always carry an email. Kept nullable for back-compat. */
   email: string | null;
   stripeAccountId: string;
   encryptedKey: string;

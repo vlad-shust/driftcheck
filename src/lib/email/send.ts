@@ -30,7 +30,8 @@ export interface SendAuditEmailContext {
   auditRunId: AuditRunId;
   /** Already-sent flag from the row. Skip and return when truthy. */
   emailedToUserAt: Date | null;
-  /** User email. Null for anonymous (download-only) audits — step skips. */
+  /** User email. Null only for legacy anonymous rows (email is now required
+   *  at intake) — the step skips rather than send. */
   recipientEmail: string | null;
   findingsCount: number;
   totalLeakageCents: number;

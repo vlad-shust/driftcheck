@@ -104,9 +104,11 @@ export async function createCheckoutSession(
 }
 
 export interface CreateRerunCheckoutArgs {
-  /** Customer email — pre-fills the Stripe Checkout form. Re-fetched from the
-   *  originating audit_run owner server-side; never trusted from the client. */
-  email: string;
+  /** Customer email — pre-fills the Stripe Checkout form when known. Re-fetched
+   *  from the originating audit_run owner server-side; never trusted from the
+   *  client. Optional: audits run without an email have none on file, so we let
+   *  Stripe collect one at payment (bound back to the owner during fulfillment). */
+  email?: string | null;
   /** One-time price ID for a $12.99 audit re-run (env.STRIPE_PRICE_ID_RERUN). */
   priceId: string;
   /** Origin (`https://driftcheck.io`) used to build success/cancel URLs. */
@@ -139,7 +141,9 @@ export async function createRerunCheckoutSession(
   const params: Stripe.Checkout.SessionCreateParams = {
     mode: "payment",
     line_items: [{ price: args.priceId, quantity: 1 }],
-    customer_email: args.email,
+    // Prefill when we have it; omit so Stripe shows + collects an email field
+    // for audits that ran anonymously. Stripe always captures one at payment.
+    ...(args.email ? { customer_email: args.email } : {}),
     client_reference_id: `rerun:${args.auditRunId}`,
     // Metadata is read back by both the success route and the webhook
     // backstop to route this session to rerun fulfillment. Mirror it onto the

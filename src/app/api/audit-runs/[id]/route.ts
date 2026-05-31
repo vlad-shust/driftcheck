@@ -12,6 +12,7 @@ import {
   driftFindings,
   webhookEndpointsObserved,
 } from "@/lib/db/schema";
+import { env } from "@/lib/env";
 import { AuditRunId } from "@/lib/types/brand";
 import type { DriftCategory, DriftSeverity } from "@/lib/types/brand";
 import { getPdfSignedUrl } from "@/lib/storage/pdf";
@@ -224,6 +225,18 @@ export async function GET(
     }
   }
 
+  // Whether the $12.99 re-run checkout can actually run here — drives whether
+  // the status page shows the "Re-run this audit" button at all. When the
+  // re-run price isn't configured on this environment, hide it rather than
+  // let a click dead-end on `billing_unconfigured`. Mirrors the action's
+  // own `if (!priceId)` guard; env access throws in prod if missing.
+  let rerunAvailable = false;
+  try {
+    rerunAvailable = Boolean(env.STRIPE_PRICE_ID_RERUN);
+  } catch {
+    rerunAvailable = false;
+  }
+
   // Cache-Control: never cache. The polling client expects a fresh read each
   // tick; an intermediate cache would freeze the status at "running".
   return Response.json(
@@ -233,6 +246,7 @@ export async function GET(
       totalLeakageCents: row.totalLeakageCents,
       hasPdf: row.pdfBlobRef !== null,
       pdfDownloadUrl,
+      rerunAvailable,
       report,
       // Drives the status page's "Also sent to your inbox" tag once the
       // email step lands. Null while pending / running / between

@@ -70,8 +70,8 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     q: "How long does it take?",
     a: (
       <>
-        Usually under 5 minutes. Your results appear right here on the page —
-        and if you add an email, we send you the PDF too.
+        Usually under 5 minutes. Your results appear right here on the page,
+        and we email you the PDF too.
       </>
     ),
   },
@@ -80,6 +80,18 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     a: (
       <>
         A clear report of the main silent leaks we found in your Stripe data over the last 90 days, ranked by estimated impact.
+      </>
+    ),
+  },
+  {
+    q: "Can I try it on test data first?",
+    a: (
+      <>
+        Yes. Flip Stripe to Test mode and paste a <code>rk_test_…</code> key —
+        you’ll see exactly what we do against sandbox data before touching
+        anything live. <strong>Test-mode audits are always free and you can run
+        them as many times as you like.</strong> Your first live audit is free
+        too; re-running a live audit later is ${AUDIT_PRICE_USD}.
       </>
     ),
   },
@@ -149,6 +161,7 @@ export default async function Home({
             <a className="dc-nav__link dc-nav__link--section" href="#how">How it works</a>
             <a className="dc-nav__link dc-nav__link--section" href="#pricing">Pricing</a>
             <a className="dc-nav__link dc-nav__link--section" href="#faq">FAQ</a>
+            <Link className="dc-nav__link dc-nav__link--section" href="/detectors">Detectors</Link>
             <a className="dc-nav__link" href="#audit">Run a free audit</a>
             <ThemeToggle />
           </nav>
@@ -267,13 +280,17 @@ export default async function Home({
             </div>
 
             <div className="dc-pricing__grid">
-              <article className="dc-pricing__tier">
+              <a
+                className="dc-pricing__tier"
+                href="#audit"
+                aria-label="Free Audit — run a free audit"
+              >
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker">Start here</p>
                   <h3 className="dc-pricing__tier-name">Free Audit</h3>
                   <p className="dc-pricing__price">
                     <span className="dc-pricing__amount">$0</span>
-                    <span className="dc-pricing__cadence">first audit</span>
+                    <span className="dc-pricing__cadence">/ first audit</span>
                   </p>
                   <p className="dc-pricing__strap">
                     See exactly what’s leaking, right now.
@@ -284,10 +301,15 @@ export default async function Home({
                   <li>Findings ranked by lost revenue</li>
                   <li>PDF report, yours to keep</li>
                   <li>No card required</li>
+                  <li>Test-mode runs always free &amp; unlimited</li>
                 </ul>
-              </article>
+              </a>
 
-              <article className="dc-pricing__tier">
+              <a
+                className="dc-pricing__tier"
+                href="#audit"
+                aria-label="Audit — run a free audit to start"
+              >
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker">Pay per run</p>
                   <h3 className="dc-pricing__tier-name">Audit</h3>
@@ -307,9 +329,13 @@ export default async function Home({
                   <li>PDF report each run, yours to keep</li>
                   <li>Pay per run, cancel nothing</li>
                 </ul>
-              </article>
+              </a>
 
-              <article className="dc-pricing__tier dc-pricing__tier--accent">
+              <a
+                className="dc-pricing__tier dc-pricing__tier--accent"
+                href="#audit"
+                aria-label="Monitor — run a free audit to start"
+              >
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker dc-pricing__kicker--rec">
                     Recommended
@@ -331,16 +357,10 @@ export default async function Home({
                   <li>Dashboard with full leak history</li>
                   <li>{MONITOR_TRIAL_DAYS}-day free trial</li>
                 </ul>
-              </article>
+              </a>
             </div>
 
             <div className="dc-pricing__foot">
-              <a href="#audit" className="dc-btn dc-btn--ghost">
-                Start with the free audit
-                <span className="dc-btn__arrow" aria-hidden>
-                  ↓
-                </span>
-              </a>
               <p className="dc-pricing__foot-note">
                 No risk. See the actual leaks before you pay for anything.
               </p>
@@ -388,8 +408,10 @@ export default async function Home({
                   </dd>
                   <dt>What it costs</dt>
                   <dd>
-                    The audit is <strong>free</strong>. Upgrade to monitoring
-                    later for ongoing checks.
+                    The audit is <strong>free</strong>. Test-mode keys run free
+                    and unlimited; your first live audit is free too, and
+                    re-running a live audit later is ${AUDIT_PRICE_USD}. Upgrade
+                    to monitoring anytime for ongoing checks.
                   </dd>
                   <dt>Our guarantee</dt>
                   <dd>
