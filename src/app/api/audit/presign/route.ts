@@ -7,15 +7,18 @@ import { getCsvSignedUploadUrl } from "@/lib/storage/csv-signed-upload";
 import { signIntent } from "@/lib/auth/intent-token";
 import { getClientIp } from "@/lib/http/client-ip";
 import { loggerSafe } from "@/lib/log/safe";
-import { AuditId as toAuditId } from "@/lib/types/brand";
+import {
+  AuditId as toAuditId,
+  StripeAccountId as toStripeAccountId,
+} from "@/lib/types/brand";
 import { getDb } from "@/lib/db/client";
 import { audits, auditRuns, workspaces } from "@/lib/db/schema";
 import { processAuditPresign } from "./presign";
 
 // Most-recent completed LIVE audit_run for a Stripe account, or null. Joins
 // audit_runs → audits → workspaces on stripe_account_id (NOT the workspace
-// unique index): anonymous re-submissions create fresh ephemeral workspaces
-// for the same account, so the gate must look across all of them. Filters
+// unique index): repeat submissions for the same account can land on distinct
+// ephemeral workspaces, so the gate must look across all of them. Filters
 // `audits.livemode = true` so test runs and pre-V1.7 NULL rows never gate.
 async function findPriorCompletedLiveAudit(
   stripeAccountId: string,
@@ -28,7 +31,7 @@ async function findPriorCompletedLiveAudit(
     .innerJoin(workspaces, eq(workspaces.id, audits.workspaceId))
     .where(
       and(
-        eq(workspaces.stripeAccountId, stripeAccountId),
+        eq(workspaces.stripeAccountId, toStripeAccountId(stripeAccountId)),
         eq(audits.livemode, true),
         eq(auditRuns.status, "completed"),
       ),
@@ -37,6 +40,8 @@ async function findPriorCompletedLiveAudit(
     .limit(1);
   const r = rows[0];
   return r ? { auditRunId: r.auditRunId } : null;
+  // NB: processAuditPresign wraps this call and fails OPEN on a throw — a
+  // transient DB error must not block a new founder's free audit.
 }
 
 export const runtime = "nodejs";

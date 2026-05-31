@@ -65,8 +65,9 @@ export interface FinalizeDeps {
   /** Parses the plaintext CSV. Throws CsvParseError on hard fail. */
   parseCsv: (buf: Uint8Array, mapping?: ColumnMapping) => ParseResult;
   /**
-   * Idempotent on (owner_user_id, stripe_account_id). A null email creates a
-   * fresh anonymous user (download-only audit) — no email dedupe.
+   * Idempotent on (owner_user_id, stripe_account_id). A null email (legacy
+   * rows only — email is now required at intake) creates a fresh anonymous
+   * user with no email dedupe.
    */
   upsertWorkspace: (args: {
     email: string | null;
@@ -93,6 +94,7 @@ export interface FinalizeDeps {
     csvRowCount: number | null;
     source: string | null;
     columnMapping: ColumnMapping | null;
+    livemode: boolean | null;
   }) => Promise<{ auditId: AuditId; auditRunId: AuditRunId; replayed: boolean }>;
   fireAuditRequested: (args: {
     workspaceId: WorkspaceId;
@@ -202,6 +204,7 @@ export async function processAuditFinalize(
       csvRowCount,
       source: intent.source,
       columnMapping: input.mapping ?? null,
+      livemode: intent.livemode ?? null,
     });
   } catch (err) {
     return {

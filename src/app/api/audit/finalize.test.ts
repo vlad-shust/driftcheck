@@ -219,6 +219,25 @@ describe("processAuditFinalize", () => {
       expect.objectContaining({ columnMapping: mapping }),
     );
   });
+
+  it("forwards the intent's livemode onto the audit row", async () => {
+    const deps = makeDeps();
+    await processAuditFinalize(
+      { intent: { ...intentNoCsv(), livemode: true } },
+      deps,
+    );
+    expect(deps.createAuditRun).toHaveBeenCalledWith(
+      expect.objectContaining({ livemode: true }),
+    );
+  });
+
+  it("defaults livemode to null when the intent omits it (pre-V1.7 token)", async () => {
+    const deps = makeDeps();
+    await processAuditFinalize({ intent: intentNoCsv() }, deps);
+    expect(deps.createAuditRun).toHaveBeenCalledWith(
+      expect.objectContaining({ livemode: null }),
+    );
+  });
 });
 
 describe("FinalizeMappingSchema", () => {

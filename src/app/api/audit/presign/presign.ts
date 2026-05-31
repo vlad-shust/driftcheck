@@ -19,13 +19,10 @@ import {
 import { describeError } from "@/lib/errors/describe";
 
 export const PresignSchema = z.object({
-  // Optional: a blank/absent email runs the download-only audit (no email
-  // sent, anonymous user). An empty string is coerced to undefined so the
-  // client can always send the field. A provided value is still validated.
-  email: z.preprocess(
-    (v) => (v === "" || v == null ? undefined : v),
-    emailSchema.optional(),
-  ),
+  // Required: the PDF report and any later re-run receipt are sent here. The
+  // client also enforces this (the field has `required`); validating it
+  // server-side too is the real boundary. emailSchema trims + lowercases.
+  email: emailSchema,
   stripeKey: restrictedKeySchema,
   source: sourceSchema,
   hasCsv: z.boolean(),
@@ -102,8 +99,9 @@ export async function processAuditPresign(
       detail: parsed.error.issues[0]?.message ?? "invalid input",
     };
   }
-  // emailSchema already trims + lowercases; null = anonymous download-only run.
-  const email = parsed.data.email ?? null;
+  // Email is required (emailSchema already trimmed + lowercased it) — the PDF
+  // report and any later re-run receipt are delivered here.
+  const email = parsed.data.email;
   const source = parsed.data.source?.trim() ?? null;
 
   // IP bucket runs first (anyone can fake an email).
@@ -137,9 +135,23 @@ export async function processAuditPresign(
   // their existing report rather than getting a second free scan. Test-mode
   // keys (rk_test_) are exempt so sandbox evaluation stays unlimited, and the
   // gate runs BEFORE the per-email bucket so it doesn't burn a signup token.
+  //
+  // The gate only matches `status = completed`, so a rapid double-submit
+  // before the first run finishes can still slip a second free scan through.
+  // Accepted: audits complete in seconds, and widening the filter would block
+  // legitimately retrying a failed run.
+  //
+  // Fail OPEN if the lookup throws — this is a soft monetization guard, not a
+  // security control, and a transient DB error must not block a new founder's
+  // free audit (an extra free scan during an outage is the cheaper failure).
   const livemode = isLiveKey(parsed.data.stripeKey);
   if (livemode) {
-    const prior = await deps.findPriorCompletedLiveAudit(probe.accountId);
+    let prior: { auditRunId: string } | null = null;
+    try {
+      prior = await deps.findPriorCompletedLiveAudit(probe.accountId);
+    } catch {
+      prior = null;
+    }
     if (prior) {
       return {
         kind: "free_audit_used",
@@ -149,10 +161,9 @@ export async function processAuditPresign(
     }
   }
 
-  // H2: per-email bucket only after probe success. Skipped for anonymous
-  // (no-email) runs — those are bounded by the IP bucket above + the
-  // Stripe-key probe, which already gates on a valid read-only key.
-  if (email !== null && !deps.rateLimitSignup.tryConsume(email)) {
+  // H2: per-email bucket only after probe success. Email is required, so this
+  // always runs — it's the per-email signup limiter on top of the IP bucket.
+  if (!deps.rateLimitSignup.tryConsume(email)) {
     return {
       kind: "rate_limit",
       status: 429,
