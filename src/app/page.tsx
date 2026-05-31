@@ -25,6 +25,8 @@ const ANCHORS: ReadonlyArray<{
   num: string;
   qual?: string;
   label: string;
+  href?: string;
+  hrefLabel?: string;
 }> = [
   {
     num: "5%",
@@ -41,6 +43,8 @@ const ANCHORS: ReadonlyArray<{
     num: "9 detectors",
     label:
       "webhook fails, ghost customers, plan/price drift, dunning misses, trial leaks, expired coupons, expiring cards. Four run from your key alone; a CSV unlocks the rest.",
+    href: "/detectors",
+    hrefLabel: "See how each one works",
   },
   {
     num: "Read-only",
@@ -214,7 +218,17 @@ export default async function Home({
                   {a.num}
                   {a.qual ? <span className="dc-qual">{a.qual}</span> : null}
                 </div>
-                <p className="dc-proof__label">{a.label}</p>
+                <p className="dc-proof__label">
+                  {a.label}
+                  {a.href ? (
+                    <>
+                      {" "}
+                      <Link className="dc-inline-link" href={a.href}>
+                        {a.hrefLabel ?? "Learn more"} →
+                      </Link>
+                    </>
+                  ) : null}
+                </p>
               </div>
             ))}
           </div>
