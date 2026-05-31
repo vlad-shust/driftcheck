@@ -660,6 +660,17 @@ function ReportCtaRow({
             <span aria-hidden className="dc-spinner" /> Rendering your PDF…
           </span>
         )}
+        {snapshot.status === "completed" && snapshot.rerunAvailable ? (
+          <form action={createRerunCheckoutAction} className="dc-rpt__cta-form">
+            <input type="hidden" name="auditRunId" value={runId} />
+            <button type="submit" className="dc-btn dc-btn--ghost">
+              Re-run this audit — ${AUDIT_PRICE_USD.toFixed(2)}
+              <span className="dc-btn__arrow" aria-hidden>
+                →
+              </span>
+            </button>
+          </form>
+        ) : null}
         <Link
           href={`/upgrade?audit_run=${runId}`}
           className="dc-btn dc-btn--ghost"
@@ -669,17 +680,6 @@ function ReportCtaRow({
             →
           </span>
         </Link>
-        {snapshot.status === "completed" && snapshot.rerunAvailable ? (
-          <form action={createRerunCheckoutAction} className="dc-rpt__cta-form">
-            <input type="hidden" name="auditRunId" value={runId} />
-            <button type="submit" className="dc-rpt__cta-link">
-              Re-run this audit — ${AUDIT_PRICE_USD.toFixed(2)}
-              <span className="dc-btn__arrow" aria-hidden>
-                →
-              </span>
-            </button>
-          </form>
-        ) : null}
       </div>
       <p className="dc-rpt__cta-foot">
         {snapshot.emailedToUserAt !== null
