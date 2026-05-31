@@ -711,6 +711,11 @@ html[data-theme] body { background: var(--dc-bg); }
   line-height: 1.5;
   letter-spacing: -0.005em;
 }
+.dc-proof__link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 13px;
+}
 
 /* sections (intake / faq) */
 .dc-block { padding: 96px 0; border-bottom: 1px solid var(--dc-hairline); }
@@ -2543,6 +2548,55 @@ html[data-theme] body { background: var(--dc-bg); }
   margin: 0 0 32px;
   max-width: 54ch;
 }
+/* Overall progress meter — a thin determinate bar above the stage list that
+   eases toward completion as stages advance. The "elite" anchor of the screen. */
+.dc-scan__meter {
+  position: relative;
+  height: 3px;
+  margin: 0 0 4px;
+  background: var(--dc-hairline);
+  overflow: hidden;
+  border-radius: 2px;
+}
+.dc-scan__meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--dc-accent) 55%, transparent),
+    var(--dc-accent)
+  );
+  transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* A travelling sheen riding the filled portion so it reads as live, not stuck. */
+.dc-scan__meter-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, #fff 55%, transparent),
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: dc-sheen 1900ms ease-in-out infinite;
+}
+@keyframes dc-sheen {
+  0% { transform: translateX(-100%); }
+  60%, 100% { transform: translateX(100%); }
+}
+.dc-scan__pct {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: var(--dc-muted);
+  font-variant-numeric: tabular-nums;
+  margin: 0 0 24px;
+}
+.dc-scan__pct b { color: var(--dc-accent); font-weight: 600; }
+
 .dc-scan__stages {
   list-style: none;
   margin: 0;
@@ -2559,12 +2613,25 @@ html[data-theme] body { background: var(--dc-bg); }
   overflow: hidden;
 }
 .dc-scan__marker {
-  width: 10px;
-  height: 10px;
+  position: relative;
+  width: 16px;
+  height: 16px;
   border-radius: 50%;
   border: 1.5px solid var(--dc-hairline);
   flex: none;
   transition: background 300ms ease, border-color 300ms ease;
+}
+/* Checkmark for completed stages — drawn with a rotated box border. */
+.dc-scan__stage--done .dc-scan__marker::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 3.5px;
+  height: 7px;
+  border: solid var(--dc-on-accent, #fff);
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
 }
 .dc-scan__stage-label {
   font-size: 15px;
@@ -2578,9 +2645,23 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-scan__stage--done .dc-scan__stage-label { color: var(--dc-text); }
 .dc-scan__stage--active .dc-scan__marker {
   border-color: var(--dc-accent);
-  animation: dc-pulse 1.4s ease-in-out infinite;
+  border-width: 2px;
 }
-.dc-scan__stage--active .dc-scan__stage-label { color: var(--dc-text); }
+/* Concentric accent ring (hairline, not a shadow — per DESIGN.md) that
+   breathes around the active marker so the live step reads instantly. */
+.dc-scan__stage--active .dc-scan__marker::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--dc-accent) 35%, transparent);
+  animation: dc-ring 1.6s ease-out infinite;
+}
+@keyframes dc-ring {
+  0% { transform: scale(0.7); opacity: 0.9; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+.dc-scan__stage--active .dc-scan__stage-label { color: var(--dc-text); font-weight: 500; }
 .dc-scan__stage--idle .dc-scan__stage-label { opacity: 0.5; }
 .dc-scan__beam {
   position: absolute;
@@ -2642,6 +2723,8 @@ html[data-theme] body { background: var(--dc-bg); }
   .dc-scan__live,
   .dc-scan__stage--active .dc-scan__marker { animation: none; }
   .dc-scan__ticker-row { animation: none; }
+  .dc-scan__meter-fill::after { animation: none; }
+  .dc-scan__stage--active .dc-scan__marker::before { animation: none; opacity: 0.35; }
 }
 
 /* spinner */

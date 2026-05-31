@@ -218,17 +218,12 @@ export default async function Home({
                   {a.num}
                   {a.qual ? <span className="dc-qual">{a.qual}</span> : null}
                 </div>
-                <p className="dc-proof__label">
-                  {a.label}
-                  {a.href ? (
-                    <>
-                      {" "}
-                      <Link className="dc-inline-link" href={a.href}>
-                        {a.hrefLabel ?? "Learn more"} →
-                      </Link>
-                    </>
-                  ) : null}
-                </p>
+                <p className="dc-proof__label">{a.label}</p>
+                {a.href ? (
+                  <Link className="dc-inline-link dc-proof__link" href={a.href}>
+                    {a.hrefLabel ?? "Learn more"} →
+                  </Link>
+                ) : null}
               </div>
             ))}
           </div>
@@ -425,7 +420,8 @@ export default async function Home({
                     The audit is <strong>free</strong>. Test-mode keys run free
                     and unlimited; your first live audit is free too, and
                     re-running a live audit later is ${AUDIT_PRICE_USD}. Upgrade
-                    to monitoring anytime for ongoing checks.
+                    to continuous monitoring anytime for ${MONITOR_PRICE_USD}/mo
+                    ({MONITOR_TRIAL_DAYS}-day free trial).
                   </dd>
                   <dt>Our guarantee</dt>
                   <dd>
