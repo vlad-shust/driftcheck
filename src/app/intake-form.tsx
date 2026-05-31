@@ -230,12 +230,21 @@ export function IntakeForm(): React.ReactNode {
     const form = new FormData(e.currentTarget);
     const email = String(form.get("email") ?? "");
     const stripeKey = String(form.get("stripeKey") ?? "");
-    const sourceField = form.get("source");
-    const source =
-      typeof sourceField === "string" && sourceField.trim() !== ""
-        ? sourceField
-        : undefined;
     const file = fileInputRef.current?.files?.[0] ?? null;
+
+    // Email is required (the PDF + any later re-run receipt go here). The input
+    // has `required`, but guard the Enter-key submit path too.
+    if (email.trim() === "") {
+      setState({
+        kind: "error",
+        status: 422,
+        error: {
+          code: "email_required",
+          detail: "Enter your email so we can send you the PDF report.",
+        },
+      });
+      return;
+    }
 
     if (file && file.size > MAX_CSV_BYTES) {
       setState({
@@ -259,7 +268,6 @@ export function IntakeForm(): React.ReactNode {
         body: JSON.stringify({
           email,
           stripeKey,
-          ...(source !== undefined ? { source } : {}),
           hasCsv: !!file,
         }),
       });
@@ -280,8 +288,20 @@ export function IntakeForm(): React.ReactNode {
 
     if (!presignRes.ok) {
       const body = (await presignRes.json().catch(() => null)) as
-        | { error?: ErrorPayload }
+        | { error?: ErrorPayload; priorAuditRunId?: string }
         | null;
+      // Free-audit gate: this Stripe account already has a completed live
+      // audit. Not a retryable error — route the founder to their existing
+      // report, where the paid re-run / monitor CTAs live, rather than
+      // dead-ending on a generic error banner.
+      if (
+        presignRes.status === 409 &&
+        body?.error?.code === "free_audit_used" &&
+        body.priorAuditRunId
+      ) {
+        window.location.assign(`/audits/${body.priorAuditRunId}?free_used=1`);
+        return;
+      }
       setState({
         kind: "error",
         status: presignRes.status,
@@ -409,13 +429,14 @@ export function IntakeForm(): React.ReactNode {
 
       <div className="dc-field">
         <label className="dc-field__lbl" htmlFor="email">
-          Email <span className="dc-field__opt">optional</span>
+          Email <span className="dc-field__opt dc-field__opt--req">required</span>
         </label>
         <input
           className="dc-input"
           id="email"
           name="email"
           type="email"
+          required
           maxLength={254}
           autoComplete="email"
           inputMode="email"
@@ -424,8 +445,8 @@ export function IntakeForm(): React.ReactNode {
           disabled={submitting}
         />
         <p className="dc-help">
-          Leave it blank to view and download your results right here. Add it and
-          we&rsquo;ll also email you the PDF.
+          We&rsquo;ll email you the PDF report — and the receipt if you re-run
+          later. Your results also appear right here on the page.
         </p>
       </div>
 
@@ -437,38 +458,25 @@ export function IntakeForm(): React.ReactNode {
             Access · read-only, enforced by Stripe
           </p>
           <p className="dc-keytrust__lede">
-            A restricted key with read-only scopes <strong>can only read</strong>.
-            It physically cannot create a charge, issue a refund, change a
-            subscription, or delete anything — Stripe blocks every write at the
-            API level. Even in the worst case, the key can’t move a cent.
+            Stripe blocks every write at the API level — <strong>not us</strong>.
+            A read-only key can’t move a cent.
           </p>
           <ul className="dc-keytrust__list">
             <li>
               <span className="dc-keytrust__k">Can’t write</span>
-              <span className="dc-keytrust__v">
-                No charges, refunds, edits or deletes. Stripe enforces it — not us.
-              </span>
+              <span className="dc-keytrust__v">No charges, refunds, or deletes.</span>
             </li>
             <li>
               <span className="dc-keytrust__k">Encrypted</span>
-              <span className="dc-keytrust__v">
-                Sealed with libsodium the instant it arrives; only the audit
-                worker can open it.
-              </span>
+              <span className="dc-keytrust__v">Sealed on arrival; only our worker opens it.</span>
             </li>
             <li>
               <span className="dc-keytrust__k">Revocable</span>
-              <span className="dc-keytrust__v">
-                Roll the key in your Stripe dashboard anytime and our access
-                dies instantly.
-              </span>
+              <span className="dc-keytrust__v">Roll it in Stripe anytime — access dies instantly.</span>
             </li>
             <li>
               <span className="dc-keytrust__k">Purged</span>
-              <span className="dc-keytrust__v">
-                Delete the workspace whenever you like; keys hard-purge within
-                7 days.
-              </span>
+              <span className="dc-keytrust__v">Delete the workspace anytime; 7-day hard purge.</span>
             </li>
           </ul>
         </div>
@@ -490,15 +498,9 @@ export function IntakeForm(): React.ReactNode {
           disabled={submitting}
         />
         <p className="dc-help">
-          Switch these eight scopes to <strong>Read</strong> (leave everything
-          else at None): Customers, Subscriptions, Invoices, Charges, Events,
-          Webhook endpoints, Prices, Products.
-        </p>
-
-        <p className="dc-keytest">
-          <strong>Not ready for a live key?</strong> Flip Stripe to Test mode
-          and paste a <code>rk_test_…</code> key — you’ll see exactly what we do
-          against sandbox data before touching anything live.
+          Set these eight scopes to <strong>Read</strong>, everything else None:
+          Customers, Subscriptions, Invoices, Charges, Events, Webhook
+          endpoints, Prices, Products.
         </p>
 
         <details className="dc-keyhelp">
@@ -536,8 +538,7 @@ export function IntakeForm(): React.ReactNode {
               (pick Test or Live mode at the top).
             </li>
             <li>
-              Set the eight scopes above to <strong>Read</strong>. Leave every
-              other permission at <strong>None</strong>.
+              Set the scopes above to <strong>Read</strong>.
             </li>
             <li>
               Create the key, copy the <code>rk_…</code> value, and paste it
@@ -549,13 +550,14 @@ export function IntakeForm(): React.ReactNode {
 
       <div className="dc-field">
         <label className="dc-field__lbl" htmlFor="csv">
-          Add your app database — optional, unlocks 5 more checks
+          Add your customer list — optional, unlocks 5 more checks
         </label>
         <p className="dc-help dc-help--lead">
-          Leave this blank and the audit still runs on D1 + D2 (stuck-event
-          silent failures and webhook delivery health). Attach a CSV to also
-          check ghost customers, subscription state, plan / price, dunning,
-          and trial / period drift against your own DB.
+          Leave this blank and we still check your Stripe account on its own.
+          Add a simple export of your customer list (a CSV) and we can also
+          spot customers you&rsquo;re still paying for in Stripe but no longer
+          have, wrong or missing charges, and plans that don&rsquo;t match what
+          they should — by comparing the two sides.
         </p>
         {/*
           The hidden <input ref={fileInputRef}> stays mounted across empty
@@ -662,31 +664,17 @@ export function IntakeForm(): React.ReactNode {
         <details className="dc-help dc-help--details">
           <summary>What columns should the CSV have?</summary>
           <p>
-            Ideal headers:{" "}
+            Whatever you&apos;ve got — AI maps your headers automatically for
+            you to confirm, so there&apos;s no renaming. Our ideal set is{" "}
             <code>
               external_customer_id, email, plan_code, status,
               current_period_end, created_at
             </code>
-            . If your export uses different names (<code>user_id</code>,{" "}
-            <code>tier</code>, <code>subscribed</code>, …) that&apos;s fine —
-            once you attach the file we&apos;ll suggest a column mapping for
-            you to confirm. Or skip the upload entirely — the audit still runs
-            on the Stripe-only detectors.
+            , but names like <code>user_id</code> or <code>tier</code> work
+            just as well. Or skip the CSV entirely — the audit still runs on the
+            Stripe-only detectors.
           </p>
         </details>
-      </div>
-
-      <div className="dc-field">
-        <label className="dc-field__lbl" htmlFor="source">How did you find us? (optional)</label>
-        <input
-          className="dc-input dc-input--text"
-          id="source"
-          name="source"
-          type="text"
-          maxLength={200}
-          placeholder="e.g. r/stripe, Hacker News, a friend"
-          disabled={submitting}
-        />
       </div>
 
       <button
@@ -790,6 +778,14 @@ function mapError(
       return {
         headline: "Stripe didn't respond.",
         body: "Try again in a minute. If it keeps happening, ping us.",
+      };
+    case "free_audit_used":
+      // Fallback only — the success path redirects to the prior report (which
+      // carries the paid re-run / monitor CTAs). This banner shows only if the
+      // server omitted priorAuditRunId.
+      return {
+        headline: "You've already run your free live audit.",
+        body: "Open your existing report to re-run it ($12.99) or start continuous monitoring.",
       };
     case "not_configured":
       return {

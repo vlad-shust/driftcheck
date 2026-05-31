@@ -40,6 +40,14 @@ export type PresignFailure =
   | { kind: "rate_limit"; status: 429; detail: string }
   | { kind: "probe_failed"; status: 422; reason: string; detail?: string }
   | { kind: "stripe_error"; status: 502; detail?: string }
+  | {
+      // This Stripe account already has a completed LIVE audit. We don't run a
+      // second one for free; the client routes the user to the paid re-run /
+      // monitor CTAs on their existing report. Test-mode keys never hit this.
+      kind: "free_audit_used";
+      status: 409;
+      priorAuditRunId: string;
+    }
   | { kind: "internal"; status: 500; detail: string };
 
 export type PresignSuccess = {
@@ -63,6 +71,18 @@ export interface PresignDeps {
   rateLimitAudit: TokenBucket;
   rateLimitSignup: TokenBucket;
   libsodiumPublicKey: string;
+  /** Returns the most recent completed LIVE audit_run for this Stripe account,
+   *  or null if there is none. Only called for live-mode keys — test runs are
+   *  always free. Used to gate the second-free-audit attempt. */
+  findPriorCompletedLiveAudit: (
+    stripeAccountId: string,
+  ) => Promise<{ auditRunId: string } | null>;
+}
+
+/** rk_live_ → true, rk_test_ → false. Shape is already validated upstream by
+ *  restrictedKeySchema, so a non-matching key never reaches here. */
+function isLiveKey(stripeKey: string): boolean {
+  return stripeKey.startsWith("rk_live_");
 }
 
 export async function processAuditPresign(
@@ -112,6 +132,23 @@ export async function processAuditPresign(
     };
   }
 
+  // One free LIVE audit per Stripe account. A returning founder who already
+  // has a completed live audit is sent to the paid re-run / monitor CTAs on
+  // their existing report rather than getting a second free scan. Test-mode
+  // keys (rk_test_) are exempt so sandbox evaluation stays unlimited, and the
+  // gate runs BEFORE the per-email bucket so it doesn't burn a signup token.
+  const livemode = isLiveKey(parsed.data.stripeKey);
+  if (livemode) {
+    const prior = await deps.findPriorCompletedLiveAudit(probe.accountId);
+    if (prior) {
+      return {
+        kind: "free_audit_used",
+        status: 409,
+        priorAuditRunId: prior.auditRunId,
+      };
+    }
+  }
+
   // H2: per-email bucket only after probe success. Skipped for anonymous
   // (no-email) runs — those are bounded by the IP bucket above + the
   // Stripe-key probe, which already gates on a valid read-only key.
@@ -158,6 +195,7 @@ export async function processAuditPresign(
     auditId,
     csvBlobRef,
     source,
+    livemode,
   });
 
   return {

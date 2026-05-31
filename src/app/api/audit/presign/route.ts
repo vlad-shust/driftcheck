@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { and, desc, eq } from "drizzle-orm";
 import { encryptString } from "@/lib/crypto/sealed-box";
 import { probeRestrictedKey } from "@/lib/stripe/probe";
 import { AUDIT_BUCKET, SIGNUP_BUCKET } from "@/lib/rate-limit/token-bucket";
@@ -7,7 +8,36 @@ import { signIntent } from "@/lib/auth/intent-token";
 import { getClientIp } from "@/lib/http/client-ip";
 import { loggerSafe } from "@/lib/log/safe";
 import { AuditId as toAuditId } from "@/lib/types/brand";
+import { getDb } from "@/lib/db/client";
+import { audits, auditRuns, workspaces } from "@/lib/db/schema";
 import { processAuditPresign } from "./presign";
+
+// Most-recent completed LIVE audit_run for a Stripe account, or null. Joins
+// audit_runs → audits → workspaces on stripe_account_id (NOT the workspace
+// unique index): anonymous re-submissions create fresh ephemeral workspaces
+// for the same account, so the gate must look across all of them. Filters
+// `audits.livemode = true` so test runs and pre-V1.7 NULL rows never gate.
+async function findPriorCompletedLiveAudit(
+  stripeAccountId: string,
+): Promise<{ auditRunId: string } | null> {
+  const db = getDb();
+  const rows = await db
+    .select({ auditRunId: auditRuns.id })
+    .from(auditRuns)
+    .innerJoin(audits, eq(audits.id, auditRuns.auditId))
+    .innerJoin(workspaces, eq(workspaces.id, audits.workspaceId))
+    .where(
+      and(
+        eq(workspaces.stripeAccountId, stripeAccountId),
+        eq(audits.livemode, true),
+        eq(auditRuns.status, "completed"),
+      ),
+    )
+    .orderBy(desc(auditRuns.createdAt))
+    .limit(1);
+  const r = rows[0];
+  return r ? { auditRunId: r.auditRunId } : null;
+}
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -66,6 +96,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       rateLimitAudit: AUDIT_BUCKET,
       rateLimitSignup: SIGNUP_BUCKET,
       libsodiumPublicKey: publicKey,
+      findPriorCompletedLiveAudit: (accountId) =>
+        findPriorCompletedLiveAudit(accountId),
     },
   );
 
@@ -89,6 +121,24 @@ export async function POST(req: NextRequest): Promise<Response> {
         auditId: outcome.auditId,
       },
       { status: 200 },
+    );
+  }
+
+  // Free-audit gate: this Stripe account already has a completed live audit.
+  // Not an error the user should retry — hand the client the prior run id so it
+  // can route to the paid re-run / monitor CTAs on the existing report.
+  if (outcome.kind === "free_audit_used") {
+    // eslint-disable-next-line no-console
+    console.log(
+      "[presign] free audit already used — routing to paid CTAs",
+      loggerSafe({ email: input.email, priorAuditRunId: outcome.priorAuditRunId }),
+    );
+    return Response.json(
+      {
+        error: { code: "free_audit_used" },
+        priorAuditRunId: outcome.priorAuditRunId,
+      },
+      { status: 409 },
     );
   }
 

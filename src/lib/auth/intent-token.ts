@@ -23,6 +23,10 @@ export interface IntentPayload {
   auditId: string;
   csvBlobRef: string | null;
   source: string | null;
+  /** Stripe key mode (rk_live_ → true, rk_test_ → false). Persisted onto the
+   *  audit so the one-free-live-audit gate can tell real runs from sandbox
+   *  evaluation. Optional for backward-compat with tokens minted pre-V1.7. */
+  livemode?: boolean;
   exp: number;
 }
 
@@ -63,6 +67,8 @@ function isIntentPayload(v: unknown): v is IntentPayload {
   if (csvBlobRef !== null && typeof csvBlobRef !== "string") return false;
   const source = o["source"];
   if (source !== null && typeof source !== "string") return false;
+  const livemode = o["livemode"];
+  if (livemode !== undefined && typeof livemode !== "boolean") return false;
   if (typeof o["exp"] !== "number" || !Number.isFinite(o["exp"])) return false;
   return true;
 }
@@ -78,6 +84,7 @@ export function signIntent(
     auditId: payload.auditId,
     csvBlobRef: payload.csvBlobRef,
     source: payload.source,
+    ...(payload.livemode !== undefined ? { livemode: payload.livemode } : {}),
     exp: payload.exp ?? now + TTL_MS,
   };
   const payloadB64 = b64urlEncode(Buffer.from(JSON.stringify(full), "utf8"));

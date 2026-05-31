@@ -147,6 +147,11 @@ export const audits = pgTable("audits", {
   // the user at intake. Persisted here because parseCsv must apply it on every
   // run — finalize, the recon job, and nightly monitor re-scans alike.
   columnMapping: jsonb("column_mapping").$type<ColumnMapping | null>(),
+  // V1.7: Stripe key mode at intake, derived from the rk_live_/rk_test_ prefix.
+  // Drives the "one free LIVE audit per Stripe account" gate — test-mode audits
+  // run free unlimited and never consume the slot. NULL = pre-V1.7 / unknown,
+  // which deliberately never trips the gate (the gate matches `livemode = true`).
+  livemode: boolean("livemode").$type<boolean>(),
   planCodeToPriceIdMap: jsonb("plan_code_to_price_id_map")
     .$type<Record<string, PriceId>>(),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -383,7 +388,7 @@ export const eventsSynced = pgTable(
 // ─── Marketing surface (landing page widget only) ─────────────────────────
 
 /**
- * Seed table that backs the public "Recent findings · last 24h" ledger on
+ * Seed table that backs the public "Recent findings · last 7 days" ledger on
  * the landing page. Rows here are synthetic — NOT customer data — so there
  * is no privacy surface. Populated by `scripts/seed-marketing-findings.ts`.
  */
