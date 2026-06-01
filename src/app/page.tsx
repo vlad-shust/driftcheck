@@ -178,7 +178,7 @@ export default async function Home({
           <div className="dc-container">
             <div className="dc-hero__grid">
               <div>
-                <p className="dc-eyebrow">Free Stripe audit</p>
+                <p className="dc-eyebrow">Deep Stripe audit</p>
                 <h1 id="hero-headline" className="dc-display">
                   Your Stripe is leaking money.
                   <span className="dc-display__accent">
