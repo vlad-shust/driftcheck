@@ -245,6 +245,12 @@ html[data-theme] body { background: var(--dc-bg); }
   flex: none;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dc-text) 12%, transparent);
 }
+/* Dark theme: swap the cream-paper mark for the purple-bg variant so it sits
+   on the dark surface without a bright cream block. CSS-only override — the
+   <img src> stays the light asset; `content` replaces the rendered image. */
+[data-theme="dark"] .dc-wordmark__mark {
+  content: url("/brandmark-book-dark.png");
+}
 .dc-nav__actions { display: flex; gap: 28px; align-items: center; font-size: 14px; }
 /* Section nav links wrap awkwardly on phones; the hero + footer re-surface
    these destinations, so drop them below the tablet breakpoint and keep the

@@ -46,7 +46,7 @@ export default async function AuditStatusPage({
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>
-            <img className="dc-wordmark__mark" src="/brandmark.jpg" alt="" />
+            <img className="dc-wordmark__mark" src="/brandmark-book.png" alt="" />
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
