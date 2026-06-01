@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 
 const NONCANONICAL = resolve(__dirname, "../fixtures/noncanonical-headers.csv");
 const CANONICAL = resolve(__dirname, "../fixtures/sample-app-db.csv");
-const SUBMIT = /Run my free/i;
+const SUBMIT = /Run my Stripe Leak Audit/i;
 
 test.describe("Intake column mapping", () => {
   test("non-canonical CSV shows the mapping table and gates submit", async ({

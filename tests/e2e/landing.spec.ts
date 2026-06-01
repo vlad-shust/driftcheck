@@ -22,7 +22,7 @@ test.describe("Landing page", () => {
     );
   });
 
-  test("intake form has all 4 fields with correct names", async ({ page }) => {
+  test("intake form has all 3 fields with correct names", async ({ page }) => {
     await page.goto("/");
     // Field name attributes MUST match what /api/audit reads. T1 also
     // pins this contract from the server side.
@@ -33,20 +33,20 @@ test.describe("Landing page", () => {
     await expect(
       page.locator('input[name="csv"][type="file"]'),
     ).toBeAttached();
-    await expect(page.locator('input[name="source"]')).toBeVisible();
   });
 
-  test("submit-empty form: required Stripe key marks valueMissing when empty", async ({
+  test("submit-empty form: required fields mark valueMissing when empty", async ({
     page,
   }) => {
-    // Email is now optional (results render on-page); the Stripe key is the
-    // one required field. Asserting on the static constraint (required + empty
-    // → valueMissing=true) avoids the post-submit disabled-input race.
+    // Email and the Stripe key are both required (the PDF + any re-run
+    // receipt go to the email). Asserting on the static constraint
+    // (required + empty → valueMissing=true) avoids the post-submit
+    // disabled-input race.
     await page.goto("/");
     const email = page.locator('input[name="email"]');
     expect(
       await email.evaluate((el) => (el as HTMLInputElement).required),
-    ).toBe(false);
+    ).toBe(true);
     const key = page.locator('input[name="stripeKey"]');
     const validity = await key.evaluate(
       (el) => (el as HTMLInputElement).validity.valueMissing,
@@ -62,7 +62,9 @@ test.describe("Landing page", () => {
     await page
       .locator('input[name="stripeKey"]')
       .fill("sk_definitely_not_restricted");
-    await page.getByRole("button", { name: /run my free.*audit/i }).click();
+    await page
+      .getByRole("button", { name: /Run my Stripe Leak Audit/i })
+      .click();
     const key = page.locator('input[name="stripeKey"]');
     const validity = await key.evaluate(
       (el) => (el as HTMLInputElement).validity.patternMismatch,
@@ -112,11 +114,11 @@ test.describe("Landing page", () => {
     await expect(page.locator(".dc-dropzone__name")).toHaveCount(0);
   });
 
-  test("FAQ section renders with all 6 questions", async ({ page }) => {
+  test("FAQ section renders with all 7 questions", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator(".dc-acc__item")).toHaveCount(6);
+    await expect(page.locator(".dc-acc__item")).toHaveCount(7);
     await expect(page.locator("#faq-h2")).toContainText(
-      "The six things you want to know",
+      "The seven things you want to know",
     );
   });
 

@@ -442,7 +442,7 @@ export default async function Home({
             <div className="dc-block__head">
               <p className="dc-block__eyebrow">§ 02 · FAQ</p>
               <h2 id="faq-h2" className="dc-block__h2 dc-block__h2--mono">
-                The six things you want to know.
+                The seven things you want to know.
               </h2>
             </div>
 
