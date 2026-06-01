@@ -22,7 +22,7 @@ const sourceSerif = Source_Serif_4({
 });
 
 export const metadata: Metadata = {
-  title: `${BRAND_NAME} — The trust layer for SaaS billing`,
+  title: BRAND_NAME,
   description:
     "Read-only, continuous reconciliation between Stripe and your app database. The free Stripe Leak Audit emails a PDF of every silent failure, ghost customer, plan mismatch, and dunning miss across 90 days of your account. We detect — you decide.",
 };
