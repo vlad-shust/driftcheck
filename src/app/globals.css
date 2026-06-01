@@ -713,8 +713,8 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-proof__link {
   display: inline-block;
-  margin-top: 10px;
-  font-size: 13px;
+  margin-top: 18px;
+  font-size: 12px;
 }
 
 /* sections (intake / faq) */

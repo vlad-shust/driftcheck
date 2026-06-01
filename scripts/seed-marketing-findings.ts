@@ -54,28 +54,36 @@ function pickWeighted<T>(
   return table[table.length - 1]![0];
 }
 
-/** Log-normal amount in cents. Center ~$500, range $50–$8000, ~3% up to $30k. */
+// A single finding is essentially one customer's invoice/MRR at risk, so
+// realistic amounts cluster around common SaaS plan prices — not the
+// thousands a log-normal tail produces. Anchor on plausible monthly prices,
+// then occasionally compound (a dunning invoice that's been failing for a few
+// months, or an annual plan) to earn the rare larger row.
+const PLAN_PRICES_DOLLARS: ReadonlyArray<number> = [
+  9, 12, 15, 19, 24, 29, 39, 49, 59, 79, 99, 129, 149, 199, 249, 299,
+];
+
+/** Realistic per-finding amount in cents. A single finding is one customer's
+ *  charge at risk, so amounts stay near common monthly plan prices ($9–$299).
+ *  A minority compound over 2–4 months of dunning; nothing reaches four
+ *  figures — a $12k single finding reads as fake. */
 function generateAmountCents(rand: () => number): number {
-  // Box-Muller for a normal sample
-  const u1 = Math.max(rand(), 1e-9);
-  const u2 = rand();
-  const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-  // mu/sigma chosen to land ~$500 median, with some heavy-tail
-  const mu = Math.log(550);
-  const sigma = 0.95;
-  let dollars = Math.exp(mu + sigma * z);
+  const base = PLAN_PRICES_DOLLARS[
+    Math.floor(rand() * PLAN_PRICES_DOLLARS.length)
+  ]!;
 
-  // 3% chance to amplify into the long tail ($8k – $30k)
-  if (rand() < 0.03) dollars *= 4 + rand() * 5;
-
-  // Clamp into [50, 30_000] but keep messy cents.
-  dollars = Math.max(50, Math.min(30_000, dollars));
-  const cents = Math.round(dollars * 100);
-  // Trim suspiciously round numbers — bump by 1–99 cents about half the time.
-  if (cents % 100 === 0 && rand() < 0.6) {
-    return cents + Math.floor(rand() * 99) + 1;
+  const roll = rand();
+  if (roll < 0.78) {
+    // 78%: a single month's charge. Keep the round price most of the time;
+    // sometimes add proration cents so it doesn't read as fake-round.
+    const cents = base * 100;
+    if (rand() < 0.45) return cents + Math.floor(rand() * 99) + 1;
+    return cents;
   }
-  return cents;
+  // 22%: dunning/ghost compounding over 2–4 months — clean multiples, capped
+  // so the largest plausible row is $299 × 4 ≈ $1,196 and most are far lower.
+  const months = 2 + Math.floor(rand() * 3);
+  return base * months * 100;
 }
 
 /** Age in days. Weighted toward recent. */
