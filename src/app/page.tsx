@@ -198,8 +198,8 @@ export default async function Home({
                   </a>
                   <span className="dc-cta-meta">
                     Read-only key<span className="dc-cta-meta__sep" aria-hidden />A few
-                    minutes<span className="dc-cta-meta__sep" aria-hidden />No card
-                    required
+                    minutes<span className="dc-cta-meta__sep" aria-hidden />First audit
+                    free, no card
                   </span>
                 </div>
               </div>

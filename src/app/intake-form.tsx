@@ -689,7 +689,7 @@ export function IntakeForm(): React.ReactNode {
           </>
         ) : (
           <>
-            Run my free Stripe Leak Audit
+            Run my Stripe Leak Audit
             <span className="dc-btn__arrow" aria-hidden>
               →
             </span>
