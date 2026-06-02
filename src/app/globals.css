@@ -3417,31 +3417,30 @@ html[data-theme] body { background: var(--dc-bg); }
   background: var(--dc-accent);
 }
 .dc-pricing__tier-head { margin-bottom: 24px; }
+/* Kicker is a ledger caption row: a mono index, a hairline tick, then the
+   label — like a line item in a statement. */
 .dc-pricing__kicker {
   font-family: var(--dc-mono);
   font-size: 10px;
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--dc-muted);
-  margin: 0 0 14px;
-}
-/* Recommended tier: same kicker slot as the others (so the tier names line up
-   across columns) but in accent — the bordered badge used to sit taller and
-   pushed "Monitor" down. */
-.dc-pricing__kicker--rec {
-  color: var(--dc-accent);
-  display: inline-flex;
+  margin: 0 0 16px;
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
-/* Small filled accent square marks the one tier we point at — a quiet
-   terminal-style cue, not a badge. */
-.dc-pricing__kicker--rec::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  background: var(--dc-accent);
+/* The line-item number. Stays muted on every tier (including the accent one)
+   so the index column reads as one consistent ledger gutter, with a hairline
+   rule separating it from the label. */
+.dc-pricing__index {
+  color: var(--dc-muted);
+  padding-right: 10px;
+  border-right: 1px solid var(--dc-hairline);
+  letter-spacing: 0.12em;
 }
+/* Recommended tier: the label carries the accent; the index stays muted. */
+.dc-pricing__kicker--rec { color: var(--dc-accent); }
 .dc-pricing__badge {
   display: inline-block;
   font-family: var(--dc-mono);
@@ -3464,7 +3463,7 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-text);
 }
 .dc-pricing__price {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -3488,6 +3487,16 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-muted);
   letter-spacing: -0.005em;
 }
+/* Fine-print qualifier directly under the price — the bank-statement note
+   that says how the charge behaves before the eye drops to the strap. */
+.dc-pricing__note {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: -0.005em;
+  color: var(--dc-muted);
+  margin: 0 0 14px;
+}
+.dc-pricing__tier--accent .dc-pricing__note { color: var(--dc-accent); }
 .dc-pricing__strap {
   margin: 0;
   font-size: 13px;
@@ -3496,7 +3505,7 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-pricing__features {
   list-style: none;
-  margin: 0;
+  margin: 0 0 28px;
   padding: 0;
   font-size: 14px;
   line-height: 1.5;
@@ -3507,6 +3516,28 @@ html[data-theme] body { background: var(--dc-bg); }
   border-top: 1px solid var(--dc-hairline);
 }
 .dc-pricing__features li:first-child { border-top: 0; padding-top: 0; }
+/* Each column closes on a mono action line, pinned to the bottom edge so the
+   three tiers terminate on the same baseline regardless of feature count.
+   A hairline separates it from the list — the column's "total" line. */
+.dc-pricing__cta {
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid var(--dc-hairline);
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dc-text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: color 150ms ease;
+}
+.dc-pricing__cta span { color: var(--dc-accent); }
+.dc-pricing__tier:hover .dc-pricing__cta,
+.dc-pricing__tier:focus-visible .dc-pricing__cta { color: var(--dc-accent); }
+.dc-pricing__cta--accent { color: var(--dc-accent); }
 .dc-pricing__foot {
   margin-top: 56px;
   display: flex;

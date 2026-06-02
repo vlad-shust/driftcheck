@@ -295,12 +295,16 @@ export default async function Home({
                 aria-label="Free Audit — run a free audit"
               >
                 <header className="dc-pricing__tier-head">
-                  <p className="dc-pricing__kicker">Start here</p>
+                  <p className="dc-pricing__kicker">
+                    <span className="dc-pricing__index">01</span>
+                    Start here
+                  </p>
                   <h3 className="dc-pricing__tier-name">Free Audit</h3>
                   <p className="dc-pricing__price">
                     <span className="dc-pricing__amount">$0</span>
                     <span className="dc-pricing__cadence">/ first audit</span>
                   </p>
+                  <p className="dc-pricing__note">No card required</p>
                   <p className="dc-pricing__strap">
                     See exactly what’s leaking, right now.
                   </p>
@@ -309,9 +313,12 @@ export default async function Home({
                   <li>All 9 detectors over 90 days</li>
                   <li>Findings ranked by lost revenue</li>
                   <li>PDF report, yours to keep</li>
-                  <li>No card required</li>
                   <li>Test-mode runs always free &amp; unlimited</li>
                 </ul>
+                <span className="dc-pricing__cta">
+                  Run a free audit
+                  <span aria-hidden="true">→</span>
+                </span>
               </a>
 
               <a
@@ -320,7 +327,10 @@ export default async function Home({
                 aria-label="Audit — run a free audit to start"
               >
                 <header className="dc-pricing__tier-head">
-                  <p className="dc-pricing__kicker">Pay per run</p>
+                  <p className="dc-pricing__kicker">
+                    <span className="dc-pricing__index">02</span>
+                    Pay per run
+                  </p>
                   <h3 className="dc-pricing__tier-name">Audit</h3>
                   <p className="dc-pricing__price">
                     <span className="dc-pricing__amount">
@@ -328,8 +338,9 @@ export default async function Home({
                     </span>
                     <span className="dc-pricing__cadence">/ audit</span>
                   </p>
+                  <p className="dc-pricing__note">One-time · no subscription</p>
                   <p className="dc-pricing__strap">
-                    Re-run on your own schedule. No subscription.
+                    Re-run on your own schedule.
                   </p>
                 </header>
                 <ul className="dc-pricing__features">
@@ -338,6 +349,10 @@ export default async function Home({
                   <li>PDF report each run, yours to keep</li>
                   <li>Pay per run, cancel nothing</li>
                 </ul>
+                <span className="dc-pricing__cta">
+                  Re-run any time
+                  <span aria-hidden="true">→</span>
+                </span>
               </a>
 
               <a
@@ -347,6 +362,7 @@ export default async function Home({
               >
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker dc-pricing__kicker--rec">
+                    <span className="dc-pricing__index">03</span>
                     Recommended
                   </p>
                   <h3 className="dc-pricing__tier-name">Monitor</h3>
@@ -355,6 +371,9 @@ export default async function Home({
                       ${MONITOR_PRICE_USD}
                     </span>
                     <span className="dc-pricing__cadence">/ month</span>
+                  </p>
+                  <p className="dc-pricing__note">
+                    Billed monthly · cancel anytime
                   </p>
                   <p className="dc-pricing__strap">
                     Never check manually again.
@@ -366,6 +385,10 @@ export default async function Home({
                   <li>Dashboard with full leak history</li>
                   <li>{MONITOR_TRIAL_DAYS}-day free trial</li>
                 </ul>
+                <span className="dc-pricing__cta dc-pricing__cta--accent">
+                  Start monitoring
+                  <span aria-hidden="true">→</span>
+                </span>
               </a>
             </div>
 
