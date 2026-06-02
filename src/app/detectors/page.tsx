@@ -211,11 +211,13 @@ export default function DetectorsPage(): React.ReactNode {
                 Nine checks on the boundary between Stripe and your app DB.
               </h1>
               <p className="dc-block__sub">
-                Every detector below is a deterministic comparison between two
-                sources of truth. We never invent numbers. We never train
-                models on your data. If a finding lands in your PDF, you can
-                trace it back to the Stripe row and the CSV cell that
-                disagree.
+                Every detector below is deterministic — we never invent
+                numbers, never train models on your data. Some checks run on
+                Stripe alone (delivery failures, expired coupons, expiring
+                cards); the rest compare Stripe against the subscription CSV
+                you upload. Either way, every finding in your PDF traces back
+                to the exact Stripe row — and, where a CSV is involved, the
+                cell that disagrees.
               </p>
             </div>
 
