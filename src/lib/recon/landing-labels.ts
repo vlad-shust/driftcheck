@@ -18,7 +18,7 @@ export function landingLabel(category: DriftCategory): string {
     case "D5":
       return "ghost customer";
     case "D6":
-      return "stuck dunning";
+      return "failed payment, still active";
     case "D7":
       return "trial never converted";
     case "D8":

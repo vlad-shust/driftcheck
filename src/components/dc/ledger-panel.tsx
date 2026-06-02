@@ -26,7 +26,7 @@ const REVEAL_STEP_MS = 480;
 const FALLBACK_FINDINGS: ReadonlyArray<Finding> = [
   { amount: "$2,317.00", type: "silent webhook fail", age: "38m ago", meta: "acct_1Q••••3K · cus_4f••••7n" },
   { amount: "$847.00", type: "ghost customer", age: "3h ago", meta: "acct_1L••••8M · cus_9k••••2x" },
-  { amount: "$1,204.00", type: "stuck dunning", age: "9h ago", meta: "acct_1P••••2N · ch_8t••••5d" },
+  { amount: "$1,204.00", type: "failed payment, still active", age: "9h ago", meta: "acct_1P••••2N · ch_8t••••5d" },
   { amount: "$623.00", type: "plan / price drift", age: "yesterday", meta: "acct_1S••••9X · cus_3r••••1q" },
   { amount: "$3,910.00", type: "trial never converted", age: "yesterday", meta: "acct_1R••••7B · cus_6h••••4p" },
   { amount: "$412.00", type: "webhook delivery fail", age: "2d ago", meta: "acct_1T••••4P · we_2v••••0w" },
@@ -34,7 +34,7 @@ const FALLBACK_FINDINGS: ReadonlyArray<Finding> = [
   { amount: "$298.00", type: "plan / price drift", age: "3d ago", meta: "acct_1V••••8R · cus_7n••••0z" },
   { amount: "$5,840.00", type: "silent webhook fail", age: "3d ago", meta: "acct_1W••••2J · cus_8p••••1k" },
   { amount: "$179.50", type: "ghost customer", age: "4d ago", meta: "acct_1X••••5C · cus_2b••••9f" },
-  { amount: "$946.00", type: "stuck dunning", age: "4d ago", meta: "acct_1Y••••7H · ch_4n••••8s" },
+  { amount: "$946.00", type: "failed payment, still active", age: "4d ago", meta: "acct_1Y••••7H · ch_4n••••8s" },
   { amount: "$2,084.99", type: "trial never converted", age: "5d ago", meta: "acct_1Z••••1D · cus_9q••••3t" },
   { amount: "$57.10", type: "sub state mismatch", age: "5d ago", meta: "acct_1A••••4F · cus_6l••••5v" },
   { amount: "$1,128.40", type: "silent webhook fail", age: "6d ago", meta: "acct_1B••••9G · cus_0w••••2y" },
