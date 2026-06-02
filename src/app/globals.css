@@ -1262,6 +1262,8 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-field__opt::before { content: "· "; }
 /* "required" reads as a real constraint, not a muted aside like "optional". */
 .dc-field__opt--req { color: var(--dc-accent); }
+/* Inline accent for qualifier words mid-label (e.g. "optional" on the CSV field). */
+.dc-field__hl { color: var(--dc-accent); }
 .dc-input {
   display: block;
   width: 100%;

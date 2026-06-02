@@ -482,7 +482,7 @@ export function IntakeForm(): React.ReactNode {
         </div>
 
         <label className="dc-field__lbl" htmlFor="stripeKey">
-          Stripe restricted key (read-only scopes)
+          Stripe restricted key (read-only scopes) <span className="dc-field__opt dc-field__opt--req">required</span>
         </label>
         <input
           className="dc-input"
@@ -550,7 +550,7 @@ export function IntakeForm(): React.ReactNode {
 
       <div className="dc-field">
         <label className="dc-field__lbl" htmlFor="csv">
-          Add your customer list — optional, unlocks 5 more checks
+          Add your customer list — <span className="dc-field__hl">optional</span>, unlocks 5 more checks
         </label>
         <p className="dc-help dc-help--lead">
           Leave this blank and we still check your Stripe account on its own.
