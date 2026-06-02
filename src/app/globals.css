@@ -126,6 +126,9 @@
   }
   html {
     @apply font-sans;
+    /* Stop mobile browsers from auto-inflating text after orientation change. */
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
   }
 }
 
@@ -178,7 +181,14 @@ html[data-theme] body { background: var(--dc-bg); }
 
 /* container */
 .dc-container { max-width: var(--dc-container); margin: 0 auto; padding: 0 32px; }
-@media (max-width: 640px) { .dc-container { padding: 0 20px; } }
+@media (max-width: 640px) {
+  /* env() keeps the content clear of side notches under viewport-fit:cover
+     (landscape) while never falling below the 20px phone gutter. */
+  .dc-container {
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+  }
+}
 
 /* doc meta strip */
 .dc-doc-meta {
@@ -279,6 +289,7 @@ html[data-theme] body { background: var(--dc-bg); }
   text-transform: uppercase;
   color: var(--dc-muted);
   border-radius: 0;
+  white-space: nowrap;
   transition: all 150ms ease-out;
 }
 .dc-theme-toggle:hover, .dc-theme-toggle:focus-visible {
@@ -290,12 +301,21 @@ html[data-theme] body { background: var(--dc-bg); }
   /* Tighten the header at phone widths so wordmark + nav link + theme
      toggle fit on one line without wrapping. The page hero re-introduces
      brand context immediately below, so a smaller wordmark is fine. */
-  .dc-nav__inner { padding: 14px 20px; }
+  .dc-nav__inner {
+    padding: 14px max(20px, env(safe-area-inset-right)) 14px max(20px, env(safe-area-inset-left));
+  }
   .dc-nav__actions { gap: 14px; font-size: 13px; }
   .dc-nav__link { white-space: nowrap; }
   .dc-wordmark { font-size: 18px; }
   .dc-wordmark__mark { width: 24px; height: 24px; border-radius: 6px; }
   .dc-theme-toggle { padding: 5px 10px; font-size: 9px; letter-spacing: 0.08em; }
+}
+@media (max-width: 360px) {
+  /* On the tightest phones (≤320–360, iPhone SE class) the wordmark, the
+     "Run a free audit" link, and the toggle can't share one line and start
+     colliding. Drop the nav CTA — the hero "Run free audit" button is the
+     very next thing on screen — and keep a clean wordmark + toggle header. */
+  .dc-nav__link { display: none; }
 }
 
 /* hero */
@@ -696,6 +716,19 @@ html[data-theme] body { background: var(--dc-bg); }
   .dc-proof__cell:nth-child(2n) { border-right: none; }
   .dc-proof__cell:nth-child(-n+2) { border-bottom: 1px solid var(--dc-hairline); }
 }
+/* Phones: a 2-up grid can't hold the wide mono figures ($29,400) at a
+   half-width track — they overflow and force the whole page to scroll
+   sideways. Stack to one column, calm the padding, align to the page
+   gutter, and let each big number own its row. */
+@media (max-width: 520px) {
+  .dc-proof__grid { grid-template-columns: 1fr; }
+  .dc-proof__cell {
+    padding: 26px max(20px, env(safe-area-inset-right)) 26px max(20px, env(safe-area-inset-left));
+    border-right: none;
+    border-bottom: 1px solid var(--dc-hairline);
+  }
+  .dc-proof__cell:last-child { border-bottom: none; }
+}
 .dc-proof__num {
   font-family: var(--dc-mono);
   font-size: 32px;
@@ -780,6 +813,11 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 @media (max-width: 640px) {
   .dc-doc-meta__sep::before { margin: 0 10px; }
+  /* Match the page gutter (was a heavy 32px on phones) + clear side notches. */
+  .dc-doc-meta {
+    padding-left: max(20px, env(safe-area-inset-left));
+    padding-right: max(20px, env(safe-area-inset-right));
+  }
 }
 
 /* ─── /upgrade ──────────────────────────────────────────────────────────
@@ -985,6 +1023,11 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-up__form-input:focus {
   outline: none;
   border-color: var(--dc-accent);
+}
+/* Match .dc-input: 16px on phones so focusing the email field doesn't
+   trigger iOS Safari's zoom-in. */
+@media (max-width: 640px) {
+  .dc-up__form-input { font-size: 16px; }
 }
 .dc-up__form-input[readonly] {
   opacity: 0.85;
@@ -1280,6 +1323,13 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-input:focus { border-color: var(--dc-accent); }
 .dc-input::placeholder { color: var(--dc-muted); opacity: 0.8; }
+/* iOS Safari auto-zooms the page when a focused field is < 16px. Bump the
+   intake inputs to 16px on phones to kill that jump; desktop keeps the 14px
+   editorial size. Same guard repeated for the /upgrade email field below. */
+@media (max-width: 640px) {
+  .dc-input,
+  .dc-mapping__select { font-size: 16px; }
+}
 /* Styled native file input for the /account CSV re-upload — dashed dropzone
    frame + an accent "choose" button, so it reads as intentional and is
    obviously clickable (the bare browser default looked broken). */

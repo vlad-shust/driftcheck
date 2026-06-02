@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Source_Serif_4 } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { BRAND_NAME } from "@/lib/brand";
@@ -25,6 +25,17 @@ export const metadata: Metadata = {
   title: BRAND_NAME,
   description:
     "Read-only, continuous reconciliation between Stripe and your app database. The free Stripe Leak Audit emails a PDF of every silent failure, ghost customer, plan mismatch, and dunning miss across 90 days of your account. We detect — you decide.",
+};
+
+// `viewportFit: cover` lets the page paint edge-to-edge on notched phones; the
+// safe-area-inset padding in globals.css keeps content clear of the notch /
+// home indicator. themeColor paints the browser chrome the warm paper bg
+// (#FAF8F3) — the brand default, which the app uses even under OS dark.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#FAF8F3",
 };
 
 export default function RootLayout({
