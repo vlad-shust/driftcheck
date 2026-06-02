@@ -337,14 +337,23 @@ async function handleSubscriptionUpdated(
   });
   if (!result.workspaceId) {
     // No subscription row yet — checkout.session.completed hasn't been
-    // processed (out-of-order delivery). Skip with a log; Stripe will
-    // re-deliver this event later, by which time the row should exist.
+    // processed (Stripe does NOT guarantee event ordering). Return `error`
+    // (→ 500) so Stripe RETRIES this event with backoff: a 200 here would
+    // tell Stripe to stop, permanently losing this event's real status +
+    // price_id and leaving the row stuck on the checkout path's optimistic
+    // `trialing` / null-price write. `markEventProcessed` only runs for
+    // processed/ignored, so the claim's processed_at stays NULL and the
+    // retry re-claims cleanly once the checkout row exists.
     // eslint-disable-next-line no-console
     console.warn(
-      "[billing] subscription update before checkout — deferred",
+      "[billing] subscription update before checkout — retrying",
       loggerSafe({ stripeSubscriptionId: sub.id, eventType }),
     );
-    return { kind: "ignored", eventType };
+    return {
+      kind: "error",
+      eventType,
+      message: "subscription row not yet created — deferring for Stripe retry",
+    };
   }
 
   // Lifecycle email: trialing → active is the canonical "card added, trial

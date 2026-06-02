@@ -300,15 +300,17 @@ describe("handleBillingWebhook — subscription lifecycle", () => {
     expect(spies.update).toHaveBeenCalledTimes(1);
   });
 
-  it("ignores subscription updates that arrive before checkout (no row to update)", async () => {
+  it("errors (→ Stripe retry) on subscription updates that arrive before checkout", async () => {
     const { deps, spies } = buildDeps({ updateReturns: null });
     const out = await handleBillingWebhook(
       subscriptionEvent("customer.subscription.updated"),
       deps,
     );
-    expect(out.kind).toBe("ignored");
-    // Still marks processed — re-delivery will re-fire and find the row.
-    expect(spies.markProcessed).toHaveBeenCalledTimes(1);
+    // Out-of-order delivery: no row yet. Must NOT 200 — that would tell
+    // Stripe to stop and the event's status/price_id would be lost. Return
+    // error so Stripe retries; processed_at stays NULL for a clean re-claim.
+    expect(out.kind).toBe("error");
+    expect(spies.markProcessed).not.toHaveBeenCalled();
   });
 
   it("on subscription.deleted, sets canceled + downgrades workspace plan", async () => {
