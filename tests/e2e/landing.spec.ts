@@ -75,14 +75,18 @@ test.describe("Landing page", () => {
     await page
       .locator('input[name="stripeKey"]')
       .fill("sk_definitely_not_restricted");
-    await page
-      .getByRole("button", { name: /Run my Stripe audit/i })
-      .click();
+    // A malformed key fails the pattern, so it can't be submitted: the field
+    // reports patternMismatch and the submit button stays disabled (the modal
+    // gates submit on a valid key in every tier). No click — it's not
+    // actionable.
     const key = page.locator('input[name="stripeKey"]');
     const validity = await key.evaluate(
       (el) => (el as HTMLInputElement).validity.patternMismatch,
     );
     expect(validity).toBe(true);
+    await expect(
+      page.getByRole("button", { name: /Run my Stripe audit/i }),
+    ).toBeDisabled();
   });
 
   test("file attach UI: drop zone heading + subline render in empty state", async ({
@@ -130,11 +134,11 @@ test.describe("Landing page", () => {
     await expect(page.locator(".dc-dropzone__name")).toHaveCount(0);
   });
 
-  test("FAQ section renders with all 7 questions", async ({ page }) => {
+  test("FAQ section renders with all 6 questions", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator(".dc-acc__item")).toHaveCount(7);
+    await expect(page.locator(".dc-acc__item")).toHaveCount(6);
     await expect(page.locator("#faq-h2")).toContainText(
-      "The seven things you want to know",
+      "The six things you want to know",
     );
   });
 
