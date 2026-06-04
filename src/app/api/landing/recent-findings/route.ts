@@ -40,20 +40,21 @@ function formatAmount(cents: number): string {
 }
 
 /**
- * "cus_UT2UkGqXMohPV2" → "cus_UT2U••••V2". Keeps the type prefix plus a little
- * entropy on each side so a row reads as a genuine Stripe object without
- * exposing a resolvable id on a public endpoint.
+ * "cus_UT2UkGqXMohPV2" → "cus_UT2U••••hPV2". Keeps the type prefix plus enough
+ * entropy on each side so a row reads as a genuine Stripe object — and so two
+ * customers created in the same batch (shared leading prefix) stay visibly
+ * distinct — without exposing a resolvable id on a public endpoint.
  */
 function maskStripeId(id: string): string {
   const sep = id.indexOf("_");
   if (sep === -1 || sep >= id.length - 1) {
     // No recognizable `prefix_` shape — mask the middle generically.
-    return id.length <= 6 ? id : `${id.slice(0, 4)}••••${id.slice(-2)}`;
+    return id.length <= 8 ? id : `${id.slice(0, 4)}••••${id.slice(-4)}`;
   }
   const prefix = id.slice(0, sep + 1); // includes the underscore, e.g. "cus_"
   const body = id.slice(sep + 1);
-  if (body.length <= 6) return `${prefix}${body}`;
-  return `${prefix}${body.slice(0, 4)}••••${body.slice(-2)}`;
+  if (body.length <= 8) return `${prefix}${body}`;
+  return `${prefix}${body.slice(0, 4)}••••${body.slice(-4)}`;
 }
 
 function formatAge(createdAt: Date, now: number): string {
