@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { IntakeForm } from "./intake-form";
 import { LedgerPanel } from "@/components/dc/ledger-panel";
+import { LeakEstimator } from "@/components/dc/leak-estimator";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { DetectorCards } from "@/components/dc/detector-cards";
 import { FaqAccordion } from "@/components/dc/faq-accordion";
@@ -19,6 +20,15 @@ import {
   AUDIT_PRICE_USD,
   MONITOR_PRICE_USD,
   MONITOR_TRIAL_DAYS,
+  KEY_WALKTHROUGH_VIDEO_URL,
+  KEY_WALKTHROUGH_POSTER_URL,
+  KEY_WALKTHROUGH_CAPTION,
+  STEP_FIND_VIDEO_URL,
+  STEP_FIND_POSTER_URL,
+  STEP_FIND_CAPTION,
+  STEP_REPORT_VIDEO_URL,
+  STEP_REPORT_POSTER_URL,
+  STEP_REPORT_CAPTION,
 } from "@/lib/brand";
 
 const ANCHORS: ReadonlyArray<{
@@ -29,27 +39,79 @@ const ANCHORS: ReadonlyArray<{
   hrefLabel?: string;
 }> = [
   {
-    num: "5%",
+    num: "25%",
     label:
-      "of Stripe webhooks fail silently in a typical month — charges and cancellations your app never hears about.",
+      "of lapsed subscriptions are pure payment failures — not customers choosing to leave.",
+    href: "https://stripe.com/blog/how-we-built-it-smart-retries",
+    hrefLabel: "Source: Stripe",
   },
   {
-    num: "$29,400",
-    qual: "/ yr",
+    num: "10 detectors",
     label:
-      "what that 5% costs at 1,000 subscribers on a $49 plan: 50 silent failures every month, all year.",
-  },
-  {
-    num: "9 detectors",
-    label:
-      "webhook fails, ghost customers, plan/price drift, dunning misses, trial leaks, expired coupons, expiring cards. Four run from your key alone; a CSV unlocks the rest.",
+      "Webhook fails, ghost customers, plan drift, dunning, uncollected subs. Five run from your key alone.",
     href: "/detectors",
     hrefLabel: "See how each one works",
   },
   {
     num: "Read-only",
     label:
-      "a restricted key that physically can’t charge, refund, or edit — Stripe blocks writes, not us. Revoke in one click.",
+      "A restricted key that can’t charge, refund, or edit. Stripe blocks writes, not us.",
+  },
+];
+
+// How-it-works steps. Each may carry an optional walkthrough video (env-gated
+// via brand.ts); a step with no videoUrl renders text-only. `body` is a
+// ReactNode so step 02 keeps its inline /detectors link.
+const STEPS: ReadonlyArray<{
+  num: string;
+  title: string;
+  body: React.ReactNode;
+  videoUrl?: string | null;
+  posterUrl?: string | null;
+  caption?: string;
+}> = [
+  {
+    num: "01",
+    title: "Connect your Stripe",
+    body: (
+      <>
+        Use a read-only key. We can’t change anything, and you can revoke it
+        anytime.
+      </>
+    ),
+    videoUrl: KEY_WALKTHROUGH_VIDEO_URL,
+    posterUrl: KEY_WALKTHROUGH_POSTER_URL,
+    caption: KEY_WALKTHROUGH_CAPTION,
+  },
+  {
+    num: "02",
+    title: "We find the leaks",
+    body: (
+      <>
+        We scan the last 90 days of your Stripe data for silent billing
+        problems —{" "}
+        <Link className="dc-inline-link" href="/detectors">
+          across all 10 detectors
+        </Link>
+        .
+      </>
+    ),
+    videoUrl: STEP_FIND_VIDEO_URL,
+    posterUrl: STEP_FIND_POSTER_URL,
+    caption: STEP_FIND_CAPTION,
+  },
+  {
+    num: "03",
+    title: "Get your report",
+    body: (
+      <>
+        You’ll receive a clear PDF showing every leak we found, ranked by
+        impact.
+      </>
+    ),
+    videoUrl: STEP_REPORT_VIDEO_URL,
+    posterUrl: STEP_REPORT_POSTER_URL,
+    caption: STEP_REPORT_CAPTION,
   },
 ];
 
@@ -144,16 +206,6 @@ export default async function Home({
 
   return (
     <div className="dc-page flex flex-1 flex-col">
-      {/* Doc-meta strip */}
-      <div className="dc-doc-meta" aria-label="Document meta">
-        <span>
-          {BRAND_NAME}
-          <span className="dc-doc-meta__sep" aria-hidden />
-          {BRAND_DOMAIN}
-        </span>
-        <span>The trust layer for SaaS billing</span>
-      </div>
-
       {/* Nav */}
       <header className="dc-nav">
         <div className="dc-nav__inner">
@@ -162,11 +214,9 @@ export default async function Home({
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
-            <a className="dc-nav__link dc-nav__link--section" href="#how">How it works</a>
             <a className="dc-nav__link dc-nav__link--section" href="#pricing">Pricing</a>
-            <a className="dc-nav__link dc-nav__link--section" href="#faq">FAQ</a>
-            <Link className="dc-nav__link dc-nav__link--section" href="/detectors">Detectors</Link>
             <a className="dc-nav__link" href="#audit">Run a free audit</a>
+            <Link className="dc-nav__signin" href="/signin">Sign in</Link>
             <ThemeToggle />
           </nav>
         </div>
@@ -180,27 +230,24 @@ export default async function Home({
               <div>
                 <p className="dc-eyebrow">Deep Stripe audit</p>
                 <h1 id="hero-headline" className="dc-display">
-                  Your Stripe is leaking money.
-                  <span className="dc-display__accent">
-                    You just don’t see it.
-                  </span>
+                  {/* nbsp binds "leaking money." so the key word can't orphan
+                      alone on line 2; rag settles to "Your Stripe is /
+                      leaking money." at every width. */}
+                  {"Your Stripe is leaking money."}
+                  <span className="dc-display__accent">You just don’t see it.</span>
                 </h1>
                 <p className="dc-lede">
-                  Small billing problems quietly drain thousands in revenue every year.
-                  Run a free audit and see exactly where it’s happening.
+                  Failed payments, expired cards, plan drift, dead webhooks,
+                  stale coupons — we find them all.
                 </p>
+                <LeakEstimator />
                 <div className="dc-cta-row">
-                  <a href="#audit" className="dc-btn">
-                    Run free audit
+                  <a href="#audit" className="dc-btn dc-btn--hero">
+                    Run my audit
                     <span className="dc-btn__arrow" aria-hidden>
                       →
                     </span>
                   </a>
-                  <span className="dc-cta-meta">
-                    Read-only key<span className="dc-cta-meta__sep" aria-hidden />A few
-                    minutes<span className="dc-cta-meta__sep" aria-hidden />First audit
-                    free, no card
-                  </span>
                 </div>
               </div>
 
@@ -220,9 +267,20 @@ export default async function Home({
                 </div>
                 <p className="dc-proof__label">{a.label}</p>
                 {a.href ? (
-                  <Link className="dc-inline-link dc-proof__link" href={a.href}>
-                    {a.hrefLabel ?? "Learn more"} →
-                  </Link>
+                  a.href.startsWith("http") ? (
+                    <a
+                      className="dc-inline-link dc-proof__link"
+                      href={a.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {a.hrefLabel ?? "Learn more"} →
+                    </a>
+                  ) : (
+                    <Link className="dc-inline-link dc-proof__link" href={a.href}>
+                      {a.hrefLabel ?? "Learn more"} →
+                    </Link>
+                  )
                 ) : null}
               </div>
             ))}
@@ -238,35 +296,36 @@ export default async function Home({
                 Three steps. Free audit. No card required.
               </h2>
             </div>
-            <ol className="dc-how__grid">
-              <li className="dc-how__step">
-                <span className="dc-how__num">01</span>
-                <h3 className="dc-how__title">Connect your Stripe</h3>
-                <p className="dc-how__body">
-                  Use a read-only key. We can’t change anything, and you can
-                  revoke it anytime.
-                </p>
-              </li>
-              <li className="dc-how__step">
-                <span className="dc-how__num">02</span>
-                <h3 className="dc-how__title">We find the leaks</h3>
-                <p className="dc-how__body">
-                  We scan the last 90 days of your Stripe data for silent
-                  billing problems —{" "}
-                  <Link className="dc-inline-link" href="/detectors">
-                    across all 9 detectors
-                  </Link>
-                  .
-                </p>
-              </li>
-              <li className="dc-how__step">
-                <span className="dc-how__num">03</span>
-                <h3 className="dc-how__title">Get your report</h3>
-                <p className="dc-how__body">
-                  You’ll receive a clear PDF showing every leak we found,
-                  ranked by impact.
-                </p>
-              </li>
+            <ol className="dc-how__rows">
+              {STEPS.map((step) => (
+                <li
+                  key={step.num}
+                  className={`dc-how__row${step.videoUrl ? " dc-how__row--media" : ""}`}
+                >
+                  <div className="dc-how__copy">
+                    <span className="dc-how__num">{step.num}</span>
+                    <h3 className="dc-how__title">{step.title}</h3>
+                    <p className="dc-how__body">{step.body}</p>
+                  </div>
+                  {step.videoUrl ? (
+                    <figure className="dc-how__media">
+                      <video
+                        controls
+                        preload="metadata"
+                        playsInline
+                        {...(step.posterUrl ? { poster: step.posterUrl } : {})}
+                      >
+                        <source src={step.videoUrl} type="video/mp4" />
+                      </video>
+                      {step.caption ? (
+                        <figcaption className="dc-how__media-cap">
+                          {step.caption}
+                        </figcaption>
+                      ) : null}
+                    </figure>
+                  ) : null}
+                </li>
+              ))}
             </ol>
           </div>
         </section>
@@ -282,9 +341,8 @@ export default async function Home({
                 See the leaks first. Pay only when you want more.
               </h2>
               <p className="dc-pricing__sub">
-                Your first audit is free. Re-run it for ${AUDIT_PRICE_USD} any
-                time, or let the monitor watch every night — no subscription
-                required to start.
+                First audit free. Re-run for ${AUDIT_PRICE_USD} any time, or
+                let the monitor watch nightly.
               </p>
             </div>
 
@@ -310,7 +368,7 @@ export default async function Home({
                   </p>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>All 9 detectors over 90 days</li>
+                  <li>All 10 detectors over 90 days</li>
                   <li>Findings ranked by lost revenue</li>
                   <li>PDF report, yours to keep</li>
                   <li>Test-mode runs always free &amp; unlimited</li>
@@ -344,7 +402,7 @@ export default async function Home({
                   </p>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>Fresh 90-day scan, same 9 detectors</li>
+                  <li>Fresh 90-day scan, same 10 detectors</li>
                   <li>Full report re-emailed as a new PDF</li>
                   <li>PDF report each run, yours to keep</li>
                   <li>Pay per run, cancel nothing</li>
@@ -408,53 +466,25 @@ export default async function Home({
                 {bannerCopy}
               </div>
             ) : null}
-            <div className="dc-block__head">
-              <p className="dc-block__eyebrow">§ 01 · Run a free audit</p>
-              <h2 id="audit-h2" className="dc-block__h2">
-                Get a statement of every silent leak in 90 days of your Stripe data.
-              </h2>
-              <p className="dc-block__sub">
-                Paste a read-only Stripe key — that alone surfaces the main
-                silent leaks. A CSV of your own data is optional and finds more.
-              </p>
-            </div>
-
             <div className="dc-intake">
-              <IntakeForm />
-
-              <div className="dc-intake-side">
-                <dl>
-                  <dt>From your Stripe key alone</dt>
-                  <dd>
-                    Finds the most common silent problems — failed webhooks and
-                    stuck events. No CSV needed.
-                  </dd>
-                  <dt>Adding a CSV (optional)</dt>
-                  <dd>
-                    Compares your own database against Stripe too, unlocking
-                    ghost customers, plan mismatches, and dunning issues.
-                  </dd>
-                  <dt>How long</dt>
-                  <dd>
-                    Under 5 minutes. Results appear right here on the page.
-                  </dd>
-                  <dt>What it costs</dt>
-                  <dd>
-                    The audit is <strong>free</strong>. Test-mode keys run free
-                    and unlimited; your first live audit is free too, and
-                    re-running a live audit later is ${AUDIT_PRICE_USD}. Upgrade
-                    to continuous monitoring anytime for ${MONITOR_PRICE_USD}/mo
-                    ({MONITOR_TRIAL_DAYS}-day free trial).
-                  </dd>
-                  <dt>Our guarantee</dt>
-                  <dd>
-                    If your first audit doesn’t surface at least{" "}
-                    <strong>$500/mo</strong> of recoverable issues, your first
-                    month of monitoring is free — email support@driftcheck.io
-                    within 30 days.
-                  </dd>
-                </dl>
+              <div className="dc-intake__intro">
+                <p className="dc-block__eyebrow">§ 01 · Run a free audit</p>
+                <h2 id="audit-h2" className="dc-block__h2">
+                  Get a statement of every silent leak in 90 days of your Stripe data.
+                </h2>
+                <p className="dc-block__sub">
+                  Paste a read-only Stripe key — a CSV of your own data is
+                  optional and finds more.
+                </p>
+                <p className="dc-intake__seal">
+                  <span className="dc-intake__seal-k">Guarantee</span>
+                  If your first audit doesn’t surface at least{" "}
+                  <strong>$500/mo</strong> of recoverable issues, your first
+                  month of monitoring is free.
+                </p>
               </div>
+
+              <IntakeForm />
             </div>
           </div>
         </section>

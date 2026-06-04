@@ -120,6 +120,13 @@ Single restrained palette. Indigo means *meaningful*; firebrick means
 - `accent` italic Fraunces is reserved for the close-out clause of the
   hero headline ("We find the gap.") and headline rhymes — it's the
   signature, don't overuse.
+- **Marketing accent discipline (2026-06-03):** on the landing, `accent`
+  indigo is reserved for *actions* — the hero CTA and the single filled
+  Monitor pricing button. Eyebrows, nav-link hover, and proof-bar numbers
+  render in ink/muted, not indigo. Firebrick (`critical`) carries every
+  loss figure: the hero leak-estimator total and the ledger "$ at risk"
+  tally, in addition to the per-row amounts. The hero headline italic keeps
+  its indigo as the one signature exception.
 
 ## Spacing
 
@@ -202,8 +209,11 @@ acct_1Q••••3K · cus_4f••••7n
 
 ## Page-level patterns
 
-- **Marketing landing (`/`):** doc-meta strip → hero (split) → proof bar
-  (4 hairline-divided cells) → intake form section → FAQ → footer note.
+- **Marketing landing (`/`):** hero (split: serif headline + **audit-statement
+  leak estimator** + CTA, with the live ledger panel right) → proof bar
+  (3 hairline-divided cells) → how-it-works → pricing → intake form → FAQ →
+  footer note. (The top doc-meta strip was removed from the landing 2026-06-03;
+  it still chromes the audit/expired pages.)
 - **Audit results (`/audits/[runId]`):** doc-meta strip with run ID +
   date + 90d window → display-size summary line ("12 findings ·
   $9,313.00 total directional impact") → ghost button "Download PDF" →
@@ -270,3 +280,8 @@ acct_1Q••••3K · cus_4f••••7n
 | 2026-05-02 | Indigo `#3D3D85` accent over Stripe's `#635BFF` | Stripe-adjacent without copying. Document-leaning (more clinical, less fintech-fun). Passes AAA on `#FAF8F3` at display size. |
 | 2026-05-02 | Firebrick `#A12C2C` reserved for loss only | Loss is sober, not panicked. Bright red would feel pushy — explicitly contradicted by the user's "not too pushy" constraint. |
 | 2026-05-30 | Sanctioned SVG data-viz on the results dashboard | User asked for charts + an elite loading screen on `/audits/[runId]`. Hand-rolled severity donut + detector bars (brand palette, no lib, reduced-motion-gated) + a staged-checklist/live-ticker loader. Scoped to the product results surface only; marketing stays chart-free. See "Sanctioned exception" under Layout. |
+| 2026-06-03 | Landing declutter — indigo for actions only | Advisor feedback: page read as cluttered, "I don't know where to look," CTA not dominant (too many competing indigos). Indigo pulled off the eyebrow, nav-link hover, and the proof-bar numbers (now ink); the only indigo above the fold is the hero CTA + the one filled Monitor button. Proof bar trimmed 4→3 cells, hero/pricing copy cut, pricing CTAs promoted from faint mono labels to real buttons (2 outline + 1 filled). |
+| 2026-06-03 | Hero leak estimator + count-up | Interactive worksheet (subscribers × avg plan × 12 × 5% → firebrick "$X/yr likely leaking") answers "how much can I save?" in the first viewport. The count-up is the only new landing motion; it is reduced-motion-gated (snaps to value), so "documents do not animate" still holds for motion-sensitive users. The looping scan demo was deliberately NOT shipped — the Motion section is unchanged. Leak rate centralised as `BILLING_LEAK_RATE` in `brand.ts`. |
+| 2026-06-03 | Hero headline opsz fix | The hero `.dc-display` was stuck at `opsz 48` (section-h2 scale) while its italic accent line was `opsz 60` — so the two lines were different optical cuts of Source Serif 4 and read as disjointed ("something doesn't click"). Set the upright to `opsz 60` to match the accent (one cohesive display cut), size `clamp(40px,5vw,64px)`, line-height 1.06, tracking -0.021em. Note: capped at 64px (below the 72–80px ideal) because the italic close-out "You just don't see it." must stay on one line inside the 60/40 hero column. |
+| 2026-06-03 | Estimator → audit-statement; doc-meta strip dropped | "Generic calculator box" felt un-elite. Re-rendered the hero estimator as a line from a forensic audit statement: mono-caps header with a fill-rule, dot-leader line items with inline-editable figures (`.dc-stmt-*`), a firebrick total band ruled in ink, and a bare "Sources · Stripe · Baremetrics · Paddle" line (references only — the prose disclosure was cut). It now rhymes with the live ledger panel opposite. Also removed the top doc-meta strip from the landing (user request) — the nav is now the top edge. |
+| 2026-06-03 | Honest sourcing of the landing numbers | Source-verification sweep found NO published source for "5% of webhooks fail silently" — every "~20% of webhooks fail" stat online is fabricated/misattributed, and the only real measured figure is ~0.3% (Dodo Payments), ~16× below our claim. Fix: (a) the estimator's 5% is reframed as a CONSERVATIVE share-of-revenue modeling assumption (5% of ARR sits below the cited 3–9% billing-leak range), labeled as ours, with a "How we estimate this" disclosure citing Stripe / Baremetrics / Paddle; (b) the proof-bar "5%" cell is replaced with Stripe's own primary stat — "25% of lapsed subscriptions are purely payment failures" — linked to [stripe.com/blog/how-we-built-it-smart-retries]. Rule going forward: never present an unsourced rate as fact on marketing; cite a primary source or label it our estimate. |

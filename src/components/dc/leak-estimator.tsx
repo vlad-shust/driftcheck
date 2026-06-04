@@ -1,0 +1,187 @@
+"use client";
+
+// Landing hero leak estimator — styled as a line from a forensic audit
+// statement (mono-caps header + dot-leader line items + a firebrick total).
+// subscribers × avgPlan × 12 × BILLING_LEAK_RATE → 5% of ARR, counting up on
+// change. The 5% is a CONSERVATIVE modeling assumption (see brand.ts), not a
+// measured webhook rate; the source line cites the real billing-leak research.
+// Never touches real data. The count-up is the only new motion on the landing
+// and is gated on prefers-reduced-motion.
+
+import { useEffect, useRef, useState } from "react";
+import { BILLING_LEAK_RATE, LEAK_ESTIMATOR_DEFAULTS } from "@/lib/brand";
+
+// Sane clamps so a fat-fingered input can't render an absurd figure.
+const SUBS_MAX = 1_000_000;
+const PLAN_MAX = 10_000;
+const COUNT_UP_MS = 520;
+const RATE_PCT = Math.round(BILLING_LEAK_RATE * 100);
+
+const USD = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+const COMPACT = new Intl.NumberFormat("en-US");
+
+// Strip non-digits, parse, clamp. Empty → 0 so the field can be cleared while
+// typing and the total gracefully reads $0.
+function clampInt(raw: string, max: number): number {
+  const digits = raw.replace(/[^0-9]/g, "");
+  if (digits === "") return 0;
+  const n = Number.parseInt(digits, 10);
+  return Number.isNaN(n) ? 0 : Math.min(n, max);
+}
+
+// 5% of annual revenue (subs × plan × 12). See BILLING_LEAK_RATE for sourcing.
+function annualLeak(subscribers: number, avgPlanUsd: number): number {
+  return Math.round(subscribers * avgPlanUsd * 12 * BILLING_LEAK_RATE);
+}
+
+// Size an editable value to its content so the dotted underline hugs the
+// digits (and the dot-leader runs right up to a tight, right-aligned figure).
+function chWidth(text: string): string {
+  return `${Math.max(text.length, 2) + 0.15}ch`;
+}
+
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+  );
+}
+
+export function LeakEstimator(): React.ReactNode {
+  // Annotated number, not the `as const` literal the defaults would infer.
+  const [subscribers, setSubscribers] = useState<number>(
+    LEAK_ESTIMATOR_DEFAULTS.subscribers,
+  );
+  const [avgPlanUsd, setAvgPlanUsd] = useState<number>(
+    LEAK_ESTIMATOR_DEFAULTS.avgPlanUsd,
+  );
+
+  const subsStr = subscribers === 0 ? "" : COMPACT.format(subscribers);
+  const planStr = avgPlanUsd === 0 ? "" : COMPACT.format(avgPlanUsd);
+  const target = annualLeak(subscribers, avgPlanUsd);
+  // `shown` is the animated display value; `target` is the settled truth that
+  // SSR renders and the sr-only live region announces.
+  const [shown, setShown] = useState(target);
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+
+  // Count `shown` toward `target` whenever the target changes (cubic ease-out,
+  // ~520ms). First mount has shown === target (delta 0) so it renders the
+  // figure statically — quiet on load, lively only when the reader edits.
+  // Reduced motion snaps. Reading `shownRef` (not `shown`) keeps the effect
+  // off the per-frame dependency treadmill.
+  useEffect(() => {
+    if (prefersReducedMotion()) {
+      setShown(target);
+      return;
+    }
+    const from = shownRef.current;
+    const delta = target - from;
+    if (delta === 0) return;
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number): void => {
+      const t = Math.min(1, (now - start) / COUNT_UP_MS);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setShown(Math.round(from + delta * eased));
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+
+  return (
+    <div className="dc-stmt" role="group" aria-label="Estimate potential annual leak">
+      <p className="dc-stmt__head">
+        <span>Estimate potential annual leak</span>
+        <span className="dc-stmt__head-rule" aria-hidden />
+      </p>
+
+      <div className="dc-stmt__rows">
+        <label className="dc-stmt__row">
+          <span className="dc-stmt__label">Subscribers</span>
+          <span className="dc-stmt__leader" aria-hidden />
+          <span className="dc-stmt__value">
+            <input
+              className="dc-stmt__input"
+              style={{ width: chWidth(subsStr) }}
+              inputMode="numeric"
+              autoComplete="off"
+              value={subsStr}
+              onChange={(e) => setSubscribers(clampInt(e.target.value, SUBS_MAX))}
+              aria-label="Number of active subscribers"
+            />
+          </span>
+        </label>
+
+        <label className="dc-stmt__row">
+          <span className="dc-stmt__label">Avg plan / mo</span>
+          <span className="dc-stmt__leader" aria-hidden />
+          <span className="dc-stmt__value">
+            <span className="dc-stmt__prefix" aria-hidden>
+              $
+            </span>
+            <input
+              className="dc-stmt__input"
+              style={{ width: chWidth(planStr) }}
+              inputMode="numeric"
+              autoComplete="off"
+              value={planStr}
+              onChange={(e) => setAvgPlanUsd(clampInt(e.target.value, PLAN_MAX))}
+              aria-label="Average plan price per month, in dollars"
+            />
+          </span>
+        </label>
+      </div>
+
+      <p className="dc-stmt__total">
+        <span className="dc-stmt__total-lbl">
+          Likely leaking
+          <span className="dc-stmt__total-sub">{RATE_PCT}% of revenue (est.)</span>
+        </span>
+        <span className="dc-stmt__total-amt">
+          <span aria-hidden>{USD.format(shown)}</span>
+          <span className="dc-stmt__per" aria-hidden>
+            {" "}
+            / yr
+          </span>
+          <span className="dc-stmt__sr" aria-live="polite">
+            Likely leaking {USD.format(target)} per year
+          </span>
+        </span>
+      </p>
+
+      <p className="dc-stmt__src">
+        <span className="dc-stmt__src-lbl">Sources</span>
+        <a
+          className="dc-stmt__src-link"
+          href="https://stripe.com/blog/how-we-built-it-smart-retries"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Stripe
+        </a>
+        <a
+          className="dc-stmt__src-link"
+          href="https://baremetrics.com/blog/involuntary-churn"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Baremetrics
+        </a>
+        <a
+          className="dc-stmt__src-link"
+          href="https://www.paddle.com/resources/reduce-voluntary-and-involuntary-churn"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Paddle
+        </a>
+      </p>
+    </div>
+  );
+}

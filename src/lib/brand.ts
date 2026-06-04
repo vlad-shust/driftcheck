@@ -59,6 +59,27 @@ export const MONITOR_MONTHLY_PRICE_USD = 100;
 export const MONITOR_TRIAL_DAYS = 14;
 
 /**
+ * Conservative share of REVENUE the landing leak estimator models as quietly
+ * lost to failed payments + billing drift. Deliberately a modeling assumption,
+ * NOT a measured webhook-failure rate — there is no published webhook
+ * silent-failure statistic (we checked; the one real measured figure is ~0.3%,
+ * Dodo Payments). 5% sits at the LOW end of independently-sourced billing-leak
+ * ranges, so it under-claims rather than over-claims:
+ *   · Stripe — 25% of lapsed subscriptions are purely payment failures
+ *   · Baremetrics — avg subscription business loses ~9% of MRR to failed payments
+ *   · MGI Research / EY — revenue leakage ≈ 3–5% of revenue
+ * Math: `subscribers × avgPlanUsd × 12 × BILLING_LEAK_RATE` = 5% of ARR
+ * (e.g. 1,000 subs × $49 × 12 × 5% = $29,400/yr).
+ */
+export const BILLING_LEAK_RATE = 0.05;
+
+/** Default inputs for the landing leak estimator (the canonical example). */
+export const LEAK_ESTIMATOR_DEFAULTS = {
+  subscribers: 1000,
+  avgPlanUsd: 49,
+} as const;
+
+/**
  * Optional walkthrough video for creating a read-only Stripe restricted key,
  * shown inside the intake form's "How to create a read-only key" details.
  * Hosted on Vercel Blob; set the public URL via env so the asset can be
@@ -75,6 +96,26 @@ export const KEY_WALKTHROUGH_POSTER_URL =
 /** Caption under the walkthrough video. */
 export const KEY_WALKTHROUGH_CAPTION =
   "Watch: creating a read-only restricted key in Stripe (about 30 seconds).";
+
+/**
+ * Optional walkthrough videos for the remaining "How it works" steps. Same
+ * env-swappable Vercel Blob pattern as KEY_WALKTHROUGH_* (= step 01). Named by
+ * step meaning, not number, so reordering a step doesn't strand an env var.
+ * Unset → the step renders text-only (no empty player).
+ */
+export const STEP_FIND_VIDEO_URL =
+  process.env["NEXT_PUBLIC_STEP_FIND_VIDEO_URL"] ?? null;
+export const STEP_FIND_POSTER_URL =
+  process.env["NEXT_PUBLIC_STEP_FIND_POSTER_URL"] ?? null;
+export const STEP_FIND_CAPTION =
+  "Watch: how Driftcheck scans 90 days of Stripe data (about 30 seconds).";
+
+export const STEP_REPORT_VIDEO_URL =
+  process.env["NEXT_PUBLIC_STEP_REPORT_VIDEO_URL"] ?? null;
+export const STEP_REPORT_POSTER_URL =
+  process.env["NEXT_PUBLIC_STEP_REPORT_POSTER_URL"] ?? null;
+export const STEP_REPORT_CAPTION =
+  "Watch: reading your leak report (about 30 seconds).";
 
 /** Canonical upgrade URL (deep-linked from PDF CTA + audit-ready email). */
 export const UPGRADE_URL = `${BRAND_URL}/upgrade`;
@@ -100,4 +141,16 @@ export function buildUpgradeUrl(args: {
   if (args.auditRunId) params.set("audit_run", args.auditRunId);
   const qs = params.toString();
   return qs ? `${UPGRADE_URL}?${qs}` : UPGRADE_URL;
+}
+
+/**
+ * Build an /account URL, optionally carrying an `email` hint. /account is the
+ * dashboard CTA in transactional emails; a click with no session (e.g. a new
+ * device) is forwarded by /account to /signin, where this hint prefills the
+ * OTP email field. The email is the recipient's own address — non-sensitive.
+ */
+export function buildAccountUrl(args: { email?: string | null }): string {
+  if (!args.email) return ACCOUNT_URL;
+  const params = new URLSearchParams({ email: args.email });
+  return `${ACCOUNT_URL}?${params.toString()}`;
 }

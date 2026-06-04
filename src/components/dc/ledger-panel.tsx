@@ -42,6 +42,18 @@ const FALLBACK_FINDINGS: ReadonlyArray<Finding> = [
   { amount: "$729.55", type: "ghost customer", age: "7d ago", meta: "acct_1D••••3T · cus_5u••••0m" },
 ];
 
+const AT_RISK_USD = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  maximumFractionDigits: 0,
+});
+
+// "$2,317.00" → 2317. Tolerant of the masked/formatted strings the feed ships.
+function parseAmount(raw: string): number {
+  const n = Number.parseFloat(raw.replace(/[^0-9.]/g, ""));
+  return Number.isNaN(n) ? 0 : n;
+}
+
 export function LedgerPanel(): React.ReactNode {
   const [findings, setFindings] = useState<ReadonlyArray<Finding>>([]);
   const [usingFallback, setUsingFallback] = useState(false);
@@ -141,6 +153,13 @@ export function LedgerPanel(): React.ReactNode {
   }, [findings.length, introDone]);
 
   const loading = findings.length === 0;
+  // Running "at risk" tally across the whole feed (not just the visible
+  // window) — the firebrick number that makes the ledger read as money on the
+  // line, per the DESIGN.md loss-is-firebrick rule.
+  const leakCount = findings.length;
+  const atRiskLabel = AT_RISK_USD.format(
+    Math.round(findings.reduce((acc, f) => acc + parseAmount(f.amount), 0)),
+  );
   // Always lay out VISIBLE_COUNT slots so the panel height is stable. During
   // the intro, the first `shown` slots hold real rows (each animating in) and
   // the rest stay as skeleton placeholders that get filled top-down.
@@ -185,8 +204,24 @@ export function LedgerPanel(): React.ReactNode {
       }}
     >
       <div className="dc-ledger__header">
-        <span className="dc-ledger__title">Recent findings · last 7 days</span>
-        <span className="dc-ledger__live" aria-hidden="true">Live</span>
+        <div className="dc-ledger__head-top">
+          <span className="dc-ledger__title">Recent findings · last 7 days</span>
+          <span className="dc-ledger__live" aria-hidden="true">Live</span>
+        </div>
+        <p className="dc-ledger__atrisk">
+          {loading ? (
+            <span className="dc-skel dc-skel--md" aria-hidden />
+          ) : (
+            <>
+              <span>{leakCount} leaks</span>
+              <span className="dc-ledger__atrisk-sep" aria-hidden>
+                ·
+              </span>
+              <span className="dc-ledger__atrisk-sum">{atRiskLabel}</span> at
+              risk
+            </>
+          )}
+        </p>
       </div>
       <div aria-live="polite" aria-atomic="false">
         {loading

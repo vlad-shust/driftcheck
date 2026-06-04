@@ -8,11 +8,6 @@
 // Redirects to /audits/{auditRunId} on 202.
 
 import { useRef, useState } from "react";
-import {
-  KEY_WALKTHROUGH_VIDEO_URL,
-  KEY_WALKTHROUGH_POSTER_URL,
-  KEY_WALKTHROUGH_CAPTION,
-} from "@/lib/brand";
 import { encryptBytesBrowser } from "@/lib/crypto/sealed-box-browser";
 import { MAX_CSV_BYTES } from "@/lib/csv/parser";
 import { probeCsvFile } from "@/lib/csv/probe";
@@ -445,8 +440,7 @@ export function IntakeForm(): React.ReactNode {
           disabled={submitting}
         />
         <p className="dc-help">
-          We&rsquo;ll email you the PDF report — and the receipt if you re-run
-          later. Your results also appear right here on the page.
+          We email you the PDF report; your results also appear on this page.
         </p>
       </div>
 
@@ -467,16 +461,8 @@ export function IntakeForm(): React.ReactNode {
               <span className="dc-keytrust__v">No charges, refunds, or deletes.</span>
             </li>
             <li>
-              <span className="dc-keytrust__k">Encrypted</span>
-              <span className="dc-keytrust__v">Sealed on arrival; only our worker opens it.</span>
-            </li>
-            <li>
               <span className="dc-keytrust__k">Revocable</span>
               <span className="dc-keytrust__v">Roll it in Stripe anytime — access dies instantly.</span>
-            </li>
-            <li>
-              <span className="dc-keytrust__k">Purged</span>
-              <span className="dc-keytrust__v">Delete the workspace anytime; 7-day hard purge.</span>
             </li>
           </ul>
         </div>
@@ -498,32 +484,13 @@ export function IntakeForm(): React.ReactNode {
           disabled={submitting}
         />
         <p className="dc-help">
-          Set these eight scopes to <strong>Read</strong>, everything else None:
-          Customers, Subscriptions, Invoices, Charges, Events, Webhook
-          endpoints, Prices, Products.
+          Read-only scopes only — see the 30-second setup below.
         </p>
 
         <details className="dc-keyhelp">
           <summary className="dc-keyhelp__summary">
-            How to create a read-only key — about 30 seconds
+            How to create a read-only key (30 sec)
           </summary>
-          {KEY_WALKTHROUGH_VIDEO_URL ? (
-            <figure className="dc-keyhelp__video">
-              <video
-                controls
-                preload="metadata"
-                playsInline
-                {...(KEY_WALKTHROUGH_POSTER_URL
-                  ? { poster: KEY_WALKTHROUGH_POSTER_URL }
-                  : {})}
-              >
-                <source src={KEY_WALKTHROUGH_VIDEO_URL} type="video/mp4" />
-              </video>
-              <figcaption className="dc-keyhelp__video-cap">
-                {KEY_WALKTHROUGH_CAPTION}
-              </figcaption>
-            </figure>
-          ) : null}
           <ol className="dc-keyhelp__steps">
             <li>
               Open{" "}
@@ -538,7 +505,9 @@ export function IntakeForm(): React.ReactNode {
               (pick Test or Live mode at the top).
             </li>
             <li>
-              Set the scopes above to <strong>Read</strong>.
+              Set these to <strong>Read</strong>, everything else None:
+              Customers, Subscriptions, Invoices, Charges, Events, Webhook
+              endpoints, Prices, Products.
             </li>
             <li>
               Create the key, copy the <code>rk_…</code> value, and paste it
@@ -553,11 +522,9 @@ export function IntakeForm(): React.ReactNode {
           Add your customer list — <span className="dc-field__hl">optional</span>, unlocks 5 more checks
         </label>
         <p className="dc-help dc-help--lead">
-          Leave this blank and we still check your Stripe account on its own.
-          Add a simple export of your customer list (a CSV) and we can also
-          spot customers you&rsquo;re still paying for in Stripe but no longer
-          have, wrong or missing charges, and plans that don&rsquo;t match what
-          they should — by comparing the two sides.
+          Leave it blank and the audit still runs on Stripe alone. Add a
+          customer-list CSV and we also flag ghost customers, wrong or missing
+          charges, and plan mismatches.
         </p>
         {/*
           The hidden <input ref={fileInputRef}> stays mounted across empty
@@ -661,20 +628,6 @@ export function IntakeForm(): React.ReactNode {
             }
           />
         ) : null}
-        <details className="dc-help dc-help--details">
-          <summary>What columns should the CSV have?</summary>
-          <p>
-            Whatever you&apos;ve got — AI maps your headers automatically for
-            you to confirm, so there&apos;s no renaming. Our ideal set is{" "}
-            <code>
-              external_customer_id, email, plan_code, status,
-              current_period_end, created_at
-            </code>
-            , but names like <code>user_id</code> or <code>tier</code> work
-            just as well. Or skip the CSV entirely — the audit still runs on the
-            Stripe-only detectors.
-          </p>
-        </details>
       </div>
 
       <button
@@ -697,9 +650,8 @@ export function IntakeForm(): React.ReactNode {
         )}
       </button>
       <p className="dc-form-foot">
-        We never see card data. The key never leaves our worker unencrypted.
-        You can delete the workspace from your dashboard at any time (7-day
-        hard purge).
+        We never see card data; the key is encrypted before it reaches our
+        worker. Delete the workspace anytime — 7-day hard purge.
       </p>
     </form>
   );

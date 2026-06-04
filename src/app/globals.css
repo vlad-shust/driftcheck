@@ -276,27 +276,68 @@ html[data-theme] body { background: var(--dc-bg); }
   letter-spacing: -0.005em;
 }
 .dc-nav__link:hover, .dc-nav__link:focus-visible {
-  border-bottom-color: var(--dc-accent);
+  /* Ink underline, not indigo — keeps indigo exclusive to the CTA. */
+  border-bottom-color: var(--dc-text);
   outline: none;
 }
+/* "Sign in" — account action for returning customers. A hairline outline chip
+   that reads as a button and stands out from the plain page-nav links, without
+   spending indigo (border goes accent on hover only, like the theme toggle).
+   Keeps the audit CTA the dominant action while giving sign-in a real target. */
+.dc-nav__signin {
+  display: inline-flex;
+  align-items: center;
+  padding: 8px 18px;
+  border: 1px solid var(--dc-hairline);
+  border-radius: 2px;
+  font-family: var(--dc-sans);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--dc-text);
+  white-space: nowrap;
+  transition: border-color 150ms ease-out, color 150ms ease-out;
+}
+.dc-nav__signin:hover, .dc-nav__signin:focus-visible {
+  border-color: var(--dc-accent);
+  color: var(--dc-accent);
+  outline: none;
+}
+/* Below tablet, collapse the Sign in chip alongside Pricing (the hero CTA +
+   footer re-surface these). Placed after the base rule so it wins on source
+   order — both selectors are equal specificity and media queries add none. */
+@media (max-width: 720px) {
+  .dc-nav__signin { display: none; }
+}
+/* Compact square icon button (sun/moon) — pulled back to a utility glyph so the
+   Sign in chip is the prominent account action beside it. */
 .dc-theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: 1px solid var(--dc-hairline);
   background: transparent;
   font-family: var(--dc-mono);
-  font-size: 10px;
-  padding: 6px 12px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  font-size: 15px;
+  line-height: 1;
   color: var(--dc-muted);
-  border-radius: 0;
-  white-space: nowrap;
-  transition: all 150ms ease-out;
+  border-radius: 2px;
+  cursor: pointer;
+  transition: border-color 150ms ease-out, color 150ms ease-out;
 }
 .dc-theme-toggle:hover, .dc-theme-toggle:focus-visible {
   border-color: var(--dc-accent);
   color: var(--dc-accent);
   outline: none;
 }
+.dc-theme-toggle__icon { display: inline-flex; line-height: 1; }
+/* Light mode shows the moon (→ dark); dark mode shows the sun (→ light). */
+.dc-theme-toggle__icon--to-light { display: none; }
+[data-theme="dark"] .dc-theme-toggle__icon--to-dark { display: none; }
+[data-theme="dark"] .dc-theme-toggle__icon--to-light { display: inline-flex; }
 @media (max-width: 480px) {
   /* Tighten the header at phone widths so wordmark + nav link + theme
      toggle fit on one line without wrapping. The page hero re-introduces
@@ -319,7 +360,7 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 
 /* hero */
-.dc-hero { padding: 96px 0 72px; }
+.dc-hero { padding: 60px 0 64px; }
 @media (max-width: 768px) { .dc-hero { padding: 56px 0 48px; } }
 .dc-hero__grid {
   display: grid;
@@ -333,31 +374,48 @@ html[data-theme] body { background: var(--dc-bg); }
 
 .dc-eyebrow {
   font-family: var(--dc-mono);
-  font-size: 12px;
-  letter-spacing: 0.18em;
+  /* Snapped to the DESIGN.md `caps` token (11px / 0.16em) — was 12px/0.18em. */
+  font-size: 11px;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--dc-accent);
+  /* Demoted from accent → muted: indigo is reserved for actions (the CTA +
+     pricing buttons) so the eye has a single place to land. */
+  color: var(--dc-muted);
   display: flex;
   align-items: center;
   gap: 14px;
-  margin-bottom: 36px;
+  margin-bottom: 20px;
 }
 .dc-eyebrow::before {
   content: "";
   display: inline-block;
-  width: 28px;
+  width: 24px;
   height: 1px;
   background: currentColor;
+  /* A hairline tick, not a bold dash — stops it competing with the headline. */
+  opacity: 0.55;
 }
 
 .dc-display {
   font-family: var(--dc-serif);
   font-weight: 400;
-  font-size: clamp(40px, 5vw, 60px);
-  line-height: 1.1;
-  letter-spacing: -0.018em;
-  font-variation-settings: "opsz" 48;
-  max-width: 24ch;
+  /* True hero display per DESIGN.md: opsz 60 (matches the italic accent so the
+     two lines are the same optical cut), not the section-h2 opsz-48 scale it was
+     stuck at — that mismatch is what made the two lines feel disjointed. */
+  font-size: clamp(40px, 5vw, 64px);
+  line-height: 1.06;
+  letter-spacing: -0.021em;
+  font-variation-settings: "opsz" 60;
+  /* Source Serif 4 at display size has real kern pairs + ligatures; enable them
+     so the headline reads "set, not typed" (the global page rule only sets
+     tabular-nums). optimizeLegibility forces kern+liga in Firefox/Safari. */
+  font-feature-settings: "kern" 1, "liga" 1, "calt" 1;
+  text-rendering: optimizeLegibility;
+  /* Orphan/rag quality: keep "money." from stranding (paired with the nbsp
+     bind in the markup). `pretty`, not `balance` — balance equalizes line
+     length and would fight the intentional short-upright / italic-beat shape. */
+  text-wrap: pretty;
+  max-width: 22ch;
   color: var(--dc-text);
   margin: 0;
 }
@@ -367,15 +425,26 @@ html[data-theme] body { background: var(--dc-bg); }
   font-style: italic;
   font-weight: 400;
   font-variation-settings: "opsz" 60;
-  margin-top: 0.22em;
+  /* The italic close-out is the brand signature (DESIGN.md). Its real defect was
+     the slanted left edge falling out of line with the upright title above; the
+     -0.05em text-indent cancels the italic side-bearing so the left edges align
+     exactly (measured delta 0). Looser tracking suits the serif italic's
+     connecting strokes at display size; single line is guaranteed, so lh:1. */
+  line-height: 1;
+  letter-spacing: -0.012em;
+  text-indent: -0.05em;
+  margin-top: 0.18em;
 }
 
 .dc-lede {
   font-size: clamp(17px, 1.4vw, 19px);
-  line-height: 1.5;
+  line-height: 1.45;
   color: var(--dc-muted);
-  margin-top: 36px;
-  max-width: 56ch;
+  margin-top: 24px;
+  /* 46ch holds a tighter document column directly under the 22ch headline's
+     optical width (52ch read ragged-wide); pretty cleans the rag. */
+  max-width: 46ch;
+  text-wrap: pretty;
   letter-spacing: -0.005em;
 }
 .dc-lede strong { color: var(--dc-text); font-weight: 500; }
@@ -385,6 +454,8 @@ html[data-theme] body { background: var(--dc-bg); }
   gap: 24px;
   align-items: center;
   flex-wrap: wrap;
+  /* Extra breathing room between the estimator's source line and the CTA so the
+     button reads as a separate, deliberate next step. */
   margin-top: 44px;
 }
 /* `.dc-page a` / `.dc-page button` set `color: inherit` at specificity
@@ -426,6 +497,16 @@ html[data-theme] body { background: var(--dc-bg); }
   opacity: 1;
 }
 .dc-btn--block { width: 100%; justify-content: center; padding: 16px 20px; }
+/* Hero CTA — the single dominant indigo object above the fold. Larger tap
+   target + type so nothing else competes for the first click. */
+.dc-page .dc-btn--hero {
+  padding: 18px 34px;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+/* A slightly smaller, lighter arrow reads "considered" — the label carries the
+   weight. Color-only hover (no transform) stays within the Motion rules. */
+.dc-page .dc-btn--hero .dc-btn__arrow { font-size: 16px; font-weight: 400; opacity: 0.85; }
 
 /* Notice banner — warm paper card with a hairline, firebrick variant for
    alerts. Used by the audit-results re-run notices and the /upgrade page. */
@@ -486,6 +567,175 @@ html[data-theme] body { background: var(--dc-bg); }
   vertical-align: middle;
 }
 
+/* leak estimator — rendered as a line from a forensic audit statement:
+   a mono-caps header with a fill-rule, dot-leader line items with inline-
+   editable figures, a firebrick total band, and a bare source line. No card
+   box; structure is carried by hairline rules, like a bank/Pitchbook statement.
+   The count-up is JS, reduced-motion-gated. */
+.dc-stmt {
+  /* Bigger gap than the lede above — the estimator is a new "exhibit" block. */
+  margin-top: 48px;
+  max-width: 30rem;
+}
+.dc-stmt__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 0 0 16px;
+  font-family: var(--dc-mono);
+  /* Matches the ledger title's 11px/0.14em mono-caps so the two hero panel
+     headers read as one voice across the 60/40 split (the 2026-06-03 "rhyme"). */
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  white-space: nowrap;
+}
+.dc-stmt__head-rule { flex: 1 1 auto; height: 1px; background: var(--dc-hairline); }
+.dc-stmt__rows { display: flex; flex-direction: column; gap: 15px; }
+.dc-stmt__row { display: flex; align-items: baseline; margin: 0; }
+.dc-stmt__label {
+  font-family: var(--dc-mono);
+  font-size: 12px;
+  letter-spacing: -0.005em;
+  color: var(--dc-muted);
+  white-space: nowrap;
+}
+/* Dot leader between label and figure — the lift sits it on the text baseline. */
+.dc-stmt__leader {
+  flex: 1 1 auto;
+  min-width: 24px;
+  margin: 0 12px;
+  border-bottom: 1px dotted color-mix(in srgb, var(--dc-hairline) 92%, transparent);
+  transform: translateY(-4px);
+}
+/* Fixed-width right-aligned figure column so the dots end on one vertical
+   line and every value right-aligns like a statement. */
+.dc-stmt__value {
+  flex: 0 0 auto;
+  width: 9ch;
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0;
+}
+.dc-stmt__prefix { font-family: var(--dc-mono); font-size: 15px; color: var(--dc-muted); margin-right: 1px; }
+.dc-stmt__val {
+  font-family: var(--dc-mono);
+  font-size: 15px;
+  color: var(--dc-text);
+  font-variant-numeric: tabular-nums;
+}
+.dc-stmt__input {
+  min-width: 2ch;
+  padding: 0 0 2px;
+  border: 0;
+  border-bottom: 1px dotted color-mix(in srgb, var(--dc-muted) 55%, transparent);
+  background: transparent;
+  font-family: var(--dc-mono);
+  /* 16px keeps iOS from focus-zooming the page (matches the intake fix). */
+  font-size: 16px;
+  line-height: 1.1;
+  color: var(--dc-text);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  border-radius: 0;
+  /* Indigo caret = an edit in progress (an action) — consistent with discipline. */
+  caret-color: var(--dc-accent);
+}
+/* Darken the underline on hover so the figures read as editable fields without
+   adding a box (a box would reintroduce the rejected "calculator" look). */
+.dc-stmt__input:hover {
+  border-bottom-color: color-mix(in srgb, var(--dc-text) 70%, transparent);
+  cursor: text;
+}
+.dc-stmt__input:focus {
+  outline: none;
+  border-bottom-style: solid;
+  border-bottom-color: var(--dc-accent);
+}
+/* Total band — the statement's bottom line: ruled off, firebrick figure. */
+.dc-stmt__total {
+  display: flex;
+  /* Seat the label block against the figure's foot (bank-statement total row),
+     not on the baseline of a 40px number where the 11px label looks stranded. */
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 26px 0 0;
+  padding: 26px 0 0;
+  border-top: 1px solid var(--dc-text);
+}
+.dc-stmt__total-lbl {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dc-text);
+  white-space: nowrap;
+}
+.dc-stmt__total-amt {
+  font-family: var(--dc-mono);
+  font-size: clamp(30px, 3.8vw, 40px);
+  font-weight: 500;
+  /* -0.03em collided the thousands in tabular mono at 40px; -0.02em breathes. */
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--dc-critical);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.dc-stmt__per { font-size: 0.4em; color: var(--dc-muted); letter-spacing: 0; }
+/* Folded-in leak-rate caption under "Likely leaking" — replaces the old static
+   rate row, removing one dotted-leader line from the statement. */
+.dc-stmt__total-sub {
+  display: block;
+  margin-top: 6px;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  font-weight: 400;
+  color: var(--dc-muted);
+}
+/* Bare source line — references only, no prose. */
+.dc-stmt__src {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 13px;
+  margin: 18px 0 0;
+  font-family: var(--dc-mono);
+  font-size: 10px;
+}
+.dc-stmt__src-lbl {
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  color: var(--dc-muted);
+}
+.dc-stmt__src-link {
+  color: var(--dc-muted);
+  /* No underline at rest — three underlined links were noise at the base of the
+     statement. Transparent keeps layout stable; affordance returns on hover. */
+  border-bottom: 1px solid transparent;
+  transition: color 150ms ease, border-color 150ms ease;
+}
+.dc-stmt__src-link:hover, .dc-stmt__src-link:focus-visible {
+  color: var(--dc-accent);
+  border-bottom-color: var(--dc-accent);
+  outline: none;
+}
+.dc-stmt__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* ledger */
 .dc-ledger {
   background: var(--dc-surface);
@@ -494,11 +744,39 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-ledger__header {
   display: flex;
-  justify-content: space-between;
-  align-items: baseline;
+  flex-direction: column;
+  gap: 8px;
   padding-bottom: 14px;
   border-bottom: 1px solid var(--dc-hairline);
   margin-bottom: 0;
+}
+.dc-ledger__head-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+/* Running "$ at risk" tally — the firebrick number that makes the ledger read
+   as money on the line. Loss = firebrick, per DESIGN.md. */
+.dc-ledger__atrisk {
+  margin: 0;
+  font-family: var(--dc-mono);
+  /* Quiet 12px mono scaffolding so the one firebrick figure can dominate. */
+  font-size: 12px;
+  letter-spacing: -0.005em;
+  color: var(--dc-muted);
+  font-variant-numeric: tabular-nums;
+  min-height: 1.1em;
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.dc-ledger__atrisk-sep { opacity: 0.5; }
+/* The value-prop number — lifted above the prose so the eye lands on the loss. */
+.dc-ledger__atrisk-sum {
+  color: var(--dc-critical);
+  font-weight: 500;
+  font-size: 15px;
+  letter-spacing: -0.01em;
 }
 .dc-ledger__title {
   font-family: var(--dc-mono);
@@ -584,9 +862,10 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-row__line2 {
   font-family: var(--dc-mono);
   font-size: 10px;
+  /* --dc-muted already de-emphasizes these masked IDs; the extra opacity
+     double-faded real evidence below ~3:1 contrast, so it's dropped. */
   color: var(--dc-muted);
-  opacity: 0.55;
-  margin-top: 4px;
+  margin-top: 5px;
   letter-spacing: 0.04em;
   white-space: nowrap;
   overflow: hidden;
@@ -705,22 +984,15 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-proof__grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   max-width: var(--dc-container);
   margin: 0 auto;
 }
-@media (max-width: 720px) { .dc-proof__grid { grid-template-columns: repeat(2, 1fr); } }
 .dc-proof__cell { padding: 36px 32px; border-right: 1px solid var(--dc-hairline); }
 .dc-proof__cell:last-child { border-right: none; }
-@media (max-width: 720px) {
-  .dc-proof__cell:nth-child(2n) { border-right: none; }
-  .dc-proof__cell:nth-child(-n+2) { border-bottom: 1px solid var(--dc-hairline); }
-}
-/* Phones: a 2-up grid can't hold the wide mono figures ($29,400) at a
-   half-width track — they overflow and force the whole page to scroll
-   sideways. Stack to one column, calm the padding, align to the page
-   gutter, and let each big number own its row. */
-@media (max-width: 520px) {
+/* Phones: stack to one column, calm the padding, align to the page gutter,
+   and let each cell own its row (avoids the wide-mono horizontal-scroll bug). */
+@media (max-width: 640px) {
   .dc-proof__grid { grid-template-columns: 1fr; }
   .dc-proof__cell {
     padding: 26px max(20px, env(safe-area-inset-right)) 26px max(20px, env(safe-area-inset-left));
@@ -732,7 +1004,9 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-proof__num {
   font-family: var(--dc-mono);
   font-size: 32px;
-  color: var(--dc-accent);
+  /* Ink, not indigo — these are facts, not actions. The only firebrick on the
+     landing is genuine lost dollars (estimator + ledger at-risk total). */
+  color: var(--dc-text);
   letter-spacing: -0.025em;
   font-weight: 500;
   line-height: 1.1;
@@ -1273,12 +1547,78 @@ html[data-theme] body { background: var(--dc-bg); }
 
 /* intake */
 .dc-intake {
+  /* Editorial split rhyming with the hero: the section framing (heading + sub +
+     guarantee) sits LEFT, the form card RIGHT — context beside the action, and
+     the section fills its width instead of a narrow column floating center. The
+     left column is the heading, NOT a re-add of the deleted duplicate rail. */
   display: grid;
-  grid-template-columns: 1.1fr 1fr;
-  gap: 64px;
+  grid-template-columns: 1fr 1fr;
+  gap: 72px;
   align-items: start;
 }
-@media (max-width: 900px) { .dc-intake { grid-template-columns: 1fr; gap: 32px; } }
+@media (max-width: 900px) {
+  .dc-intake { grid-template-columns: 1fr; gap: 36px; }
+}
+.dc-intake__intro { max-width: 30rem; }
+/* Quiet guarantee seal — anchors the bottom of the left column and puts risk
+   reversal at the point of decision. Hairline, no box, no shadow. */
+.dc-intake__seal {
+  margin: 36px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--dc-hairline);
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--dc-muted);
+}
+.dc-intake__seal-k {
+  display: block;
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dc-text);
+  margin-bottom: 6px;
+}
+.dc-intake__seal strong { color: var(--dc-text); font-weight: 500; }
+
+/* sign-in (/signin) — narrow centered card: email OTP + Google. */
+.dc-signin {
+  max-width: 440px;
+  margin-inline: auto;
+  padding-top: 64px;
+  padding-bottom: 96px;
+}
+@media (max-width: 768px) { .dc-signin { padding-top: 40px; padding-bottom: 64px; } }
+.dc-signin__head { margin-bottom: 28px; }
+.dc-signin__h1 {
+  font-family: var(--dc-serif);
+  font-size: clamp(28px, 4vw, 36px);
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  line-height: 1.1;
+  font-variation-settings: "opsz" 48;
+  margin: 8px 0 0;
+  color: var(--dc-text);
+}
+/* "—— or ——" divider between the OTP form and the Google button. */
+.dc-signin__or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+}
+.dc-signin__or::before,
+.dc-signin__or::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--dc-hairline);
+}
 
 .dc-form {
   background: var(--dc-surface);
@@ -1568,7 +1908,9 @@ html[data-theme] body { background: var(--dc-bg); }
   font-size: 10px;
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--dc-accent);
+  /* Ink, not indigo — indigo is reserved for actions; the 2px left rule is the
+     panel's sole accent so the submit button stays the only indigo CTA. */
+  color: var(--dc-text);
   margin: 0 0 12px;
 }
 .dc-keytrust__lede {
@@ -1582,8 +1924,8 @@ html[data-theme] body { background: var(--dc-bg); }
   display: grid;
   grid-template-columns: 92px 1fr;
   gap: 16px;
-  padding: 10px 0;
-  border-top: 1px solid var(--dc-hairline);
+  /* Spacing-only separation — internal hairlines dropped to quiet the panel. */
+  padding: 7px 0;
   align-items: baseline;
 }
 .dc-keytrust__k {
@@ -1592,7 +1934,7 @@ html[data-theme] body { background: var(--dc-bg); }
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--dc-accent);
+  color: var(--dc-text);
 }
 .dc-keytrust__v {
   font-size: 13px;
@@ -1678,48 +2020,10 @@ html[data-theme] body { background: var(--dc-bg); }
   font-size: 12px;
   color: var(--dc-text);
 }
-/* Read-only-key walkthrough video. Flat, hairline-framed, no shadow. */
-.dc-keyhelp__video { margin: 14px 0 0; }
-.dc-keyhelp__video video {
-  display: block;
-  width: 100%;
-  border: 1px solid var(--dc-hairline);
-  border-radius: 2px;
-  background: var(--dc-bg);
-}
-.dc-keyhelp__video-cap {
-  margin: 8px 0 0;
-  font-family: var(--dc-mono);
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--dc-muted);
-}
-
 /* Help paragraph placed BEFORE the dropzone — needs bottom breathing room. */
 .dc-help--lead {
   margin-top: 8px;
   margin-bottom: 16px;
-}
-/* Collapsible "What columns…" placed AFTER the dropzone — needs top breathing room. */
-.dc-help--details {
-  margin-top: 16px;
-}
-.dc-help--details > summary {
-  cursor: pointer;
-  list-style: none;
-  user-select: none;
-}
-.dc-help--details > summary::-webkit-details-marker { display: none; }
-.dc-help--details > summary::before {
-  content: "▸ ";
-  display: inline-block;
-  width: 1em;
-  transition: transform 120ms ease-out;
-}
-.dc-help--details[open] > summary::before { content: "▾ "; }
-.dc-help--details > p {
-  margin-top: 8px;
-  padding-left: 1em;
 }
 .dc-form-foot {
   font-family: var(--dc-mono);
@@ -3252,9 +3556,10 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-how__eyebrow {
   font-family: var(--dc-mono);
   font-size: 11px;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--dc-accent);
+  /* Ink, not indigo — indigo is reserved for actions (2026-06-03 declutter). */
+  color: var(--dc-text);
   margin: 0 0 16px;
   display: flex;
   align-items: center;
@@ -3273,35 +3578,64 @@ html[data-theme] body { background: var(--dc-bg); }
   margin: 0;
   max-width: 24ch;
 }
-.dc-how__grid {
+/* Full-width hairline-ruled rows (the statement/ledger idiom) instead of a
+   3-up grid: each step gets a real-size video, and the "1 video now, 2 later"
+   asymmetry reads as deliberate rhythm rather than a lopsided grid. Text-only
+   rows collapse to a single measured column — no empty player. */
+.dc-how__rows {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
   border-top: 1px solid var(--dc-hairline);
+}
+.dc-how__row {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding: 40px 0;
   border-bottom: 1px solid var(--dc-hairline);
 }
-@media (max-width: 768px) {
-  .dc-how__grid { grid-template-columns: 1fr; }
+.dc-how__copy { max-width: 46ch; }
+/* Rows carrying a video: 5/7 split (video gets the wider column). */
+.dc-how__row--media {
+  grid-template-columns: 5fr 7fr;
+  gap: 56px;
+  align-items: center;
 }
-.dc-how__step {
-  padding: 36px 32px;
-  border-right: 1px solid var(--dc-hairline);
+/* Alternate the video to the left on even media rows — layout asymmetry, not
+   motion (no scroll/parallax), so "documents do not animate" holds. */
+.dc-how__row--media:nth-of-type(even) .dc-how__copy { order: 2; }
+.dc-how__row--media:nth-of-type(even) .dc-how__media { order: 1; }
+.dc-how__media { margin: 0; }
+.dc-how__media video {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--dc-hairline);
+  border-radius: 2px;
+  background: var(--dc-bg);
 }
-.dc-how__step:last-child { border-right: 0; }
+.dc-how__media-cap {
+  margin: 8px 0 0;
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--dc-muted);
+}
 @media (max-width: 768px) {
-  .dc-how__step {
-    border-right: 0;
-    border-bottom: 1px solid var(--dc-hairline);
-    padding: 28px 0;
+  .dc-how__row { padding: 28px 0; }
+  .dc-how__row--media,
+  .dc-how__row--media:nth-of-type(even) {
+    grid-template-columns: 1fr;
+    gap: 20px;
   }
-  .dc-how__step:last-child { border-bottom: 0; }
+  /* Stack text above video on mobile regardless of desktop L/R order. */
+  .dc-how__row--media:nth-of-type(even) .dc-how__copy { order: 0; }
+  .dc-how__row--media:nth-of-type(even) .dc-how__media { order: 0; }
 }
 .dc-how__num {
   font-family: var(--dc-mono);
   font-size: 13px;
-  color: var(--dc-accent);
+  /* Ink/muted, not indigo — indigo is reserved for actions (2026-06-03). */
+  color: var(--dc-muted);
   letter-spacing: 0.08em;
   display: block;
   margin-bottom: 14px;
@@ -3519,25 +3853,45 @@ html[data-theme] body { background: var(--dc-bg); }
 /* Each column closes on a mono action line, pinned to the bottom edge so the
    three tiers terminate on the same baseline regardless of feature count.
    A hairline separates it from the list — the column's "total" line. */
+/* Each tier closes on a real button (the whole card stays the <a>; this span
+   only looks like one — no nested interactive). Free + Audit are outline;
+   Monitor is the single filled indigo button (the recommended path). */
 .dc-pricing__cta {
   margin-top: auto;
-  padding-top: 20px;
-  border-top: 1px solid var(--dc-hairline);
-  font-family: var(--dc-mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--dc-text);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  transition: color 150ms ease;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 13px 16px;
+  border: 1px solid var(--dc-hairline);
+  border-radius: 2px;
+  background: transparent;
+  font-family: var(--dc-sans);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--dc-text);
+  transition: border-color 150ms ease, color 150ms ease, background 150ms ease;
 }
-.dc-pricing__cta span { color: var(--dc-accent); }
+.dc-pricing__cta span { color: inherit; }
 .dc-pricing__tier:hover .dc-pricing__cta,
-.dc-pricing__tier:focus-visible .dc-pricing__cta { color: var(--dc-accent); }
-.dc-pricing__cta--accent { color: var(--dc-accent); }
+.dc-pricing__tier:focus-visible .dc-pricing__cta {
+  border-color: var(--dc-accent);
+  color: var(--dc-accent);
+}
+/* Filled indigo — the one recommended action across the pricing wall. */
+.dc-pricing__cta--accent {
+  background: var(--dc-accent);
+  border-color: var(--dc-accent);
+  color: #fff;
+}
+.dc-pricing__tier:hover .dc-pricing__cta--accent,
+.dc-pricing__tier:focus-visible .dc-pricing__cta--accent {
+  background: color-mix(in srgb, var(--dc-accent) 88%, #000);
+  border-color: var(--dc-accent);
+  color: #fff;
+}
 .dc-pricing__foot {
   margin-top: 56px;
   display: flex;
