@@ -43,7 +43,7 @@ export default function ExpiredLinkPage(): React.ReactNode {
             <strong>90 days</strong>, but the signed URL has rotated.
           </p>
           <p className="dc-statement__lede">
-            Re-run your audit anytime &mdash; it stays free.
+            Need a fresh copy? Run the audit again anytime.
           </p>
           <div className="dc-statement__cta-row">
             <Link href={BRAND_URL} className="dc-btn">
@@ -52,7 +52,7 @@ export default function ExpiredLinkPage(): React.ReactNode {
                 →
               </span>
             </Link>
-            <span className="dc-statement__cta-meta">Free. ~5 minutes.</span>
+            <span className="dc-statement__cta-meta">~5 minutes.</span>
           </div>
         </section>
       </main>

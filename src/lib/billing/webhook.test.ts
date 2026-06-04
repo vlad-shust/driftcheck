@@ -12,6 +12,7 @@ import {
 import type { BindWorkspaceDeps } from "./workspace-binding";
 import {
   AuditRunId,
+  StripeSubscriptionId,
   UserId,
   WorkspaceId,
 } from "@/lib/types/brand";
@@ -43,10 +44,12 @@ interface DepsWithSpies {
     markProcessed: ReturnType<typeof vi.fn>;
     upsert: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    markPastDue: ReturnType<typeof vi.fn>;
     setPlan: ReturnType<typeof vi.fn>;
     sendTrialWelcome: ReturnType<typeof vi.fn>;
     sendSubscriptionActive: ReturnType<typeof vi.fn>;
     fulfillRerun: ReturnType<typeof vi.fn>;
+    fulfillPaidAudit: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -61,6 +64,9 @@ function buildDeps(opts: {
    *  recognizable test value. Pass `null` to simulate a row without an
    *  associated user (shouldn't happen in prod, defensive). */
   ownerEmail?: string | null;
+  /** WorkspaceId the markSubscriptionPastDue UPDATE returns. `null` simulates
+   *  "no live row matched" (out-of-order / already terminal). Defaults to WS. */
+  pastDueReturns?: WorkspaceId | null;
   bindingVia?: "audit_run" | "latest" | "stub";
 } = {}): DepsWithSpies {
   const tryClaim = vi.fn(async () => opts.claim ?? true);
@@ -74,6 +80,11 @@ function buildDeps(opts: {
       : ("trialing" as const);
   const ownerEmail =
     "ownerEmail" in opts ? opts.ownerEmail ?? null : "founder@example.com";
+  const pastDueWorkspaceId =
+    "pastDueReturns" in opts ? opts.pastDueReturns ?? null : WS;
+  const markPastDue = vi.fn(async (_id: StripeSubscriptionId) => ({
+    workspaceId: pastDueWorkspaceId,
+  }));
   const update = vi.fn(
     async (_args: UpdateSubscriptionByStripeIdArgs) => ({
       workspaceId: updateWorkspaceId,
@@ -85,16 +96,21 @@ function buildDeps(opts: {
   const sendTrialWelcome = vi.fn(async () => undefined);
   const sendSubscriptionActive = vi.fn(async () => undefined);
   const fulfillRerun = vi.fn(async () => ({ newRunId: AuditRunId("new-run") }));
+  const fulfillPaidAudit = vi.fn(async () => ({
+    auditRunId: AuditRunId("paid-run"),
+  }));
   const deps: WebhookDeps = {
     tryClaimEvent: tryClaim,
     markEventProcessed: markProcessed,
     bindingDeps: makeBindingDeps(opts.bindingVia),
     upsertSubscription: upsert,
     updateSubscriptionByStripeId: update,
+    markSubscriptionPastDue: markPastDue,
     setWorkspacePlan: setPlan,
     sendTrialWelcome,
     sendSubscriptionActive,
     fulfillRerun,
+    fulfillPaidAudit,
   };
   return {
     deps,
@@ -103,10 +119,12 @@ function buildDeps(opts: {
       markProcessed,
       upsert,
       update,
+      markPastDue,
       setPlan,
       sendTrialWelcome,
       sendSubscriptionActive,
       fulfillRerun,
+      fulfillPaidAudit,
     },
   };
 }
@@ -271,6 +289,60 @@ describe("handleBillingWebhook — checkout.session.completed", () => {
   });
 });
 
+function paidAuditCheckoutEvent(overrides: {
+  id?: string;
+  auditRunId?: string;
+  email?: string | null;
+} = {}): Stripe.Event {
+  const arid = overrides.auditRunId ?? "66666666-1234-4234-8234-666666666666";
+  return {
+    id: overrides.id ?? "evt_test_paid_audit_1",
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        id: "cs_test_paid_audit",
+        mode: "payment",
+        metadata: { kind: "paid_audit", audit_run_id: arid },
+        client_reference_id: `paid_audit:${arid}`,
+        customer_details: { email: overrides.email ?? "buyer@example.com" },
+        // Deliberately NO `subscription` — the subscription path would 500.
+      },
+    },
+  } as unknown as Stripe.Event;
+}
+
+describe("handleBillingWebhook — paid entry audit", () => {
+  it("routes a paid_audit session to fulfillPaidAudit, not the subscription path", async () => {
+    const { deps, spies } = buildDeps();
+    const arid = "66666666-1234-4234-8234-666666666666";
+    const out = await handleBillingWebhook(
+      paidAuditCheckoutEvent({ auditRunId: arid }),
+      deps,
+    );
+    expect(out.kind).toBe("processed");
+    if (out.kind === "processed") {
+      expect(out.details["kind"]).toBe("paid_audit");
+    }
+    expect(spies.fulfillPaidAudit).toHaveBeenCalledTimes(1);
+    const arg = spies.fulfillPaidAudit.mock.calls[0]?.[0] as {
+      sessionId: string;
+      auditRunId: string;
+      collectedEmail: string | null;
+    };
+    expect(arg.auditRunId).toBe(arid);
+    expect(arg.collectedEmail).toBe("buyer@example.com");
+    // Must NOT go through the subscription checkout handler.
+    expect(spies.upsert).not.toHaveBeenCalled();
+    expect(spies.setPlan).not.toHaveBeenCalled();
+  });
+
+  it("marks the event processed after fulfilling", async () => {
+    const { deps, spies } = buildDeps();
+    await handleBillingWebhook(paidAuditCheckoutEvent(), deps);
+    expect(spies.markProcessed).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("handleBillingWebhook — subscription lifecycle", () => {
   it("updates subscription on `customer.subscription.updated`", async () => {
     const { deps, spies } = buildDeps();
@@ -420,7 +492,7 @@ describe("handleBillingWebhook — other event types", () => {
     expect(spies.markProcessed).toHaveBeenCalledTimes(1);
   });
 
-  it("logs and ignores invoice.payment_failed (V1 no-op)", async () => {
+  it("ignores invoice.payment_failed with no subscription (one-off invoice)", async () => {
     const { deps, spies } = buildDeps();
     const out = await handleBillingWebhook(
       {
@@ -433,5 +505,56 @@ describe("handleBillingWebhook — other event types", () => {
     expect(out.kind).toBe("ignored");
     expect(spies.upsert).not.toHaveBeenCalled();
     expect(spies.update).not.toHaveBeenCalled();
+    expect(spies.markPastDue).not.toHaveBeenCalled();
+  });
+
+  it("invoice.payment_failed marks the subscription past_due", async () => {
+    const { deps, spies } = buildDeps();
+    const out = await handleBillingWebhook(
+      {
+        id: "evt_test_invoice_failed",
+        type: "invoice.payment_failed",
+        data: { object: { subscription: "sub_test_1" } },
+      } as unknown as Stripe.Event,
+      deps,
+    );
+    expect(out.kind).toBe("processed");
+    expect(spies.markPastDue).toHaveBeenCalledTimes(1);
+    expect(spies.markPastDue).toHaveBeenCalledWith("sub_test_1");
+    // Does NOT clobber period/price via the full update path.
+    expect(spies.update).not.toHaveBeenCalled();
+    expect(spies.markProcessed).toHaveBeenCalledTimes(1);
+  });
+
+  it("invoice.payment_failed resolves the subscription from parent.subscription_details", async () => {
+    const { deps, spies } = buildDeps();
+    const out = await handleBillingWebhook(
+      {
+        id: "evt_test_invoice_basil",
+        type: "invoice.payment_failed",
+        data: {
+          object: {
+            parent: { subscription_details: { subscription: "sub_basil_9" } },
+          },
+        },
+      } as unknown as Stripe.Event,
+      deps,
+    );
+    expect(out.kind).toBe("processed");
+    expect(spies.markPastDue).toHaveBeenCalledWith("sub_basil_9");
+  });
+
+  it("invoice.payment_failed is a no-op when no live row matches (out-of-order)", async () => {
+    const { deps, spies } = buildDeps({ pastDueReturns: null });
+    const out = await handleBillingWebhook(
+      {
+        id: "evt_test_invoice_race",
+        type: "invoice.payment_failed",
+        data: { object: { subscription: "sub_missing" } },
+      } as unknown as Stripe.Event,
+      deps,
+    );
+    expect(out.kind).toBe("ignored");
+    expect(spies.markPastDue).toHaveBeenCalledWith("sub_missing");
   });
 });

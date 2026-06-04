@@ -10,7 +10,7 @@
 //   - partial: same as happy + an amber warn block. Fewer findings but the
 //              email is honest about which inputs degraded.
 //   - zero:    findings === 0. Reframes "nothing to flag" as a baseline
-//              and seeds the $29/mo monitor pitch (drift shows up later).
+//              worth re-running monthly (drift shows up later).
 //
 // Design tokens mirror DESIGN.md so the email and the live site feel like
 // the same product: warm off-white #FAF8F3 paper bg, single indigo #3D3D85
@@ -61,9 +61,6 @@ export interface AuditReadyEmailProps {
   pdfDownloadUrl: string;
   /** Last 4 of the audited Stripe acct, surfaced in the footer for trust. */
   stripeAccountIdLast4: string;
-  /** Deep-link target for the secondary "Start the trial" CTA. Built
-   *  upstream via `buildUpgradeUrl({ email, auditRunId })`. */
-  upgradeUrl: string;
 }
 
 export function AuditReadyEmail(props: AuditReadyEmailProps): React.ReactNode {
@@ -120,8 +117,6 @@ export function AuditReadyEmail(props: AuditReadyEmailProps): React.ReactNode {
 
             <Methodology variant={variant} />
 
-            <UpgradeCta variant={variant} upgradeUrl={props.upgradeUrl} />
-
             <Hr style={hrStyle} />
 
             <Section>
@@ -153,7 +148,7 @@ function BodyCopy(props: AuditReadyEmailProps): React.ReactNode {
     return (
       <Section>
         <Text style={paragraphStyle}>
-          All seven checks ran clean. That&rsquo;s good — but worth re-running
+          All ten checks ran clean. That&rsquo;s good — but worth re-running
           monthly. Drift tends to show up after pricing changes, webhook
           endpoint moves, or migration cleanups.
         </Text>
@@ -197,8 +192,7 @@ function Methodology({ variant }: { variant: AuditReadyVariant }): React.ReactNo
         <Text style={methodText}>
           <strong>Worth re-running monthly.</strong> Drift tends to show up
           after pricing changes, webhook endpoint moves, or migration
-          cleanups. If you&rsquo;d rather not babysit it, the continuous
-          monitor below catches the next one automatically.
+          cleanups.
         </Text>
       </Section>
     );
@@ -219,40 +213,12 @@ function Methodology({ variant }: { variant: AuditReadyVariant }): React.ReactNo
       <Text style={methodText}>
         <strong>How we got the numbers.</strong> We compared 90 days of Stripe
         activity (events, subscriptions, invoices, webhook endpoints) against
-        the app-DB CSV you uploaded. Findings cover seven kinds of drift —
+        the app-DB CSV you uploaded. Findings cover ten kinds of drift —
         webhook delivery, customer existence, plan drift, trial &amp;
-        period-end drift, dunning, subscription state, silent webhooks. Numbers
+        period-end drift, dunning, subscription state, silent webhooks, expired
+        coupons, cards expiring soon, and uncollected subscriptions. Numbers
         are directional, not accounting-precise.
       </Text>
-    </Section>
-  );
-}
-
-// Spec 7: secondary CTA for the $29/mo monitor. Sits below the
-// Methodology block and above the footer. Distinct copy per variant —
-// "zero" leans into "be alerted when it shows up later"; "happy" /
-// "partial" lean into "catch the next one before it costs you". The
-// button is intentionally ghost-styled (border + accent text, no fill)
-// so it doesn't compete with the primary "Download your audit" PDF CTA.
-function UpgradeCta({
-  variant,
-  upgradeUrl,
-}: {
-  variant: AuditReadyVariant;
-  upgradeUrl: string;
-}): React.ReactNode {
-  const copy =
-    variant === "zero"
-      ? "Want to be alerted the moment drift appears? The $29/mo monitor scans nightly. 14-day free trial — no card required."
-      : "Catch the next one before it costs you. $29/mo monitor, 14-day free trial, no card required.";
-  const buttonLabel =
-    variant === "zero" ? "Start the monitor" : "Start the trial";
-  return (
-    <Section style={upgradeSection}>
-      <Text style={upgradeCopy}>{copy}</Text>
-      <Button href={upgradeUrl} style={upgradeButton}>
-        {buttonLabel} &rarr;
-      </Button>
     </Section>
   );
 }
@@ -286,7 +252,7 @@ function pickPreview(props: AuditReadyEmailProps): string {
     case "partial":
       return `${props.findingsCount} findings — partial scan, actual number likely higher.`;
     case "zero":
-      return "All seven checks ran clean. Worth saving as a baseline.";
+      return "All ten checks ran clean. Worth saving as a baseline.";
   }
 }
 
@@ -430,32 +396,6 @@ const methodSection = {
   borderTop: `1px solid ${DC_HAIRLINE}`,
   paddingTop: "16px",
   marginTop: "24px",
-} as const;
-
-const upgradeSection = {
-  borderTop: `1px solid ${DC_HAIRLINE}`,
-  paddingTop: "20px",
-  marginTop: "20px",
-} as const;
-
-const upgradeCopy = {
-  margin: "0 0 12px 0",
-  fontSize: "14px",
-  lineHeight: "1.55",
-  color: DC_TEXT,
-} as const;
-
-const upgradeButton = {
-  display: "inline-block",
-  backgroundColor: "transparent",
-  color: DC_ACCENT,
-  textDecoration: "none",
-  padding: "10px 18px",
-  borderRadius: "2px",
-  border: `1px solid ${DC_ACCENT}`,
-  fontWeight: 500,
-  fontSize: "14px",
-  letterSpacing: "0.01em",
 } as const;
 
 const methodText = {

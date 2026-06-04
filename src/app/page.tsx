@@ -3,12 +3,13 @@
 // Brand: Driftcheck (driftcheck.io). Memorable thing: silent revenue leak,
 // quiet evidence, Stripe-adjacent calm. The page IS the proof.
 //
-// Server Component: chrome + copy + grid render on the server. Three client
-// islands: <ThemeToggle/>, <LedgerPanel/> (4s tick), <IntakeForm/> (POST to
-// /api/audit, redirects to /audits/{auditRunId}).
+// Server Component: chrome + copy + grid render on the server. Client islands:
+// <ThemeToggle/>, <LedgerPanel/> (4s tick), and <AuditModal/> — the intake form
+// (POST to /api/audit) now lives in a dialog opened from the pricing cards
+// (<AuditTrigger/>), not an inline section.
 
 import Link from "next/link";
-import { IntakeForm } from "./intake-form";
+import { AuditModal, AuditTrigger } from "./audit-modal";
 import { LedgerPanel } from "@/components/dc/ledger-panel";
 import { LeakEstimator } from "@/components/dc/leak-estimator";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
@@ -18,6 +19,7 @@ import {
   BRAND_NAME,
   BRAND_DOMAIN,
   AUDIT_PRICE_USD,
+  AUDIT_CSV_PRICE_USD,
   MONITOR_PRICE_USD,
   MONITOR_TRIAL_DAYS,
   KEY_WALKTHROUGH_VIDEO_URL,
@@ -128,7 +130,11 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     q: "Do I have to upload a CSV?",
     a: (
       <>
-        No. The audit works with just your Stripe key. Adding a CSV of your own data is optional and unlocks more findings (like customers who exist in Stripe but not in your database).
+        No. The ${AUDIT_PRICE_USD.toFixed(2)} audit runs on your Stripe key
+        alone (5 detectors). Add a CSV of your own customer data — the $
+        {AUDIT_CSV_PRICE_USD} Audit&nbsp;+&nbsp;Data — and we cross-check it to
+        unlock all 10 detectors: ghost customers, plan and price drift, and
+        charges that never landed.
       </>
     ),
   },
@@ -142,10 +148,10 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     ),
   },
   {
-    q: "What do I get from the free audit?",
+    q: "What do I get?",
     a: (
       <>
-        A clear report of the main silent leaks we found in your Stripe data over the last 90 days, ranked by estimated impact.
+        A clear report of the silent leaks in your Stripe data over the last 90 days, ranked by estimated impact — delivered as a PDF and shown right here on the page.
       </>
     ),
   },
@@ -154,10 +160,9 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     a: (
       <>
         Yes. Flip Stripe to Test mode and paste a <code>rk_test_…</code> key —
-        you’ll see exactly what we do against sandbox data before touching
-        anything live. <strong>Test-mode audits are always free and you can run
-        them as many times as you like.</strong> Your first live audit is free
-        too; re-running a live audit later is ${AUDIT_PRICE_USD}.
+        you’ll see exactly what we do against sandbox data before paying for a
+        live run. <strong>Test-mode audits are free and unlimited</strong>, so
+        run as many as you like.
       </>
     ),
   },
@@ -166,14 +171,6 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     a: (
       <>
         It re-checks your data on a schedule and emails you when new leaks appear, so you don’t have to keep running manual audits.
-      </>
-    ),
-  },
-  {
-    q: "Is there a guarantee?",
-    a: (
-      <>
-        Yes. If your first audit doesn’t surface at least $500/mo of recoverable issues, your first month of monitoring is free. Just email support@driftcheck.io within 30 days.
       </>
     ),
   },
@@ -215,7 +212,6 @@ export default async function Home({
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
             <a className="dc-nav__link dc-nav__link--section" href="#pricing">Pricing</a>
-            <a className="dc-nav__link" href="#audit">Run a free audit</a>
             <Link className="dc-nav__signin" href="/signin">Sign in</Link>
             <ThemeToggle />
           </nav>
@@ -242,7 +238,7 @@ export default async function Home({
                 </p>
                 <LeakEstimator />
                 <div className="dc-cta-row">
-                  <a href="#audit" className="dc-btn dc-btn--hero">
+                  <a href="#pricing" className="dc-btn dc-btn--hero">
                     Run my audit
                     <span className="dc-btn__arrow" aria-hidden>
                       →
@@ -293,7 +289,7 @@ export default async function Home({
             <div className="dc-how__head">
               <p className="dc-how__eyebrow">How it works</p>
               <h2 id="how-h2" className="dc-how__h2">
-                Three steps. Free audit. No card required.
+                Three steps. Under five minutes.
               </h2>
             </div>
             <ol className="dc-how__rows">
@@ -335,88 +331,101 @@ export default async function Home({
         {/* Pricing */}
         <section id="pricing" className="dc-pricing" aria-labelledby="pricing-h2">
           <div className="dc-container">
+            {bannerCopy ? (
+              <div role="status" className="dc-notice">
+                {bannerCopy}
+              </div>
+            ) : null}
             <div className="dc-pricing__head">
               <p className="dc-pricing__eyebrow">Pricing</p>
               <h2 id="pricing-h2" className="dc-pricing__h2">
-                See the leaks first. Pay only when you want more.
+                One audit, or eyes on it every night.
               </h2>
               <p className="dc-pricing__sub">
-                First audit free. Re-run for ${AUDIT_PRICE_USD} any time, or
-                let the monitor watch nightly.
+                Pay once for the 90-day scan, or subscribe to the nightly
+                monitor.
+              </p>
+              <p className="dc-pricing__foot-note">
+                Read-only Stripe key, revocable anytime. Test-mode runs are free
+                to try.
               </p>
             </div>
 
             <div className="dc-pricing__grid">
-              <a
+              <AuditTrigger
+                tier="key"
                 className="dc-pricing__tier"
-                href="#audit"
-                aria-label="Free Audit — run a free audit"
+                ariaLabel={`Audit — Stripe key only, $${AUDIT_PRICE_USD.toFixed(2)} one-time`}
               >
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker">
                     <span className="dc-pricing__index">01</span>
-                    Start here
-                  </p>
-                  <h3 className="dc-pricing__tier-name">Free Audit</h3>
-                  <p className="dc-pricing__price">
-                    <span className="dc-pricing__amount">$0</span>
-                    <span className="dc-pricing__cadence">/ first audit</span>
-                  </p>
-                  <p className="dc-pricing__note">No card required</p>
-                  <p className="dc-pricing__strap">
-                    See exactly what’s leaking, right now.
-                  </p>
-                </header>
-                <ul className="dc-pricing__features">
-                  <li>All 10 detectors over 90 days</li>
-                  <li>Findings ranked by lost revenue</li>
-                  <li>PDF report, yours to keep</li>
-                  <li>Test-mode runs always free &amp; unlimited</li>
-                </ul>
-                <span className="dc-pricing__cta">
-                  Run a free audit
-                  <span aria-hidden="true">→</span>
-                </span>
-              </a>
-
-              <a
-                className="dc-pricing__tier"
-                href="#audit"
-                aria-label="Audit — run a free audit to start"
-              >
-                <header className="dc-pricing__tier-head">
-                  <p className="dc-pricing__kicker">
-                    <span className="dc-pricing__index">02</span>
-                    Pay per run
+                    One-time
                   </p>
                   <h3 className="dc-pricing__tier-name">Audit</h3>
                   <p className="dc-pricing__price">
                     <span className="dc-pricing__amount">
                       ${AUDIT_PRICE_USD.toFixed(2)}
                     </span>
-                    <span className="dc-pricing__cadence">/ audit</span>
+                    <span className="dc-pricing__cadence">/ once</span>
                   </p>
-                  <p className="dc-pricing__note">One-time · no subscription</p>
+                  <p className="dc-pricing__note">
+                    Stripe key only · no subscription
+                  </p>
                   <p className="dc-pricing__strap">
-                    Re-run on your own schedule.
+                    See what’s leaking from your key alone.
                   </p>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>Fresh 90-day scan, same 10 detectors</li>
-                  <li>Full report re-emailed as a new PDF</li>
-                  <li>PDF report each run, yours to keep</li>
-                  <li>Pay per run, cancel nothing</li>
+                  <li>5 detectors over 90 days</li>
+                  <li>Dead webhooks, expired coupons, expiring cards</li>
+                  <li>Uncollected past-due subscriptions</li>
+                  <li>PDF report, ranked by lost revenue</li>
                 </ul>
                 <span className="dc-pricing__cta">
-                  Re-run any time
+                  Run an audit
                   <span aria-hidden="true">→</span>
                 </span>
-              </a>
+              </AuditTrigger>
 
-              <a
+              <AuditTrigger
+                tier="data"
+                className="dc-pricing__tier"
+                ariaLabel={`Audit plus Data — Stripe key and your customer CSV, $${AUDIT_CSV_PRICE_USD} one-time`}
+              >
+                <header className="dc-pricing__tier-head">
+                  <p className="dc-pricing__kicker">
+                    <span className="dc-pricing__index">02</span>
+                    One-time · most thorough
+                  </p>
+                  <h3 className="dc-pricing__tier-name">Audit + Data</h3>
+                  <p className="dc-pricing__price">
+                    <span className="dc-pricing__amount">
+                      ${AUDIT_CSV_PRICE_USD}
+                    </span>
+                    <span className="dc-pricing__cadence">/ once</span>
+                  </p>
+                  <p className="dc-pricing__note">Stripe key + your customer CSV</p>
+                  <p className="dc-pricing__strap">
+                    Cross-check Stripe against your own database.
+                  </p>
+                </header>
+                <ul className="dc-pricing__features">
+                  <li>All 10 detectors over 90 days</li>
+                  <li>Ghost customers, plan &amp; price drift</li>
+                  <li>Dunning gaps and missing charges</li>
+                  <li>Everything in Audit, plus a deeper PDF</li>
+                </ul>
+                <span className="dc-pricing__cta">
+                  Run the full audit
+                  <span aria-hidden="true">→</span>
+                </span>
+              </AuditTrigger>
+
+              <Link
                 className="dc-pricing__tier dc-pricing__tier--accent"
-                href="#audit"
-                aria-label="Monitor — run a free audit to start"
+                href="/upgrade"
+                aria-label={`Monitor — continuous nightly monitoring, $${MONITOR_PRICE_USD} per month`}
               >
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker dc-pricing__kicker--rec">
@@ -438,7 +447,7 @@ export default async function Home({
                   </p>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>Automatic nightly scans</li>
+                  <li>Everything in Audit + Data, nightly</li>
                   <li>Email alert the moment a leak appears</li>
                   <li>Dashboard with full leak history</li>
                   <li>{MONITOR_TRIAL_DAYS}-day free trial</li>
@@ -447,44 +456,7 @@ export default async function Home({
                   Start monitoring
                   <span aria-hidden="true">→</span>
                 </span>
-              </a>
-            </div>
-
-            <div className="dc-pricing__foot">
-              <p className="dc-pricing__foot-note">
-                No risk. See the actual leaks before you pay for anything.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Audit intake */}
-        <section id="audit" className="dc-block" aria-labelledby="audit-h2">
-          <div className="dc-container">
-            {bannerCopy ? (
-              <div role="status" className="dc-notice">
-                {bannerCopy}
-              </div>
-            ) : null}
-            <div className="dc-intake">
-              <div className="dc-intake__intro">
-                <p className="dc-block__eyebrow">§ 01 · Run a free audit</p>
-                <h2 id="audit-h2" className="dc-block__h2">
-                  Get a statement of every silent leak in 90 days of your Stripe data.
-                </h2>
-                <p className="dc-block__sub">
-                  Paste a read-only Stripe key — a CSV of your own data is
-                  optional and finds more.
-                </p>
-                <p className="dc-intake__seal">
-                  <span className="dc-intake__seal-k">Guarantee</span>
-                  If your first audit doesn’t surface at least{" "}
-                  <strong>$500/mo</strong> of recoverable issues, your first
-                  month of monitoring is free.
-                </p>
-              </div>
-
-              <IntakeForm />
+              </Link>
             </div>
           </div>
         </section>
@@ -493,9 +465,9 @@ export default async function Home({
         <section id="faq" className="dc-block" aria-labelledby="faq-h2">
           <div className="dc-container">
             <div className="dc-block__head">
-              <p className="dc-block__eyebrow">§ 02 · FAQ</p>
+              <p className="dc-block__eyebrow">§ 01 · FAQ</p>
               <h2 id="faq-h2" className="dc-block__h2 dc-block__h2--mono">
-                The seven things you want to know.
+                The six things you want to know.
               </h2>
             </div>
 
@@ -528,6 +500,7 @@ export default async function Home({
           </div>
         </div>
       </footer>
+      <AuditModal />
     </div>
   );
 }

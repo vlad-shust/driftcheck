@@ -1,14 +1,23 @@
 "use client";
 
-// Client island for the audit intake form. Two-phase flow:
-//   1. POST /api/audit/presign with {email, stripeKey, source?, hasCsv}.
+// Client island for the audit intake form. Lives inside <AuditModal>; the
+// surrounding pricing card picks the price tier, which this form reflects via
+// a segmented toggle:
+//   · "key"  → $12.99, Stripe key only (5 detectors). CSV field is hidden.
+//   · "data" → $20, key + a CSV of your own data (all 10 detectors). CSV is
+//              required; submit is blocked until one is attached, with a
+//              one-click switch down to the cheaper key-only tier.
+//
+// Submit flow (unchanged):
+//   1. POST /api/audit/presign with {email, stripeKey, hasCsv}.
 //   2. If CSV: client-side encrypt with sealed_box + PUT cipher direct to
 //      the Supabase signed upload URL (bypasses Vercel's request body limit).
 //   3. POST /api/audit with {intentToken}.
-// Redirects to /audits/{auditRunId} on 202.
+// Redirects to /audits/{auditRunId} (or Stripe Checkout) on 202.
 
 import { useRef, useState } from "react";
 import { encryptBytesBrowser } from "@/lib/crypto/sealed-box-browser";
+import { AUDIT_PRICE_USD, AUDIT_CSV_PRICE_USD } from "@/lib/brand";
 import { MAX_CSV_BYTES } from "@/lib/csv/parser";
 import { probeCsvFile } from "@/lib/csv/probe";
 import { scrubSamples } from "@/lib/csv/scrub-samples";
@@ -23,6 +32,9 @@ import {
   deriveInitialMapping,
   missingRequiredFields,
 } from "./intake-mapping-table";
+
+/** Which paid audit the user is buying. Drives CSV visibility + price. */
+export type AuditTier = "key" | "data";
 
 interface ErrorPayload {
   code: string;
@@ -62,9 +74,28 @@ interface PresignResponse {
   csvBlobRef: string | null;
 }
 
-export function IntakeForm(): React.ReactNode {
+export function IntakeForm({
+  initialTier = "key",
+  bare = false,
+}: {
+  /** Price tier the form opens on (the clicked pricing card). */
+  initialTier?: AuditTier;
+  /** Drop the form's own card chrome when the modal panel already supplies it. */
+  bare?: boolean;
+} = {}): React.ReactNode {
+  const [tier, setTier] = useState<AuditTier>(initialTier);
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
+  // Live validity of the two always-required inputs, so the submit button is
+  // disabled-by-default until they're filled — consistently across BOTH tiers
+  // (the $20 tier additionally gates on the CSV below).
+  const [emailValid, setEmailValid] = useState(false);
+  const [keyValid, setKeyValid] = useState(false);
   const [csvFileName, setCsvFileName] = useState<string | null>(null);
+  // Drives the submit-button price label: rk_live_ pays before the scan runs,
+  // rk_test_ is free, anything else (incl. empty) is neutral until they type.
+  const [keyMode, setKeyMode] = useState<"unknown" | "test" | "live">(
+    "unknown",
+  );
   const [isDragging, setIsDragging] = useState(false);
   const [dropError, setDropError] = useState<string | null>(null);
   const [mapping, setMapping] = useState<MappingFlow>({ kind: "none" });
@@ -72,6 +103,8 @@ export function IntakeForm(): React.ReactNode {
   // Generation counter — a stale runMappingFlow (slow fetch from a file the
   // user has since replaced/removed) checks this before committing state.
   const mappingRunRef = useRef(0);
+
+  const csvActive = tier === "data";
 
   function clearFile(): void {
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -213,19 +246,24 @@ export function IntakeForm(): React.ReactNode {
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
-    // Defensive: the submit button is already disabled in these states, but
-    // guard here too in case of an Enter-key submit path.
-    if (mapping.kind === "analyzing") return;
-    if (
-      mapping.kind === "active" &&
-      missingRequiredFields(mapping.map).length > 0
-    ) {
-      return;
+    // CSV gating only applies on the $20 (data) tier. The $12.99 tier ignores
+    // any file still lingering in the input from a tier flip. The submit
+    // button is already disabled in these states, but guard the Enter-key
+    // submit path too.
+    if (csvActive) {
+      if (csvFileName === null) return;
+      if (mapping.kind === "analyzing") return;
+      if (
+        mapping.kind === "active" &&
+        missingRequiredFields(mapping.map).length > 0
+      ) {
+        return;
+      }
     }
     const form = new FormData(e.currentTarget);
     const email = String(form.get("email") ?? "");
     const stripeKey = String(form.get("stripeKey") ?? "");
-    const file = fileInputRef.current?.files?.[0] ?? null;
+    const file = csvActive ? (fileInputRef.current?.files?.[0] ?? null) : null;
 
     // Email is required (the PDF + any later re-run receipt go here). The input
     // has `required`, but guard the Enter-key submit path too.
@@ -283,20 +321,8 @@ export function IntakeForm(): React.ReactNode {
 
     if (!presignRes.ok) {
       const body = (await presignRes.json().catch(() => null)) as
-        | { error?: ErrorPayload; priorAuditRunId?: string }
+        | { error?: ErrorPayload }
         | null;
-      // Free-audit gate: this Stripe account already has a completed live
-      // audit. Not a retryable error — route the founder to their existing
-      // report, where the paid re-run / monitor CTAs live, rather than
-      // dead-ending on a generic error banner.
-      if (
-        presignRes.status === 409 &&
-        body?.error?.code === "free_audit_used" &&
-        body.priorAuditRunId
-      ) {
-        window.location.assign(`/audits/${body.priorAuditRunId}?free_used=1`);
-        return;
-      }
       setState({
         kind: "error",
         status: presignRes.status,
@@ -360,7 +386,9 @@ export function IntakeForm(): React.ReactNode {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           intentToken: presign.intentToken,
-          ...(mapping.kind === "active" ? { mapping: mapping.map } : {}),
+          ...(csvActive && mapping.kind === "active"
+            ? { mapping: mapping.map }
+            : {}),
         }),
       });
     } catch (err) {
@@ -380,8 +408,15 @@ export function IntakeForm(): React.ReactNode {
 
     if (finalizeRes.status === 202) {
       const body = (await finalizeRes.json().catch(() => null)) as
-        | { auditRunId?: string }
+        | { auditRunId?: string; checkoutUrl?: string | null }
         | null;
+      // Live key (paid): finalize created the run but deferred the scan behind
+      // payment — go straight to Stripe Checkout. Test-mode / allowlisted runs
+      // fire immediately and land on the results page.
+      if (body?.checkoutUrl) {
+        window.location.assign(body.checkoutUrl);
+        return;
+      }
       if (body?.auditRunId) {
         window.location.assign(`/audits/${body.auditRunId}`);
         return;
@@ -412,14 +447,74 @@ export function IntakeForm(): React.ReactNode {
   }
 
   const submitting = state.kind === "submitting";
-  const mappingBusy = mapping.kind === "analyzing";
+  // $20 tier requires a CSV; until one is attached we block submit and offer a
+  // one-click switch down to the $12.99 key-only audit.
+  const csvMissing = csvActive && csvFileName === null;
+  const mappingBusy = csvActive && mapping.kind === "analyzing";
   const mappingIncomplete =
+    csvActive &&
     mapping.kind === "active" &&
     missingRequiredFields(mapping.map).length > 0;
-  const submitDisabled = submitting || mappingBusy || mappingIncomplete;
+  // Email + Stripe key are required in every tier, so the button starts
+  // disabled and stays so until both are valid — same rule the $20 tier already
+  // applied to its CSV, now applied uniformly.
+  const requiredMissing = !emailValid || !keyValid;
+  const submitDisabled =
+    submitting ||
+    requiredMissing ||
+    csvMissing ||
+    mappingBusy ||
+    mappingIncomplete;
+
+  // A live audit is paid: $20 for key + CSV (all 10 detectors), $12.99 from
+  // the key alone. The price tracks the selected tier, not whether a file is
+  // yet attached. Test-mode runs are free; before a key is typed, stay neutral.
+  const submitLabel =
+    keyMode === "live"
+      ? csvActive
+        ? `Pay $${AUDIT_CSV_PRICE_USD} & run my audit`
+        : `Pay $${AUDIT_PRICE_USD.toFixed(2)} & run my audit`
+      : keyMode === "test"
+        ? "Run my free test audit"
+        : "Run my Stripe audit";
 
   return (
-    <form onSubmit={onSubmit} className="dc-form" autoComplete="off" noValidate aria-label="Audit intake">
+    <form
+      onSubmit={onSubmit}
+      className={`dc-form${bare ? " dc-form--bare" : ""}`}
+      autoComplete="off"
+      noValidate
+      aria-label="Audit intake"
+    >
+      {/* Price tier — which audit they're buying. Flipping to "key" hides the
+          CSV field; "data" shows it and makes it required. */}
+      <div className="dc-tierseg" role="radiogroup" aria-label="Audit type">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={tier === "key"}
+          className={`dc-tierseg__opt${tier === "key" ? " is-active" : ""}`}
+          onClick={() => setTier("key")}
+          disabled={submitting}
+        >
+          <span className="dc-tierseg__price">
+            ${AUDIT_PRICE_USD.toFixed(2)}
+          </span>
+          <span className="dc-tierseg__desc">Key only · 5 detectors</span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={tier === "data"}
+          className={`dc-tierseg__opt${tier === "data" ? " is-active" : ""}`}
+          onClick={() => setTier("data")}
+          disabled={submitting}
+        >
+          <span className="dc-tierseg__price">${AUDIT_CSV_PRICE_USD}</span>
+          <span className="dc-tierseg__desc">Key + customer CSV · 10 detectors</span>
+        </button>
+      </div>
+
       {state.kind === "error" ? <ErrorBanner state={state} /> : null}
 
       <div className="dc-field">
@@ -438,6 +533,7 @@ export function IntakeForm(): React.ReactNode {
           spellCheck={false}
           placeholder="founder@yourcompany.com"
           disabled={submitting}
+          onChange={(e) => setEmailValid(e.currentTarget.validity.valid)}
         />
         <p className="dc-help">
           We email you the PDF report; your results also appear on this page.
@@ -445,27 +541,30 @@ export function IntakeForm(): React.ReactNode {
       </div>
 
       <div className="dc-field">
-        {/* Safety panel — the trust moment, right at the point of paste. The
-            guarantee is Stripe's, not ours: a read-only scope can't write. */}
-        <div className="dc-keytrust">
-          <p className="dc-keytrust__eyebrow">
-            Access · read-only, enforced by Stripe
-          </p>
-          <p className="dc-keytrust__lede">
-            Stripe blocks every write at the API level — <strong>not us</strong>.
-            A read-only key can’t move a cent.
-          </p>
-          <ul className="dc-keytrust__list">
-            <li>
-              <span className="dc-keytrust__k">Can’t write</span>
-              <span className="dc-keytrust__v">No charges, refunds, or deletes.</span>
-            </li>
-            <li>
-              <span className="dc-keytrust__k">Revocable</span>
-              <span className="dc-keytrust__v">Roll it in Stripe anytime — access dies instantly.</span>
-            </li>
-          </ul>
-        </div>
+        {/* Safety panel — the trust moment at the point of paste. Collapsed by
+            default; the summary keeps the core reassurance visible, the detail
+            sits behind the same +/– disclosure as the key-setup helper. */}
+        <details className="dc-keytrust">
+          <summary className="dc-keytrust__summary">
+            Is the Stripe key safe? Read-only, enforced by Stripe
+          </summary>
+          <div className="dc-keytrust__panel">
+            <p className="dc-keytrust__lede">
+              Stripe blocks every write at the API level — <strong>not us</strong>.
+              A read-only key can’t move a cent.
+            </p>
+            <ul className="dc-keytrust__list">
+              <li>
+                <span className="dc-keytrust__k">Can’t write</span>
+                <span className="dc-keytrust__v">No charges, refunds, or deletes.</span>
+              </li>
+              <li>
+                <span className="dc-keytrust__k">Revocable</span>
+                <span className="dc-keytrust__v">Roll it in Stripe anytime — access dies instantly.</span>
+              </li>
+            </ul>
+          </div>
+        </details>
 
         <label className="dc-field__lbl" htmlFor="stripeKey">
           Stripe restricted key (read-only scopes) <span className="dc-field__opt dc-field__opt--req">required</span>
@@ -482,6 +581,17 @@ export function IntakeForm(): React.ReactNode {
           autoComplete="off"
           spellCheck={false}
           disabled={submitting}
+          onChange={(e) => {
+            const v = e.target.value;
+            setKeyMode(
+              v.startsWith("rk_live_")
+                ? "live"
+                : v.startsWith("rk_test_")
+                  ? "test"
+                  : "unknown",
+            );
+            setKeyValid(e.currentTarget.validity.valid);
+          }}
         />
         <p className="dc-help">
           Read-only scopes only — see the 30-second setup below.
@@ -517,118 +627,124 @@ export function IntakeForm(): React.ReactNode {
         </details>
       </div>
 
-      <div className="dc-field">
-        <label className="dc-field__lbl" htmlFor="csv">
-          Add your customer list — <span className="dc-field__hl">optional</span>, unlocks 5 more checks
-        </label>
-        <p className="dc-help dc-help--lead">
-          Leave it blank and the audit still runs on Stripe alone. Add a
-          customer-list CSV and we also flag ghost customers, wrong or missing
-          charges, and plan mismatches.
-        </p>
-        {/*
-          The hidden <input ref={fileInputRef}> stays mounted across empty
-          and chosen states. If you nest it inside one branch of the
-          conditional below, switching states unmounts the input, clears
-          the ref, and the form submits with hasCsv=false even when the
-          user just dropped a file. Both clickable surfaces use
-          htmlFor="csv" to open the same input.
-        */}
-        <input
-          ref={fileInputRef}
-          className="dc-file__input"
-          id="csv"
-          name="csv"
-          type="file"
-          accept=".csv,text/csv"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (!f) {
-              setCsvFileName(null);
-              setDropError(null);
-              return;
-            }
-            acceptDroppedFile(f);
-          }}
-          disabled={submitting}
-        />
-        <div
-          className={`dc-dropzone${csvFileName ? " dc-dropzone--chosen" : ""}${
-            isDragging ? " dc-dropzone--dragging" : ""
-          }${dropError ? " dc-dropzone--error" : ""}`}
-          onDragEnter={onAttachDragOver}
-          onDragOver={onAttachDragOver}
-          onDragLeave={onAttachDragLeave}
-          onDrop={onAttachDrop}
-        >
-          {csvFileName ? (
-            <div className="dc-dropzone__chosen">
-              <span className="dc-dropzone__check" aria-hidden>
-                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M3 8.5l3.5 3.5L13 5" />
-                </svg>
-              </span>
-              <span className="dc-dropzone__name" title={csvFileName}>{csvFileName}</span>
-              <span className="dc-dropzone__actions">
-                <label className="dc-dropzone__action" htmlFor="csv">
-                  change
-                </label>
-                <span className="dc-dropzone__sep" aria-hidden>·</span>
-                <button
-                  type="button"
-                  className="dc-dropzone__action"
-                  onClick={clearFile}
-                  disabled={submitting}
-                >
-                  remove
-                </button>
-              </span>
-            </div>
-          ) : (
-            <label className="dc-dropzone__empty" htmlFor="csv">
-              <span className="dc-dropzone__icon" aria-hidden>
-                <svg viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M22 18a5 5 0 0 0 1-9.9A7 7 0 0 0 9 9.5 4.5 4.5 0 0 0 9.5 18" />
-                  <path d="M16 10v9" />
-                  <path d="M12.5 13.5L16 10l3.5 3.5" />
-                </svg>
-              </span>
-              <span className="dc-dropzone__heading">
-                {isDragging ? "Drop to attach" : "Drop a CSV here"}
-              </span>
-              <span className="dc-dropzone__sub">
-                {isDragging ? "Release to upload" : "or click to browse · 10 MB max"}
-              </span>
-            </label>
-          )}
-          {dropError ? (
-            <div className="dc-dropzone__alert" role="alert" aria-live="assertive">
-              <span className="dc-dropzone__alert-icon" aria-hidden>!</span>
-              <span>{dropError}</span>
-            </div>
+      {/*
+        The hidden <input ref={fileInputRef}> stays mounted in EVERY tier so
+        the ref never goes stale. If you nest it inside the data-tier branch
+        below, flipping tiers (or chosen→empty) unmounts the input, clears the
+        ref, and the form submits with hasCsv=false even when a file was
+        dropped. Both clickable surfaces use htmlFor="csv" to open it. On the
+        key tier it's pulled out of the tab order and a11y tree.
+      */}
+      <input
+        ref={fileInputRef}
+        className="dc-file__input"
+        id="csv"
+        name="csv"
+        type="file"
+        accept=".csv,text/csv"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (!f) {
+            setCsvFileName(null);
+            setDropError(null);
+            return;
+          }
+          acceptDroppedFile(f);
+        }}
+        disabled={submitting}
+        tabIndex={csvActive ? undefined : -1}
+        aria-hidden={csvActive ? undefined : true}
+      />
+
+      {csvActive ? (
+        <div className="dc-field">
+          <label className="dc-field__lbl" htmlFor="csv">
+            Your customer list{" "}
+            <span className="dc-field__opt dc-field__opt--req">required</span>
+          </label>
+          <p className="dc-help dc-help--lead">
+            Cross-checks your own customer data against Stripe to unlock all 10
+            detectors — ghost customers, plan &amp; price drift, and charges
+            that never landed.
+          </p>
+          <div
+            className={`dc-dropzone${csvFileName ? " dc-dropzone--chosen" : ""}${
+              isDragging ? " dc-dropzone--dragging" : ""
+            }${dropError ? " dc-dropzone--error" : ""}`}
+            onDragEnter={onAttachDragOver}
+            onDragOver={onAttachDragOver}
+            onDragLeave={onAttachDragLeave}
+            onDrop={onAttachDrop}
+          >
+            {csvFileName ? (
+              <div className="dc-dropzone__chosen">
+                <span className="dc-dropzone__check" aria-hidden>
+                  <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M3 8.5l3.5 3.5L13 5" />
+                  </svg>
+                </span>
+                <span className="dc-dropzone__name" title={csvFileName}>{csvFileName}</span>
+                <span className="dc-dropzone__actions">
+                  <label className="dc-dropzone__action" htmlFor="csv">
+                    change
+                  </label>
+                  <span className="dc-dropzone__sep" aria-hidden>·</span>
+                  <button
+                    type="button"
+                    className="dc-dropzone__action"
+                    onClick={clearFile}
+                    disabled={submitting}
+                  >
+                    remove
+                  </button>
+                </span>
+              </div>
+            ) : (
+              <label className="dc-dropzone__empty" htmlFor="csv">
+                <span className="dc-dropzone__icon" aria-hidden>
+                  <svg viewBox="0 0 32 24" width="32" height="24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M22 18a5 5 0 0 0 1-9.9A7 7 0 0 0 9 9.5 4.5 4.5 0 0 0 9.5 18" />
+                    <path d="M16 10v9" />
+                    <path d="M12.5 13.5L16 10l3.5 3.5" />
+                  </svg>
+                </span>
+                <span className="dc-dropzone__heading">
+                  {isDragging ? "Drop to attach" : "Drop a CSV here"}
+                </span>
+                <span className="dc-dropzone__sub">
+                  {isDragging ? "Release to upload" : "or click to browse · 10 MB max"}
+                </span>
+              </label>
+            )}
+            {dropError ? (
+              <div className="dc-dropzone__alert" role="alert" aria-live="assertive">
+                <span className="dc-dropzone__alert-icon" aria-hidden>!</span>
+                <span>{dropError}</span>
+              </div>
+            ) : null}
+          </div>
+          {mapping.kind === "analyzing" ? (
+            <p className="dc-mapping__pending">
+              <span aria-hidden className="dc-spinner" />
+              <span>Analyzing your file…</span>
+            </p>
+          ) : null}
+          {mapping.kind === "active" ? (
+            <IntakeMappingTable
+              probe={mapping.probe}
+              suggestions={mapping.suggestions}
+              aiNote={mapping.aiNote}
+              mapping={mapping.map}
+              disabled={submitting}
+              onChange={(map) =>
+                setMapping((prev) =>
+                  prev.kind === "active" ? { ...prev, map } : prev,
+                )
+              }
+            />
           ) : null}
         </div>
-        {mapping.kind === "analyzing" ? (
-          <p className="dc-mapping__pending">
-            <span aria-hidden className="dc-spinner" />
-            <span>Analyzing your file…</span>
-          </p>
-        ) : null}
-        {mapping.kind === "active" ? (
-          <IntakeMappingTable
-            probe={mapping.probe}
-            suggestions={mapping.suggestions}
-            aiNote={mapping.aiNote}
-            mapping={mapping.map}
-            disabled={submitting}
-            onChange={(map) =>
-              setMapping((prev) =>
-                prev.kind === "active" ? { ...prev, map } : prev,
-              )
-            }
-          />
-        ) : null}
-      </div>
+      ) : null}
 
       <button
         type="submit"
@@ -642,7 +758,7 @@ export function IntakeForm(): React.ReactNode {
           </>
         ) : (
           <>
-            Run my Stripe Leak Audit
+            {submitLabel}
             <span className="dc-btn__arrow" aria-hidden>
               →
             </span>
@@ -730,14 +846,6 @@ function mapError(
       return {
         headline: "Stripe didn't respond.",
         body: "Try again in a minute. If it keeps happening, ping us.",
-      };
-    case "free_audit_used":
-      // Fallback only — the success path redirects to the prior report (which
-      // carries the paid re-run / monitor CTAs). This banner shows only if the
-      // server omitted priorAuditRunId.
-      return {
-        headline: "You've already run your free live audit.",
-        body: "Open your existing report to re-run it ($12.99) or start continuous monitoring.",
       };
     case "not_configured":
       return {

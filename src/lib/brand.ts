@@ -44,10 +44,16 @@ export const MONITOR_PRO_PRICE_USD = 99;
 export const RE_AUDIT_PRICE_USD = 19;
 
 /**
- * One-time paid audit — re-run the full standard audit on demand after the
- * first free one. Decimal price, so render with `.toFixed(2)`.
+ * One-time paid audit — Stripe key only (5 key-derived detectors). Also the
+ * price of an on-demand re-run. Decimal, so render with `.toFixed(2)`.
  */
 export const AUDIT_PRICE_USD = 12.99;
+
+/**
+ * One-time paid audit — Stripe key + an uploaded CSV of your own data, which
+ * unlocks all 10 detectors (ghost customers, plan/price drift, dunning gaps).
+ */
+export const AUDIT_CSV_PRICE_USD = 20;
 
 /** Deep Audit — one-time, full 12-month lookback + ranked findings PDF. */
 export const DEEP_AUDIT_PRICE_USD = 149;
@@ -95,7 +101,7 @@ export const KEY_WALKTHROUGH_POSTER_URL =
 
 /** Caption under the walkthrough video. */
 export const KEY_WALKTHROUGH_CAPTION =
-  "Watch: creating a read-only restricted key in Stripe (about 30 seconds).";
+  "Watch: creating a read-only restricted key in Stripe.";
 
 /**
  * Optional walkthrough videos for the remaining "How it works" steps. Same
@@ -108,14 +114,14 @@ export const STEP_FIND_VIDEO_URL =
 export const STEP_FIND_POSTER_URL =
   process.env["NEXT_PUBLIC_STEP_FIND_POSTER_URL"] ?? null;
 export const STEP_FIND_CAPTION =
-  "Watch: how Driftcheck scans 90 days of Stripe data (about 30 seconds).";
+  "Watch: how Driftcheck scans 90 days of Stripe data.";
 
 export const STEP_REPORT_VIDEO_URL =
   process.env["NEXT_PUBLIC_STEP_REPORT_VIDEO_URL"] ?? null;
 export const STEP_REPORT_POSTER_URL =
   process.env["NEXT_PUBLIC_STEP_REPORT_POSTER_URL"] ?? null;
 export const STEP_REPORT_CAPTION =
-  "Watch: reading your leak report (about 30 seconds).";
+  "Watch: reading your leak report.";
 
 /** Canonical upgrade URL (deep-linked from PDF CTA + audit-ready email). */
 export const UPGRADE_URL = `${BRAND_URL}/upgrade`;

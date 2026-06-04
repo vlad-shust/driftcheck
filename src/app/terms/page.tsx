@@ -27,7 +27,7 @@ export default function Terms(): React.ReactNode {
             className="text-sm underline-offset-4 hover:underline"
             style={{ color: "var(--dc-muted)" }}
           >
-            Run a free audit
+            Start your audit
           </Link>
         </div>
       </header>
@@ -47,9 +47,9 @@ export default function Terms(): React.ReactNode {
             key you supply, optionally cross-references it with your own
             application-DB CSV, and produces a report (the &ldquo;Stripe Leak
             Audit&rdquo;) of webhook delivery failures, subscription state
-            mismatches, and related drift. The free audit is one-shot. The
-            paid monitor ($29/mo or $290/yr) re-runs it on a schedule and
-            sends digests.
+            mismatches, and related drift. The one-time audit is, by default,
+            a single run. The paid monitor ($29/mo or $290/yr) re-runs it on a
+            schedule and sends digests.
           </p>
 
           <h2 className="mt-8 text-xl font-semibold" style={{ color: "var(--dc-text)", fontFamily: "var(--dc-serif)" }}>
@@ -97,8 +97,8 @@ export default function Terms(): React.ReactNode {
           <p className="mt-3">
             We&rsquo;re a small team. We provide {BRAND_NAME}{" "}on an
             &ldquo;as-is&rdquo; basis and our liability is capped at the
-            amount you&rsquo;ve paid us in the prior twelve months (which is
-            $0 for free-audit users). Specifically, we&rsquo;re not liable for
+            amount you&rsquo;ve paid us in the prior twelve months.
+            Specifically, we&rsquo;re not liable for
             financial loss caused by acting on, or not acting on, a finding
             in our reports — they&rsquo;re a starting point for investigation,
             not a substitute for your own due diligence.

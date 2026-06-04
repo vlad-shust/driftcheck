@@ -15,13 +15,13 @@ import {
   audits,
   driftFindings,
   monitorJobs,
-  subscriptions,
   workspaces,
   type DriftFinding,
   type MonitorJob,
   type Subscription,
   type Workspace,
 } from "@/lib/db/schema";
+import { getSubscriptionForUser } from "@/lib/billing/portal";
 import {
   AuditId,
   AuditRunId,
@@ -45,7 +45,9 @@ export interface AccountSnapshot {
 
 export interface AccountDataDeps {
   getWorkspace: (userId: UserId) => Promise<Workspace | null>;
-  getSubscription: (workspaceId: WorkspaceId) => Promise<Subscription | null>;
+  /** User-scoped (not workspace-scoped): resolves the subscription across all
+   *  of the user's workspaces so a sub on an older workspace still surfaces. */
+  getSubscription: (userId: UserId) => Promise<Subscription | null>;
   getLatestAuditId: (workspaceId: WorkspaceId) => Promise<AuditId | null>;
   getLastMonitorJob: (
     workspaceId: WorkspaceId,
@@ -97,7 +99,7 @@ export async function loadAccountSnapshot(
 
   const [subscription, latestAuditId, lastMonitorJob, latestRunId] =
     await Promise.all([
-      deps.getSubscription(workspaceId),
+      deps.getSubscription(userId),
       deps.getLatestAuditId(workspaceId),
       deps.getLastMonitorJob(workspaceId),
       deps.getLatestCompletedRunId(workspaceId),
@@ -133,15 +135,7 @@ export function defaultAccountDataDeps(): AccountDataDeps {
         .limit(1);
       return rows[0] ?? null;
     },
-    getSubscription: async (workspaceId) => {
-      const db = getDb();
-      const rows = await db
-        .select()
-        .from(subscriptions)
-        .where(eq(subscriptions.workspaceId, workspaceId))
-        .limit(1);
-      return rows[0] ?? null;
-    },
+    getSubscription: async (userId) => getSubscriptionForUser(userId),
     getLatestAuditId: async (workspaceId) => {
       const db = getDb();
       const rows = await db

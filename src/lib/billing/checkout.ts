@@ -103,6 +103,76 @@ export async function createCheckoutSession(
   return { url: session.url, sessionId: session.id };
 }
 
+export interface CreateAuditCheckoutArgs {
+  /** Customer email — prefills Checkout when known. Null lets Stripe collect one
+   *  at payment (bound back to the owner during fulfillment) for an intake that
+   *  somehow carried no email. */
+  email?: string | null;
+  /** One-time price id: $12.99 key-only (env.STRIPE_PRICE_ID_RERUN) or $20
+   *  key+CSV (env.STRIPE_PRICE_ID_CSV_AUDIT), chosen by the caller from whether
+   *  a CSV was attached. */
+  priceId: string;
+  /** Origin (`https://driftcheck.io`) used to build success/cancel URLs. */
+  origin: string;
+  /** The pending audit_run created at intake finalize, whose pipeline fire was
+   *  deferred behind this payment. Carried so fulfillment can resolve it and the
+   *  cancel URL can return the user to that run's status page. */
+  auditRunId: string;
+}
+
+/**
+ * Build a one-time Checkout Session for a PAID ENTRY audit — the first scan of a
+ * freshly-submitted audit, gated behind payment instead of running free.
+ *
+ * Unlike the re-run path this does not re-run a *completed* audit: the
+ * audit_run already exists at `status: "pending"` (created during intake
+ * finalize) and its recon→pdf→email pipeline was deferred. On success Stripe
+ * redirects to `audit-success`, which verifies payment then fires the deferred
+ * pipeline. The `paid_audit:` reference + `kind: "paid_audit"` metadata let the
+ * webhook backstop and the success route recognize this vs. the subscription
+ * checkout and the re-run.
+ */
+export async function createAuditCheckoutSession(
+  args: CreateAuditCheckoutArgs,
+  deps: CreateCheckoutDeps = {},
+): Promise<CreateCheckoutResult> {
+  const stripe = deps.stripe ?? getStripe();
+
+  const taxEnabled = process.env["STRIPE_AUTOMATIC_TAX"] === "true";
+
+  const auditMeta = { kind: "paid_audit", audit_run_id: args.auditRunId };
+
+  const params: Stripe.Checkout.SessionCreateParams = {
+    mode: "payment",
+    line_items: [{ price: args.priceId, quantity: 1 }],
+    // Prefill when we have it; omit so Stripe collects one otherwise. Email is
+    // required at intake today, so this is virtually always present.
+    ...(args.email ? { customer_email: args.email } : {}),
+    client_reference_id: `paid_audit:${args.auditRunId}`,
+    // Read back by both the success route and the webhook backstop to route this
+    // session to paid-audit fulfillment. Mirror onto the PaymentIntent so it's
+    // visible on the charge in the dashboard.
+    metadata: auditMeta,
+    payment_intent_data: { metadata: auditMeta },
+    allow_promotion_codes: true,
+    ...(taxEnabled
+      ? {
+          automatic_tax: { enabled: true },
+          tax_id_collection: { enabled: true },
+          customer_update: { address: "auto", name: "auto" },
+        }
+      : {}),
+    success_url: `${args.origin}/api/billing/audit-success?session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${args.origin}/audits/${args.auditRunId}?paid_canceled=1`,
+  };
+
+  const session = await stripe.checkout.sessions.create(params);
+  if (!session.url) {
+    throw new Error("Stripe Checkout returned no URL");
+  }
+  return { url: session.url, sessionId: session.id };
+}
+
 export interface CreateRerunCheckoutArgs {
   /** Customer email — pre-fills the Stripe Checkout form when known. Re-fetched
    *  from the originating audit_run owner server-side; never trusted from the

@@ -1,27 +1,48 @@
 // src/lib/billing/portal.ts
 //
-// Thin helper: given a workspaceId, returns the Stripe customer id of the
-// active subscription row (or null if the webhook hasn't created one yet).
-// Split out from actions.ts so it's testable in isolation and so portal
-// look-up cost stays one indexed query, not the full account snapshot.
+// Resolve a user's subscription for the /account surface (display + Billing
+// Portal). Scoped to the USER, not a single workspace: a user with 2+ Stripe
+// accounts has one workspace per account, and the subscription may live on an
+// OLDER workspace than /account's newest-workspace pick. Looking up by
+// workspace alone left such users stuck on "Setting up your subscription…"
+// with the Portal button returning portal_unavailable despite live billing.
 
-import { eq } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import { subscriptions } from "@/lib/db/schema";
-import {
-  StripeCustomerId,
-  type WorkspaceId,
-} from "@/lib/types/brand";
+import { subscriptions, workspaces, type Subscription } from "@/lib/db/schema";
+import { StripeCustomerId, type UserId } from "@/lib/types/brand";
 
-export async function getSubscriptionCustomerId(
-  workspaceId: WorkspaceId,
-): Promise<StripeCustomerId | null> {
+// Prefer a live subscription (active > trialing > past_due > unpaid) over a
+// terminal one, then the most recently created. With one sub per user this
+// is a no-op; with several it surfaces the one that actually matters.
+const SUB_STATUS_RANK = sql`CASE ${subscriptions.status}
+        WHEN 'active' THEN 4
+        WHEN 'trialing' THEN 3
+        WHEN 'past_due' THEN 2
+        WHEN 'unpaid' THEN 1
+        ELSE 0
+      END DESC`;
+
+export async function getSubscriptionForUser(
+  userId: UserId,
+): Promise<Subscription | null> {
   const db = getDb();
   const rows = await db
-    .select({ customerId: subscriptions.stripeCustomerId })
+    .select()
     .from(subscriptions)
-    .where(eq(subscriptions.workspaceId, workspaceId))
+    .innerJoin(workspaces, eq(workspaces.id, subscriptions.workspaceId))
+    .where(
+      and(eq(workspaces.ownerUserId, userId), isNull(workspaces.deletedAt)),
+    )
+    .orderBy(SUB_STATUS_RANK, desc(subscriptions.createdAt))
     .limit(1);
   const r = rows[0];
-  return r ? StripeCustomerId(r.customerId) : null;
+  return r ? r.subscriptions : null;
+}
+
+export async function getSubscriptionCustomerIdForUser(
+  userId: UserId,
+): Promise<StripeCustomerId | null> {
+  const sub = await getSubscriptionForUser(userId);
+  return sub ? StripeCustomerId(sub.stripeCustomerId) : null;
 }

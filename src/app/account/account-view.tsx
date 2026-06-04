@@ -157,7 +157,7 @@ export function AccountView({
             This happens when the email used at Stripe Checkout differs from
             the one on your audit. Email{" "}
             <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> and
-            we&rsquo;ll merge the accounts. Or re-run a free audit at{" "}
+            we&rsquo;ll merge the accounts. Or run a fresh audit at{" "}
             <Link href="/">the homepage</Link> using the email{" "}
             <code>{user.email}</code>.
           </div>
@@ -318,7 +318,7 @@ export function AccountView({
                 <dl>
                   <dt>What scans</dt>
                   <dd>
-                    Same ten detectors as your free audit. Read-only against
+                    Same ten detectors as your audit. Read-only against
                     your Stripe account — we never write a byte.
                   </dd>
                   <dt>What you get</dt>

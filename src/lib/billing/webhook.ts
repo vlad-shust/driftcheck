@@ -16,7 +16,7 @@
 // On any handler exception, returns `{ kind: "error" }`. The route maps
 // that to a 500 so Stripe retries with exponential backoff.
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, notInArray, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb } from "@/lib/db/client";
 import {
@@ -47,6 +47,11 @@ import {
   fulfillRerun,
   rerunAuditRunIdFromSession,
 } from "./rerun-fulfillment";
+import {
+  defaultFulfillPaidAuditDeps,
+  fulfillPaidAudit,
+  paidAuditRunIdFromSession,
+} from "./paid-audit-fulfillment";
 import { AuditRunId } from "@/lib/types/brand";
 
 export type SubscriptionStatus = Subscription["status"];
@@ -95,6 +100,13 @@ export interface WebhookDeps {
   updateSubscriptionByStripeId: (
     args: UpdateSubscriptionByStripeIdArgs,
   ) => Promise<UpdateSubscriptionResult>;
+  /** Reflect a failed invoice as `past_due` WITHOUT clobbering
+   *  period/price/trial (unlike updateSubscriptionByStripeId). No-op when the
+   *  row is missing (out-of-order delivery) or already terminal
+   *  (canceled / incomplete_expired). */
+  markSubscriptionPastDue: (
+    stripeSubscriptionId: StripeSubscriptionId,
+  ) => Promise<{ workspaceId: WorkspaceId | null }>;
   setWorkspacePlan: (
     workspaceId: WorkspaceId,
     plan: WorkspacePlan,
@@ -116,6 +128,13 @@ export interface WebhookDeps {
     sessionId: string;
     originatingAuditRunId: AuditRunId;
   }) => Promise<{ newRunId: AuditRunId }>;
+  /** Idempotent backstop for a paid ENTRY audit. Fires the deferred pipeline
+   *  for the already-created pending run if the success redirect was missed. */
+  fulfillPaidAudit: (args: {
+    sessionId: string;
+    auditRunId: AuditRunId;
+    collectedEmail?: string | null;
+  }) => Promise<{ auditRunId: AuditRunId }>;
 }
 
 export type WebhookResult =
@@ -166,6 +185,39 @@ function currentPeriodEndFromSubscription(
   const iLevel = (sub.items.data[0] as unknown as { current_period_end?: number } | undefined)
     ?.current_period_end;
   return epochToDate(iLevel);
+}
+
+// Stripe relocated the invoice→subscription pointer across API versions.
+// Probe the legacy top-level field, the 2025-08-27 `parent.subscription_details`
+// shape, and finally the first line item so dunning reflection survives the
+// version drift the same way `currentPeriodEndFromSubscription` does.
+function subscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
+  const legacy = (
+    invoice as unknown as { subscription?: string | { id: string } | null }
+  ).subscription;
+  const legacyId = asString(legacy ?? null);
+  if (legacyId) return legacyId;
+
+  const parent = (
+    invoice as unknown as {
+      parent?: {
+        subscription_details?: {
+          subscription?: string | { id: string } | null;
+        } | null;
+      } | null;
+    }
+  ).parent;
+  const fromParent = asString(
+    parent?.subscription_details?.subscription ?? null,
+  );
+  if (fromParent) return fromParent;
+
+  const line = (
+    invoice as unknown as {
+      lines?: { data?: Array<{ subscription?: string | { id: string } | null }> };
+    }
+  ).lines?.data?.[0];
+  return asString(line?.subscription ?? null);
 }
 
 export async function handleBillingWebhook(
@@ -220,6 +272,13 @@ async function dispatch(
       if (rerunOriginating) {
         return handleRerunCheckout(session, rerunOriginating, deps);
       }
+      // A paid ENTRY audit is also a one-time `payment` session, tagged
+      // `kind:"paid_audit"`. Branch it before the subscription handler (which
+      // requires a `subscription` field) so it fires the deferred pipeline.
+      const paidAuditRunId = paidAuditRunIdFromSession(session);
+      if (paidAuditRunId) {
+        return handlePaidAuditCheckout(session, paidAuditRunId, deps);
+      }
       return handleCheckoutCompleted(session, deps);
     }
     case "customer.subscription.created":
@@ -235,14 +294,10 @@ async function dispatch(
         deps,
       );
     case "invoice.payment_failed":
-      // V1: log only. Stripe drives the dunning sequence; Spec 5 digest
-      // surfaces "your card was declined — update via portal".
-      // eslint-disable-next-line no-console
-      console.warn(
-        "[billing] invoice.payment_failed (no-op in V1)",
-        loggerSafe({ eventId: event.id }),
+      return handleInvoicePaymentFailed(
+        event.data.object as Stripe.Invoice,
+        deps,
       );
-      return { kind: "ignored", eventType: event.type };
     default:
       return { kind: "ignored", eventType: event.type };
   }
@@ -318,6 +373,23 @@ async function handleRerunCheckout(
     kind: "processed",
     eventType: "checkout.session.completed",
     details: { kind: "rerun", newRunId },
+  };
+}
+
+async function handlePaidAuditCheckout(
+  session: Stripe.Checkout.Session,
+  auditRunId: string,
+  deps: WebhookDeps,
+): Promise<WebhookResult> {
+  const { auditRunId: runId } = await deps.fulfillPaidAudit({
+    sessionId: session.id,
+    auditRunId: AuditRunId(auditRunId),
+    collectedEmail: session.customer_details?.email ?? null,
+  });
+  return {
+    kind: "processed",
+    eventType: "checkout.session.completed",
+    details: { kind: "paid_audit", auditRunId: runId },
   };
 }
 
@@ -401,6 +473,36 @@ async function handleSubscriptionDeleted(
     kind: "processed",
     eventType: "customer.subscription.deleted",
     details: { workspaceId: result.workspaceId },
+  };
+}
+
+async function handleInvoicePaymentFailed(
+  invoice: Stripe.Invoice,
+  deps: WebhookDeps,
+): Promise<WebhookResult> {
+  const subId = subscriptionIdFromInvoice(invoice);
+  if (!subId) {
+    // One-off invoice (no subscription) — nothing to reflect.
+    return { kind: "ignored", eventType: "invoice.payment_failed" };
+  }
+  const result = await deps.markSubscriptionPastDue(
+    StripeSubscriptionId(subId),
+  );
+  if (!result.workspaceId) {
+    // No subscription row yet (out-of-order delivery) or already terminal.
+    // `customer.subscription.updated` is the canonical status source and will
+    // reconcile past_due with its own retry, so we don't 500 here.
+    // eslint-disable-next-line no-console
+    console.warn(
+      "[billing] invoice.payment_failed: no live subscription row to flag",
+      loggerSafe({ stripeSubscriptionId: subId }),
+    );
+    return { kind: "ignored", eventType: "invoice.payment_failed" };
+  }
+  return {
+    kind: "processed",
+    eventType: "invoice.payment_failed",
+    details: { workspaceId: result.workspaceId, status: "past_due" },
   };
 }
 
@@ -511,6 +613,27 @@ export function defaultWebhookDeps(): WebhookDeps {
         ownerEmail: prior?.ownerEmail ?? null,
       };
     },
+    markSubscriptionPastDue: async (stripeSubscriptionId) => {
+      const db = getDb();
+      // Only flip a live subscription; never resurrect a canceled/expired row.
+      // Leaves period/price/trial untouched (unlike updateSubscriptionByStripeId)
+      // so a later customer.subscription.updated can still carry the truth.
+      const rows = await db
+        .update(subscriptions)
+        .set({ status: "past_due" })
+        .where(
+          and(
+            eq(subscriptions.stripeSubscriptionId, stripeSubscriptionId),
+            notInArray(subscriptions.status, [
+              "canceled",
+              "incomplete_expired",
+            ]),
+          ),
+        )
+        .returning({ workspaceId: subscriptions.workspaceId });
+      const r = rows[0];
+      return { workspaceId: r ? WorkspaceId(r.workspaceId) : null };
+    },
     setWorkspacePlan: async (workspaceId, plan) => {
       const db = getDb();
       await db
@@ -521,5 +644,7 @@ export function defaultWebhookDeps(): WebhookDeps {
     sendTrialWelcome: async (args) => sendTrialWelcome(args),
     sendSubscriptionActive: async (args) => sendSubscriptionActive(args),
     fulfillRerun: async (args) => fulfillRerun(args, defaultFulfillRerunDeps()),
+    fulfillPaidAudit: async (args) =>
+      fulfillPaidAudit(args, defaultFulfillPaidAuditDeps()),
   };
 }

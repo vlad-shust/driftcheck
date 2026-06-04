@@ -105,7 +105,7 @@ export default async function UpgradePage({
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
             <Link className="dc-nav__link" href="/">
-              ← Back to the free audit
+              ← Back to the audit
             </Link>
           </nav>
         </div>
@@ -141,7 +141,7 @@ export default async function UpgradePage({
             </h2>
 
             <p className="dc-up__lede">
-              Your free audit showed what&rsquo;s already there.{" "}
+              Your audit showed what&rsquo;s already there.{" "}
               {BRAND_NAME}{" "}Monitor runs the same ten detectors every
               night so the next silent webhook, ghost customer, or stuck
               dunning shows up in your inbox the morning it happens — not
@@ -165,8 +165,8 @@ export default async function UpgradePage({
                 <li>
                   <CheckIcon />
                   <span>
-                    Nightly reconcile against your audit&rsquo;s CSV — same
-                    10 detectors, same logic
+                    Nightly reconcile against your audit&rsquo;s customer CSV —
+                    same 10 detectors, same logic
                   </span>
                 </li>
                 <li>
@@ -191,14 +191,6 @@ export default async function UpgradePage({
                   </span>
                 </li>
               </ul>
-
-              <div className="dc-up__guarantee">
-                <p className="dc-up__guarantee-label">Guarantee</p>
-                <p className="dc-up__guarantee-body">
-                  Find at least $500/mo of recoverable drift in your first
-                  audit, or your first month of the monitor is free.
-                </p>
-              </div>
 
               <form action={createCheckoutAction} className="dc-up__form">
                 <label htmlFor="upgrade-email" className="dc-up__form-label">
@@ -261,7 +253,7 @@ export default async function UpgradePage({
                 The findings, on a schedule.
               </h3>
               <p className="dc-up__sub">
-                A digest from this week — same shape as the free-audit PDF you
+                A digest from this week — same shape as the audit PDF you
                 already have. This is what arrives the morning new drift
                 appears.
               </p>
@@ -308,7 +300,7 @@ export default async function UpgradePage({
             </div>
 
             <p className="dc-up__digest-caption">
-              — Same shape as the free-audit PDF you already have —
+              — Same shape as the audit PDF you already have —
             </p>
           </div>
         </section>
@@ -331,7 +323,7 @@ export default async function UpgradePage({
                   <li>
                     <CheckIcon />
                     <span>
-                      Nightly full reconcile against your free-audit CSV
+                      Nightly full reconcile against your audit&rsquo;s customer CSV
                     </span>
                   </li>
                   <li>
@@ -352,7 +344,7 @@ export default async function UpgradePage({
                   <li>
                     <CheckIcon />
                     <span>
-                      Re-upload the CSV anytime; next scan picks it up
+                      Re-upload your customer CSV anytime; next scan picks it up
                     </span>
                   </li>
                 </ul>

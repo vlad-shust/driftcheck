@@ -35,7 +35,7 @@ import {
 import { getCurrentUser, getWorkspaceForUser } from "@/lib/auth/identity";
 import { clearSessionCookie } from "@/lib/auth/session";
 import { getStripe } from "@/lib/billing/stripe";
-import { getSubscriptionCustomerId } from "@/lib/billing/portal";
+import { getSubscriptionCustomerIdForUser } from "@/lib/billing/portal";
 import { scrubString, loggerSafe } from "@/lib/log/safe";
 import { describeError } from "@/lib/errors/describe";
 import { BRAND_URL } from "@/lib/brand";
@@ -57,7 +57,9 @@ export async function openCustomerPortalAction(): Promise<void> {
 
   let customerId: StripeCustomerId | null;
   try {
-    customerId = await getSubscriptionCustomerId(WorkspaceId(workspace.id));
+    // User-scoped: the sub may live on a different (older) workspace than the
+    // newest one getWorkspaceForUser returns — see getSubscriptionForUser.
+    customerId = await getSubscriptionCustomerIdForUser(user.id);
   } catch (err) {
     console.error(
       "[account] portal: subscription lookup failed",

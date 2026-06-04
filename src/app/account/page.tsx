@@ -39,7 +39,7 @@ export const dynamic = "force-dynamic";
 const ERROR_COPY: Record<string, string> = {
   portal_unavailable: `Couldn't open the billing portal. Try again, or email ${SUPPORT_EMAIL}.`,
   no_workspace:
-    "We don't see a workspace yet — start with a free audit, then come back here.",
+    "We don't see a workspace yet — start with an audit, then come back here.",
   need_stripe_key:
     "Add your Stripe key by running an audit first; the monitor scans against it.",
   csv_missing: "Pick a CSV file before clicking Upload.",

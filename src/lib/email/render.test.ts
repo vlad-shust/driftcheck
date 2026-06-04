@@ -7,7 +7,6 @@ const baseProps = {
   totalLeakageCents: 49_900,
   pdfDownloadUrl: "https://files.example.com/d/x",
   stripeAccountIdLast4: "1234",
-  upgradeUrl: "https://driftcheck.io/upgrade",
 };
 
 describe("renderAuditEmail", () => {

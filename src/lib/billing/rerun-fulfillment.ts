@@ -13,14 +13,14 @@
 // fan-out. The downstream pipeline is itself idempotent (markRunning CAS,
 // findings onConflictDoNothing), so at worst a duplicate call is a no-op.
 
-import { and, eq, isNull, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { getDb } from "@/lib/db/client";
-import { auditRuns, users } from "@/lib/db/schema";
+import { auditRuns } from "@/lib/db/schema";
 import { loadContext } from "@/lib/recon/db-adapters";
 import { inngest } from "@/lib/jobs/inngest-client";
 import { AuditId, AuditRunId, WorkspaceId } from "@/lib/types/brand";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
+import { bindOwnerEmailIfMissing } from "./owner-email";
 import { deriveRerunAuditRunId } from "./rerun-id";
 
 const UUID_RE =
@@ -148,41 +148,8 @@ export function defaultFulfillRerunDeps(): FulfillRerunDeps {
         .returning({ id: auditRuns.id });
       return rows.length > 0;
     },
-    bindOwnerEmailIfMissing: async (workspaceId, email) => {
-      const normalized = email.trim().toLowerCase();
-      if (!normalized) return;
-      try {
-        const db = getDb();
-        // Fill the owner's email only when it's currently NULL — never
-        // overwrite an existing address (that's the audit's real owner). The
-        // owner is resolved via a scalar subquery on the workspace. A unique
-        // collision (the email already belongs to another user) is swallowed:
-        // the on-page report still renders, so a missed email delivery must
-        // not fail a paid fulfillment.
-        await db
-          .update(users)
-          .set({ email: normalized })
-          .where(
-            and(
-              eq(
-                users.id,
-                sql`(SELECT owner_user_id FROM workspaces WHERE id = ${workspaceId})`,
-              ),
-              isNull(users.email),
-            ),
-          );
-      } catch (err) {
-        // eslint-disable-next-line no-console
-        console.warn(
-          "[rerun] bindOwnerEmailIfMissing failed — PDF email may be skipped",
-          loggerSafe({
-            message: scrubString(
-              err instanceof Error ? err.message : String(err),
-            ),
-          }),
-        );
-      }
-    },
+    bindOwnerEmailIfMissing: (workspaceId, email) =>
+      bindOwnerEmailIfMissing(workspaceId, email),
     fireAuditRequested: async ({ workspaceId, auditId, auditRunId, sessionId }) => {
       await inngest.send({
         name: "audit.run.requested",

@@ -15,6 +15,9 @@ import { decryptBytes } from "@/lib/crypto/sealed-box";
 import { getDb } from "@/lib/db/client";
 import { audits, auditRuns, users, workspaces } from "@/lib/db/schema";
 import { inngest } from "@/lib/jobs/inngest-client";
+import { env } from "@/lib/env";
+import { createAuditCheckoutSession } from "@/lib/billing/checkout";
+import { isAlwaysFreeEmail } from "@/lib/billing/free-emails";
 import { loggerSafe } from "@/lib/log/safe";
 import {
   downloadInboxCsv,
@@ -200,6 +203,20 @@ export async function POST(req: NextRequest): Promise<Response> {
           data: { workspaceId, auditId, auditRunId },
         });
       },
+      // Live keys must pay before the scan runs; test-mode + the internal
+      // always-free allowlist run immediately, free.
+      requiresPayment: (i) =>
+        i.livemode === true && !isAlwaysFreeEmail(i.email),
+      createPaidAuditCheckout: ({ auditRunId, email, hasCsv }) =>
+        createAuditCheckoutSession({
+          email,
+          // $20 with a CSV (all 10 detectors), $12.99 from the key alone.
+          priceId: hasCsv
+            ? env.STRIPE_PRICE_ID_CSV_AUDIT
+            : env.STRIPE_PRICE_ID_RERUN,
+          origin: req.nextUrl.origin,
+          auditRunId,
+        }),
     },
   );
 
@@ -223,6 +240,9 @@ export async function POST(req: NextRequest): Promise<Response> {
         auditId: outcome.auditId,
         auditRunId: outcome.auditRunId,
         csvRowCount: outcome.csvRowCount,
+        // Present when this live audit must be paid first — the client redirects
+        // to Stripe Checkout instead of straight to the results page.
+        checkoutUrl: outcome.checkoutUrl,
       },
       { status: 202 },
     );

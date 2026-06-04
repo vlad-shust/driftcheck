@@ -26,7 +26,6 @@ function makeDeps(overrides: Partial<PresignDeps> = {}): PresignDeps {
     rateLimitAudit: createBucket({ capacity: 5, refillPerSec: 0 }),
     rateLimitSignup: createBucket({ capacity: 3, refillPerSec: 0 }),
     libsodiumPublicKey: PUBKEY,
-    findPriorCompletedLiveAudit: vi.fn().mockResolvedValue(null),
     ...overrides,
   };
 }
@@ -201,72 +200,17 @@ describe("processAuditPresign", () => {
     expect(out.kind).toBe("internal");
   });
 
-  describe("one-free-live-audit gate", () => {
-    it("returns free_audit_used when a live key already has a completed live audit", async () => {
-      const deps = makeDeps({
-        findPriorCompletedLiveAudit: vi
-          .fn()
-          .mockResolvedValue({ auditRunId: "99999999-2222-4333-8444-555555555555" }),
-      });
-      const out = await processAuditPresign(
-        { email: "v@x.io", stripeKey: "rk_live_abc", ipAddress: "1.2.3.4", hasCsv: false },
-        deps,
-      );
-      expect(out.kind).toBe("free_audit_used");
-      if (out.kind !== "free_audit_used") return;
-      expect(out.status).toBe(409);
-      expect(out.priorAuditRunId).toBe("99999999-2222-4333-8444-555555555555");
-      // Must bounce before minting an intent token.
-      expect(deps.signIntent).not.toHaveBeenCalled();
-    });
-
-    it("never queries the gate for a test-mode key (sandbox stays free)", async () => {
-      const spy = vi
-        .fn()
-        .mockResolvedValue({ auditRunId: "99999999-2222-4333-8444-555555555555" });
-      const deps = makeDeps({ findPriorCompletedLiveAudit: spy });
-      const out = await processAuditPresign(
-        { email: "v@x.io", stripeKey: "rk_test_abc", ipAddress: "1.2.3.4", hasCsv: false },
-        deps,
-      );
-      expect(out.kind).toBe("ok");
-      expect(spy).not.toHaveBeenCalled();
-    });
-
-    it("proceeds for a live key with no prior completed live audit", async () => {
-      const deps = makeDeps({
-        findPriorCompletedLiveAudit: vi.fn().mockResolvedValue(null),
-      });
-      const out = await processAuditPresign(
-        { email: "v@x.io", stripeKey: "rk_live_abc", ipAddress: "1.2.3.4", hasCsv: false },
-        deps,
-      );
-      expect(out.kind).toBe("ok");
-      expect(deps.findPriorCompletedLiveAudit).toHaveBeenCalledWith("acct_123");
-    });
-
-    it("fails OPEN when the gate query throws (audit still proceeds)", async () => {
-      const deps = makeDeps({
-        findPriorCompletedLiveAudit: vi
-          .fn()
-          .mockRejectedValue(new Error("db down")),
-      });
-      const out = await processAuditPresign(
-        { email: "v@x.io", stripeKey: "rk_live_abc", ipAddress: "1.2.3.4", hasCsv: false },
-        deps,
-      );
-      expect(out.kind).toBe("ok");
-      expect(deps.signIntent).toHaveBeenCalledWith(
-        expect.objectContaining({ livemode: true }),
-      );
-    });
-
-    it("signs livemode=true into the intent for a live key", async () => {
+  // Live audits are no longer gated at presign — the payment gate lives in
+  // finalize. Presign just records the key mode on the intent so finalize can
+  // tell a paid live run from a free test run.
+  describe("livemode flag", () => {
+    it("a live key still mints an intent (no presign-time gate)", async () => {
       const deps = makeDeps();
-      await processAuditPresign(
+      const out = await processAuditPresign(
         { email: "v@x.io", stripeKey: "rk_live_abc", ipAddress: "1.2.3.4", hasCsv: false },
         deps,
       );
+      expect(out.kind).toBe("ok");
       expect(deps.signIntent).toHaveBeenCalledWith(
         expect.objectContaining({ livemode: true }),
       );

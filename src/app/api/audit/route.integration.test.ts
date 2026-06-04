@@ -67,6 +67,7 @@ describe("POST /api/audit (finalize) — JSON wire format", () => {
       auditId: AuditId(VALID_INTENT.auditId),
       auditRunId: AuditRunId("run_1"),
       csvRowCount: 50,
+      checkoutUrl: null,
     });
 
     const token = signIntent(VALID_INTENT);
@@ -80,6 +81,7 @@ describe("POST /api/audit (finalize) — JSON wire format", () => {
       auditId: VALID_INTENT.auditId,
       auditRunId: "run_1",
       csvRowCount: 50,
+      checkoutUrl: null,
     });
     expect(mockedFinalize).toHaveBeenCalledTimes(1);
     const passed = mockedFinalize.mock.calls[0]?.[0];

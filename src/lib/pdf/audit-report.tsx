@@ -492,7 +492,7 @@ function CtaPage({ upgradeUrl }: { upgradeUrl: string }): React.ReactNode {
           Start the trial &rarr;
         </a>
         <p className="cta-footer">
-          or just re-run the audit anytime &mdash; it stays free.
+          or re-run the audit anytime for $12.99.
         </p>
       </div>
     </section>

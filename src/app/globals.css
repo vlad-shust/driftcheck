@@ -437,13 +437,15 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 
 .dc-lede {
-  font-size: clamp(17px, 1.4vw, 19px);
-  line-height: 1.45;
+  /* Geist Mono to rhyme with the pricing foot-note ("Read-only Stripe key…").
+     Mono runs visually larger/wider than sans, so the size steps down from the
+     old 17–19px sans and the column widens to ~52ch to keep a 2-line rag. */
+  font-family: var(--dc-mono);
+  font-size: clamp(14px, 1.15vw, 15.5px);
+  line-height: 1.5;
   color: var(--dc-muted);
   margin-top: 24px;
-  /* 46ch holds a tighter document column directly under the 22ch headline's
-     optical width (52ch read ragged-wide); pretty cleans the rag. */
-  max-width: 46ch;
+  max-width: 52ch;
   text-wrap: pretty;
   letter-spacing: -0.005em;
 }
@@ -456,7 +458,7 @@ html[data-theme] body { background: var(--dc-bg); }
   flex-wrap: wrap;
   /* Extra breathing room between the estimator's source line and the CTA so the
      button reads as a separate, deliberate next step. */
-  margin-top: 44px;
+  margin-top: 56px;
 }
 /* `.dc-page a` / `.dc-page button` set `color: inherit` at specificity
    (0,1,1), which would otherwise beat a bare `.dc-btn` (0,1,0) and make the
@@ -500,13 +502,13 @@ html[data-theme] body { background: var(--dc-bg); }
 /* Hero CTA — the single dominant indigo object above the fold. Larger tap
    target + type so nothing else competes for the first click. */
 .dc-page .dc-btn--hero {
-  padding: 18px 34px;
-  font-size: 16px;
+  padding: 20px 40px;
+  font-size: 17px;
   letter-spacing: -0.01em;
 }
 /* A slightly smaller, lighter arrow reads "considered" — the label carries the
    weight. Color-only hover (no transform) stays within the Motion rules. */
-.dc-page .dc-btn--hero .dc-btn__arrow { font-size: 16px; font-weight: 400; opacity: 0.85; }
+.dc-page .dc-btn--hero .dc-btn__arrow { font-size: 17px; font-weight: 400; opacity: 0.85; }
 
 /* Notice banner — warm paper card with a hairline, firebrick variant for
    alerts. Used by the audit-results re-run notices and the /upgrade page. */
@@ -578,10 +580,7 @@ html[data-theme] body { background: var(--dc-bg); }
   max-width: 30rem;
 }
 .dc-stmt__head {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0 0 16px;
+  margin: 0 0 18px;
   font-family: var(--dc-mono);
   /* Matches the ledger title's 11px/0.14em mono-caps so the two hero panel
      headers read as one voice across the 60/40 split (the 2026-06-03 "rhyme"). */
@@ -589,11 +588,12 @@ html[data-theme] body { background: var(--dc-bg); }
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--dc-muted);
-  white-space: nowrap;
 }
-.dc-stmt__head-rule { flex: 1 1 auto; height: 1px; background: var(--dc-hairline); }
-.dc-stmt__rows { display: flex; flex-direction: column; gap: 15px; }
-.dc-stmt__row { display: flex; align-items: baseline; margin: 0; }
+.dc-stmt__rows { display: flex; flex-direction: column; gap: 16px; }
+/* Declutter (2026-06-04): dropped the dot-leaders. Label left, figure right
+   with open whitespace between — quieter than the dotted rule, still reads as
+   a statement line via the right-aligned mono figure column. */
+.dc-stmt__row { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
 .dc-stmt__label {
   font-family: var(--dc-mono);
   font-size: 12px;
@@ -601,16 +601,8 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-muted);
   white-space: nowrap;
 }
-/* Dot leader between label and figure — the lift sits it on the text baseline. */
-.dc-stmt__leader {
-  flex: 1 1 auto;
-  min-width: 24px;
-  margin: 0 12px;
-  border-bottom: 1px dotted color-mix(in srgb, var(--dc-hairline) 92%, transparent);
-  transform: translateY(-4px);
-}
-/* Fixed-width right-aligned figure column so the dots end on one vertical
-   line and every value right-aligns like a statement. */
+/* Fixed-width right-aligned figure column so every value right-aligns like a
+   statement. */
 .dc-stmt__value {
   flex: 0 0 auto;
   width: 9ch;
@@ -1240,27 +1232,6 @@ html[data-theme] body { background: var(--dc-bg); }
   margin-top: 5px;
   color: var(--dc-accent);
 }
-.dc-up__guarantee {
-  margin: 36px 0 0;
-  padding: 28px 0 0;
-  border-top: 1px solid var(--dc-hairline);
-}
-.dc-up__guarantee-label {
-  font-family: var(--dc-mono);
-  font-size: 10px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--dc-muted);
-  margin: 0 0 12px;
-}
-.dc-up__guarantee-body {
-  font-family: var(--dc-sans);
-  font-size: 14px;
-  line-height: 1.6;
-  color: var(--dc-text);
-  margin: 0;
-  max-width: 56ch;
-}
 .dc-up__form {
   margin: 32px 0 0;
   padding: 28px 0 0;
@@ -1583,7 +1554,7 @@ html[data-theme] body { background: var(--dc-bg); }
 
 /* sign-in (/signin) — narrow centered card: email OTP + Google. */
 .dc-signin {
-  max-width: 440px;
+  max-width: 500px;
   margin-inline: auto;
   padding-top: 64px;
   padding-bottom: 96px;
@@ -1896,22 +1867,34 @@ html[data-theme] body { background: var(--dc-bg); }
    Editorial "clause block" (hairline + left accent rule, no shadow) per
    DESIGN.md. The claim is Stripe's, not ours: a read-only scope can't write.
 ───────────────────────────────────────────────────────────────────── */
-.dc-keytrust {
+/* Collapsible key-safety disclosure — same +/– affordance as the
+   "how to create a key" helper below. Collapsed by default; the summary keeps
+   the core reassurance visible, the panel holds the detail. */
+.dc-keytrust { margin: 0 0 22px; }
+.dc-keytrust__summary {
+  font-family: var(--dc-mono);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--dc-accent);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  opacity: 0.85;
+  transition: opacity 150ms ease;
+}
+.dc-keytrust__summary:hover { opacity: 1; }
+.dc-keytrust__summary::-webkit-details-marker { display: none; }
+.dc-keytrust__summary::before { content: "+"; font-family: var(--dc-mono); }
+.dc-keytrust[open] .dc-keytrust__summary::before { content: "–"; }
+.dc-keytrust__panel {
+  margin-top: 14px;
   border: 1px solid var(--dc-hairline);
   border-left: 2px solid var(--dc-accent);
   background: var(--dc-surface);
-  padding: 20px 22px;
-  margin-bottom: 28px;
-}
-.dc-keytrust__eyebrow {
-  font-family: var(--dc-mono);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  /* Ink, not indigo — indigo is reserved for actions; the 2px left rule is the
-     panel's sole accent so the submit button stays the only indigo CTA. */
-  color: var(--dc-text);
-  margin: 0 0 12px;
+  padding: 18px 20px;
 }
 .dc-keytrust__lede {
   margin: 0 0 16px;
@@ -3554,8 +3537,11 @@ html[data-theme] body { background: var(--dc-bg); }
 /* Alternate the video to the left on even media rows — layout asymmetry, not
    motion (no scroll/parallax), so "documents do not animate" holds. */
 .dc-how__row--media:nth-of-type(even) .dc-how__copy { order: 2; }
-.dc-how__row--media:nth-of-type(even) .dc-how__media { order: 1; }
-.dc-how__media { margin: 0; }
+.dc-how__row--media:nth-of-type(even) .dc-how__media { order: 1; justify-self: start; }
+/* Player runs ~1.5× under the column width — it's small UI, so a smaller frame
+   reads sharper. Figure stays flush with the section's outer margin (the
+   full-width rules), so the freed space falls in the gutter, not the margin. */
+.dc-how__media { margin: 0; max-width: 420px; justify-self: end; }
 .dc-how__media video {
   display: block;
   width: 100%;
@@ -3580,6 +3566,12 @@ html[data-theme] body { background: var(--dc-bg); }
   /* Stack text above video on mobile regardless of desktop L/R order. */
   .dc-how__row--media:nth-of-type(even) .dc-how__copy { order: 0; }
   .dc-how__row--media:nth-of-type(even) .dc-how__media { order: 0; }
+  /* Full-width on mobile — drop the desktop cap and inner-edge hug. */
+  .dc-how__media,
+  .dc-how__row--media:nth-of-type(even) .dc-how__media {
+    max-width: none;
+    justify-self: stretch;
+  }
 }
 .dc-how__num {
   font-family: var(--dc-mono);
@@ -3669,6 +3661,11 @@ html[data-theme] body { background: var(--dc-bg); }
   color: inherit;
   text-decoration: none;
   transition: background-color 220ms ease;
+  /* Rendered as a role="button" div (see AuditTrigger) — keep it feeling like a
+     control: no text selection on click, no mobile tap-highlight flash. */
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  text-align: left;
 }
 .dc-pricing__tier:focus-visible {
   outline: none;
@@ -3842,19 +3839,199 @@ html[data-theme] body { background: var(--dc-bg); }
   border-color: var(--dc-accent);
   color: #fff;
 }
-.dc-pricing__foot {
-  margin-top: 56px;
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  flex-wrap: wrap;
-}
+/* Trust note — moved up to sit directly under the pricing sub. */
 .dc-pricing__foot-note {
   font-size: 13px;
   color: var(--dc-muted);
   line-height: 1.5;
-  margin: 0;
+  margin: 14px 0 0;
   max-width: none;
   font-family: var(--dc-mono);
   letter-spacing: -0.005em;
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Audit modal — the intake form (src/app/audit-modal.tsx) opened from the
+   pricing cards. Paper surface + hairline, no shadow (DESIGN.md). The overlay
+   dims the page; the panel caps its height and scrolls its body so the header
+   (title + close) stays put. Enter motion is reduced-motion-gated.
+   ───────────────────────────────────────────────────────────────────── */
+.dc-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(14, 14, 15, 0.58);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+.dc-modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  /* Lock the panel to a fixed height (= the prior max cap, which the taller
+     key+CSV tier already fills) so toggling tiers never resizes/re-centers the
+     dialog. The shorter key-only tier reserves the space the CSV block fills;
+     the body scrolls when a tier overflows. */
+  height: min(86vh, 840px);
+  height: min(86dvh, 840px);
+  background: var(--dc-surface);
+  border: 1px solid var(--dc-hairline);
+  /* Sanctioned exception to the 0–2px radius rule (user-approved 2026-06-04):
+     the dialog reads as a window, not a document. overflow:hidden so the
+     rounded corners clip the scrolling body + the head's bottom hairline. */
+  border-radius: 14px;
+  overflow: hidden;
+  outline: none;
+}
+.dc-modal__head {
+  position: relative;
+  flex: none;
+  padding: 22px 56px 18px 28px;
+  border-bottom: 1px solid var(--dc-hairline);
+}
+.dc-modal__eyebrow {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dc-accent);
+  margin: 0 0 8px;
+}
+.dc-modal__title {
+  font-family: var(--dc-serif);
+  font-size: clamp(22px, 3.4vw, 27px);
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  line-height: 1.12;
+  font-variation-settings: "opsz" 32;
+  color: var(--dc-text);
+  margin: 0;
+  max-width: 22ch;
+}
+.dc-modal__close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--dc-hairline);
+  border-radius: 2px;
+  color: var(--dc-muted);
+  cursor: pointer;
+  transition: color 150ms ease-out, border-color 150ms ease-out;
+}
+.dc-modal__close:hover,
+.dc-modal__close:focus-visible {
+  outline: none;
+  color: var(--dc-accent);
+  border-color: var(--dc-accent);
+}
+.dc-modal__body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: 24px 28px 28px;
+}
+/* The form drops its own card chrome inside the modal — the panel supplies it.
+   It also fills the body height as a flex column so the CTA can pin to the
+   foot: the shorter key-only tier anchors its button at the bottom (no gap
+   below it) while taller tiers just scroll past. */
+.dc-form--bare {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.dc-form--bare > .dc-btn--block { margin-top: auto; }
+@media (max-width: 560px) {
+  .dc-modal-overlay { padding: 0; align-items: stretch; }
+  .dc-modal {
+    max-width: none;
+    height: 100vh;
+    height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+  .dc-modal__head { padding: 20px 52px 16px 20px; }
+  .dc-modal__body { padding: 20px 20px 28px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dc-modal-overlay { animation: dc-fade 160ms ease-out both; }
+  .dc-modal { animation: dc-modal-in 200ms ease-out both; }
+}
+@keyframes dc-modal-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Price-tier segmented toggle (top of the intake form). Two cells split by a
+   hairline; the active cell lifts to the surface tone with an indigo top rule
+   + indigo price. Indigo stays reserved for the selected action. */
+.dc-tierseg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--dc-hairline);
+  border-radius: 2px;
+  overflow: hidden;
+  margin-bottom: 22px;
+}
+.dc-tierseg__opt {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px 11px;
+  text-align: left;
+  background: var(--dc-bg);
+  border: 0;
+  border-right: 1px solid var(--dc-hairline);
+  color: var(--dc-muted);
+  cursor: pointer;
+  transition: background 150ms ease-out, color 150ms ease-out;
+}
+.dc-tierseg__opt:last-child { border-right: 0; }
+.dc-tierseg__opt:hover {
+  background: color-mix(in srgb, var(--dc-surface) 60%, transparent);
+}
+.dc-tierseg__opt:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--dc-accent);
+}
+.dc-tierseg__opt:disabled { cursor: not-allowed; opacity: 0.6; }
+.dc-tierseg__opt.is-active {
+  background: var(--dc-surface);
+  color: var(--dc-text);
+}
+.dc-tierseg__opt.is-active::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--dc-accent);
+}
+.dc-tierseg__price {
+  font-family: var(--dc-mono);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.dc-tierseg__opt.is-active .dc-tierseg__price { color: var(--dc-accent); }
+.dc-tierseg__desc {
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }

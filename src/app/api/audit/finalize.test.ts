@@ -57,6 +57,11 @@ function makeDeps(overrides: Partial<FinalizeDeps> = {}): FinalizeDeps {
       .fn()
       .mockResolvedValue({ auditId: AUDIT_ID, auditRunId: RUN_ID, replayed: false }),
     fireAuditRequested: vi.fn().mockResolvedValue(undefined),
+    // Default: free path (test-mode / allowlisted). Live-key tests override.
+    requiresPayment: vi.fn().mockReturnValue(false),
+    createPaidAuditCheckout: vi
+      .fn()
+      .mockResolvedValue({ url: "https://checkout.stripe.test/cs_test_123" }),
     ...overrides,
   };
 }
@@ -237,6 +242,79 @@ describe("processAuditFinalize", () => {
     expect(deps.createAuditRun).toHaveBeenCalledWith(
       expect.objectContaining({ livemode: null }),
     );
+  });
+
+  it("free path returns checkoutUrl: null and fires immediately", async () => {
+    const deps = makeDeps();
+    const out = await processAuditFinalize({ intent: intentNoCsv() }, deps);
+    expect(out.kind).toBe("ok");
+    if (out.kind !== "ok") return;
+    expect(out.checkoutUrl).toBeNull();
+    expect(deps.fireAuditRequested).toHaveBeenCalledTimes(1);
+    expect(deps.createPaidAuditCheckout).not.toHaveBeenCalled();
+  });
+
+  it("paid path (live, not allowlisted) defers the fire and returns a checkout URL", async () => {
+    const deps = makeDeps({ requiresPayment: vi.fn().mockReturnValue(true) });
+    const out = await processAuditFinalize(
+      { intent: { ...intentNoCsv(), livemode: true } },
+      deps,
+    );
+    expect(out.kind).toBe("ok");
+    if (out.kind !== "ok") return;
+    expect(out.checkoutUrl).toBe("https://checkout.stripe.test/cs_test_123");
+    // The pipeline MUST NOT fire before payment.
+    expect(deps.fireAuditRequested).not.toHaveBeenCalled();
+    expect(deps.createPaidAuditCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({ auditRunId: RUN_ID, hasCsv: false }),
+    );
+  });
+
+  it("paid path with a CSV passes hasCsv: true (selects the $20 price)", async () => {
+    const deps = makeDeps({ requiresPayment: vi.fn().mockReturnValue(true) });
+    await processAuditFinalize(
+      { intent: { ...intentWithCsv(), livemode: true } },
+      deps,
+    );
+    expect(deps.createPaidAuditCheckout).toHaveBeenCalledWith(
+      expect.objectContaining({ hasCsv: true }),
+    );
+  });
+
+  it("fails CLOSED: a checkout error returns 500 and never fires a free live audit", async () => {
+    const deps = makeDeps({
+      requiresPayment: vi.fn().mockReturnValue(true),
+      createPaidAuditCheckout: vi
+        .fn()
+        .mockRejectedValue(new Error("stripe down")),
+    });
+    const out = await processAuditFinalize(
+      { intent: { ...intentNoCsv(), livemode: true } },
+      deps,
+    );
+    expect(out.kind).toBe("internal");
+    expect(deps.fireAuditRequested).not.toHaveBeenCalled();
+  });
+
+  it("replay never creates a checkout even when payment is required", async () => {
+    const createAuditRun = vi.fn().mockResolvedValue({
+      auditId: AUDIT_ID,
+      auditRunId: RUN_ID,
+      replayed: true,
+    });
+    const deps = makeDeps({
+      createAuditRun,
+      requiresPayment: vi.fn().mockReturnValue(true),
+    });
+    const out = await processAuditFinalize(
+      { intent: { ...intentNoCsv(), livemode: true } },
+      deps,
+    );
+    expect(out.kind).toBe("ok");
+    if (out.kind !== "ok") return;
+    expect(out.checkoutUrl).toBeNull();
+    expect(deps.createPaidAuditCheckout).not.toHaveBeenCalled();
+    expect(deps.fireAuditRequested).not.toHaveBeenCalled();
   });
 });
 

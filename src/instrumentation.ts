@@ -31,4 +31,18 @@ export async function register(): Promise<void> {
       "VERCEL=1 required in production — non-Vercel deploys must add a TRUSTED_PROXY_IPS path before production traffic.",
     );
   }
+
+  // S5: the dc_session cookie AND the audit intent token both HMAC over
+  // SESSION_COOKIE_SECRET (src/lib/auth/{session,intent-token}.ts read it
+  // directly via `process.env[...] ?? ""`). If it is unset/empty/short, the
+  // HMAC key is empty bytes and BOTH become forgeable for any user id — a
+  // silent auth bypass that fails OPEN. Refuse to boot instead.
+  const sessionSecret = process.env["SESSION_COOKIE_SECRET"] ?? "";
+  if (Buffer.from(sessionSecret, "base64").length < 32) {
+    throw new Error(
+      "SESSION_COOKIE_SECRET must be set in production to a base64 string of at least 32 bytes " +
+        "(generate with `npm run gen-session-secret`). An empty/short secret makes dc_session " +
+        "cookies and audit intent tokens forgeable.",
+    );
+  }
 }

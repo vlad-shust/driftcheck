@@ -37,14 +37,6 @@ export type PresignFailure =
   | { kind: "rate_limit"; status: 429; detail: string }
   | { kind: "probe_failed"; status: 422; reason: string; detail?: string }
   | { kind: "stripe_error"; status: 502; detail?: string }
-  | {
-      // This Stripe account already has a completed LIVE audit. We don't run a
-      // second one for free; the client routes the user to the paid re-run /
-      // monitor CTAs on their existing report. Test-mode keys never hit this.
-      kind: "free_audit_used";
-      status: 409;
-      priorAuditRunId: string;
-    }
   | { kind: "internal"; status: 500; detail: string };
 
 export type PresignSuccess = {
@@ -68,16 +60,6 @@ export interface PresignDeps {
   rateLimitAudit: TokenBucket;
   rateLimitSignup: TokenBucket;
   libsodiumPublicKey: string;
-  /** Returns the most recent completed LIVE audit_run for this Stripe account,
-   *  or null if there is none. Only called for live-mode keys — test runs are
-   *  always free. Used to gate the second-free-audit attempt. */
-  findPriorCompletedLiveAudit: (
-    stripeAccountId: string,
-  ) => Promise<{ auditRunId: string } | null>;
-  /** Internal always-free allowlist check against the validated intake email.
-   *  When true, the one-free-audit gate is skipped entirely. Optional so tests
-   *  and non-route callers default to no bypass. */
-  isAlwaysFree?: (email: string) => boolean;
 }
 
 /** rk_live_ → true, rk_test_ → false. Shape is already validated upstream by
@@ -134,40 +116,11 @@ export async function processAuditPresign(
     };
   }
 
-  // One free LIVE audit per Stripe account. A returning founder who already
-  // has a completed live audit is sent to the paid re-run / monitor CTAs on
-  // their existing report rather than getting a second free scan. Test-mode
-  // keys (rk_test_) are exempt so sandbox evaluation stays unlimited, and the
-  // gate runs BEFORE the per-email bucket so it doesn't burn a signup token.
-  //
-  // The gate only matches `status = completed`, so a rapid double-submit
-  // before the first run finishes can still slip a second free scan through.
-  // Accepted: audits complete in seconds, and widening the filter would block
-  // legitimately retrying a failed run.
-  //
-  // Fail OPEN if the lookup throws — this is a soft monetization guard, not a
-  // security control, and a transient DB error must not block a new founder's
-  // free audit (an extra free scan during an outage is the cheaper failure).
-  // Internal always-free allowlist (trusted, server-validated email) skips the
-  // one-free-audit gate so the owner can re-run fresh live audits unmetered.
-  // Rate limits still apply below — this only waives the paywall, not abuse caps.
+  // Persisted onto the intent (and audit) so finalize can tell a live run
+  // (which must be paid before the pipeline fires) from sandbox evaluation
+  // (rk_test_ → always free + unlimited). The payment gate itself lives in
+  // finalize, after the audit_run row exists.
   const livemode = isLiveKey(parsed.data.stripeKey);
-  const alwaysFree = deps.isAlwaysFree?.(email) ?? false;
-  if (livemode && !alwaysFree) {
-    let prior: { auditRunId: string } | null = null;
-    try {
-      prior = await deps.findPriorCompletedLiveAudit(probe.accountId);
-    } catch {
-      prior = null;
-    }
-    if (prior) {
-      return {
-        kind: "free_audit_used",
-        status: 409,
-        priorAuditRunId: prior.auditRunId,
-      };
-    }
-  }
 
   // H2: per-email bucket only after probe success. Email is required, so this
   // always runs — it's the per-email signup limiter on top of the IP bucket.

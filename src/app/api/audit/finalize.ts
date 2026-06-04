@@ -53,6 +53,10 @@ export type FinalizeSuccess = {
   auditId: AuditId;
   auditRunId: AuditRunId;
   csvRowCount: number | null;
+  /** Stripe Checkout URL when this live audit must be paid before it runs; null
+   *  when the pipeline already fired (test-mode / allowlisted / replay). The
+   *  client redirects to it. */
+  checkoutUrl: string | null;
 };
 
 export type FinalizeOutcome = FinalizeSuccess | FinalizeFailure;
@@ -101,6 +105,18 @@ export interface FinalizeDeps {
     auditId: AuditId;
     auditRunId: AuditRunId;
   }) => Promise<void>;
+  /** True when this intake must be paid before the pipeline runs — a live key
+   *  that isn't on the always-free allowlist. Test-mode keys + allowlisted
+   *  emails return false and run immediately, free (current behavior). */
+  requiresPayment: (intent: IntentPayload) => boolean;
+  /** Creates the Stripe Checkout session for a paid entry audit and returns its
+   *  URL. Price is chosen by `hasCsv` ($12.99 key-only / $20 key+CSV). Only
+   *  called when `requiresPayment` is true. */
+  createPaidAuditCheckout: (args: {
+    auditRunId: AuditRunId;
+    email: string | null;
+    hasCsv: boolean;
+  }) => Promise<{ url: string }>;
 }
 
 export async function processAuditFinalize(
@@ -214,19 +230,45 @@ export async function processAuditFinalize(
     };
   }
 
-  // Replay path: don't re-fire Inngest event (existing audit_run already
-  // has one in flight or completed).
+  // Replay path: don't re-fire / re-checkout (the existing audit_run already
+  // has a pipeline in flight, a completed run, or a pending checkout).
+  let checkoutUrl: string | null = null;
   if (!runIds.replayed) {
-    try {
-      await deps.fireAuditRequested({
-        workspaceId,
-        auditId: runIds.auditId,
-        auditRunId: runIds.auditRunId,
-      });
-    } catch (err) {
-      // Best-effort; the run can be re-queued from the dashboard.
-      // eslint-disable-next-line no-console
-      console.warn("[finalize] fireAuditRequested failed:", describeError(err));
+    if (deps.requiresPayment(intent)) {
+      // Live key, not allowlisted: DEFER the pipeline behind payment. Create a
+      // Checkout session and hand the URL back; the pipeline fires on
+      // /api/billing/audit-success. Fail CLOSED — if checkout creation throws
+      // we return 500 rather than fall through to firing a free live audit.
+      try {
+        const checkout = await deps.createPaidAuditCheckout({
+          auditRunId: runIds.auditRunId,
+          email: intent.email,
+          hasCsv: csvBlobRef !== null,
+        });
+        checkoutUrl = checkout.url;
+      } catch (err) {
+        return {
+          kind: "internal",
+          status: 500,
+          detail: `paid audit checkout failed: ${describeError(err)}`,
+        };
+      }
+    } else {
+      // Test-mode or allowlisted → run immediately, free.
+      try {
+        await deps.fireAuditRequested({
+          workspaceId,
+          auditId: runIds.auditId,
+          auditRunId: runIds.auditRunId,
+        });
+      } catch (err) {
+        // Best-effort; the run can be re-queued from the dashboard.
+        // eslint-disable-next-line no-console
+        console.warn(
+          "[finalize] fireAuditRequested failed:",
+          describeError(err),
+        );
+      }
     }
   }
 
@@ -237,5 +279,6 @@ export async function processAuditFinalize(
     auditId: runIds.auditId,
     auditRunId: runIds.auditRunId,
     csvRowCount,
+    checkoutUrl,
   };
 }

@@ -213,7 +213,7 @@ export default function DetectorsPage(): React.ReactNode {
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
-            <Link className="dc-nav__link" href="/#audit">Run a free audit</Link>
+            <Link className="dc-nav__link" href="/#pricing">Start your audit</Link>
             <ThemeToggle />
           </nav>
         </div>
@@ -306,17 +306,17 @@ export default function DetectorsPage(): React.ReactNode {
             <div className="dc-detector-cta">
               <p className="dc-detector-cta__eyebrow">That’s all ten</p>
               <h2 className="dc-detector-cta__h2">
-                Run the free audit. See where you’re leaking.
+                Run your audit. See where you’re leaking.
               </h2>
               <div className="dc-detector-cta__row">
-                <Link href="/#audit" className="dc-btn">
-                  Paste your Stripe read-only key
+                <Link href="/#pricing" className="dc-btn">
+                  Run my audit
                   <span className="dc-btn__arrow" aria-hidden>
                     →
                   </span>
                 </Link>
                 <span className="dc-detector-cta__meta">
-                  No CSV needed to start · 14-day trial on the $29/mo monitor
+                  No CSV needed to start
                 </span>
               </div>
             </div>

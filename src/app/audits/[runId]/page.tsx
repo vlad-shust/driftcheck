@@ -20,21 +20,24 @@ export default async function AuditStatusPage({
   searchParams: Promise<{
     rerun_error?: string;
     rerun_canceled?: string;
-    free_used?: string;
+    paid_canceled?: string;
+    paid_pending?: string;
   }>;
 }): Promise<React.ReactNode> {
   const { runId } = await params;
   // The $12.99 re-run checkout bounces back here with a flag when it can't
   // proceed (no email on file, no stored key, Stripe error) or was canceled.
-  // `free_used=1` lands here from the intake form when this Stripe account had
-  // already used its one free live audit — route to the paid CTAs below.
+  // A paid ENTRY audit bounces back with `paid_canceled=1` (abandoned checkout,
+  // nothing charged) or `paid_pending=1` (paid, pipeline firing via webhook).
   const sp = await searchParams;
   const rerunNotice =
-    sp.free_used === "1"
-      ? "free_used"
-      : sp.rerun_canceled === "1"
-        ? "canceled"
-        : (sp.rerun_error ?? "").toString().slice(0, 32) || undefined;
+    sp.paid_pending === "1"
+      ? "paid_pending"
+      : sp.paid_canceled === "1"
+        ? "paid_canceled"
+        : sp.rerun_canceled === "1"
+          ? "canceled"
+          : (sp.rerun_error ?? "").toString().slice(0, 32) || undefined;
 
   return (
     <div className="dc-page flex flex-1 flex-col">

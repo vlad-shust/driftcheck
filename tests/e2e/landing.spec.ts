@@ -7,7 +7,17 @@
 // (route.integration.test.ts); this spec verifies the BROWSER
 // experience, not the server contract.
 
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+
+// The intake form now lives in a modal opened from the pricing cards, not an
+// inline section. Click the matching card and wait for the dialog.
+//   · "key"  → $12.99 card (CSV field hidden)
+//   · "data" → $20 "Audit + Data" card (CSV field shown + required)
+async function openAudit(page: Page, tier: "key" | "data"): Promise<void> {
+  const name = tier === "data" ? /Audit plus Data/i : /Stripe key only/i;
+  await page.getByRole("button", { name }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+}
 
 test.describe("Landing page", () => {
   test("hero renders with editorial copy + slogan", async ({ page }) => {
@@ -24,12 +34,13 @@ test.describe("Landing page", () => {
 
   test("intake form has all 3 fields with correct names", async ({ page }) => {
     await page.goto("/");
+    // Open the $20 modal so the CSV field is visible alongside the others.
+    await openAudit(page, "data");
     // Field name attributes MUST match what /api/audit reads. T1 also
     // pins this contract from the server side.
     await expect(page.locator('input[name="email"]')).toBeVisible();
     await expect(page.locator('input[name="stripeKey"]')).toBeVisible();
-    // CSV input is visually-hidden (custom UI). Asserting the input
-    // exists as a child of the .dc-attach control.
+    // CSV input is visually-hidden (custom UI). Asserting the input exists.
     await expect(
       page.locator('input[name="csv"][type="file"]'),
     ).toBeAttached();
@@ -43,6 +54,7 @@ test.describe("Landing page", () => {
     // (required + empty → valueMissing=true) avoids the post-submit
     // disabled-input race.
     await page.goto("/");
+    await openAudit(page, "key");
     const email = page.locator('input[name="email"]');
     expect(
       await email.evaluate((el) => (el as HTMLInputElement).required),
@@ -58,12 +70,13 @@ test.describe("Landing page", () => {
     page,
   }) => {
     await page.goto("/");
+    await openAudit(page, "key");
     await page.locator('input[name="email"]').fill("test@example.com");
     await page
       .locator('input[name="stripeKey"]')
       .fill("sk_definitely_not_restricted");
     await page
-      .getByRole("button", { name: /Run my Stripe Leak Audit/i })
+      .getByRole("button", { name: /Run my Stripe audit/i })
       .click();
     const key = page.locator('input[name="stripeKey"]');
     const validity = await key.evaluate(
@@ -76,6 +89,7 @@ test.describe("Landing page", () => {
     page,
   }) => {
     await page.goto("/");
+    await openAudit(page, "data");
     await expect(page.locator(".dc-dropzone__heading")).toContainText(
       /Drop a CSV here/i,
     );
@@ -88,6 +102,7 @@ test.describe("Landing page", () => {
     page,
   }) => {
     await page.goto("/");
+    await openAudit(page, "data");
     const csvPath = "tests/e2e/fixtures/customers.csv";
     await page.locator('input[name="csv"]').setInputFiles(csvPath);
 
@@ -101,6 +116,7 @@ test.describe("Landing page", () => {
 
   test("file attach: remove resets to empty state", async ({ page }) => {
     await page.goto("/");
+    await openAudit(page, "data");
     const csvPath = "tests/e2e/fixtures/customers.csv";
     await page.locator('input[name="csv"]').setInputFiles(csvPath);
     await expect(page.locator(".dc-dropzone__name")).toContainText(

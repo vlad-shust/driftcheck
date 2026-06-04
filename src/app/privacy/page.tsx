@@ -27,7 +27,7 @@ export default function Privacy(): React.ReactNode {
             className="text-sm underline-offset-4 hover:underline"
             style={{ color: "var(--dc-muted)" }}
           >
-            Run a free audit
+            Start your audit
           </Link>
         </div>
       </header>
@@ -87,8 +87,8 @@ export default function Privacy(): React.ReactNode {
             <li>Stripe restricted keys: until you delete the workspace.</li>
             <li>CSV blobs: 30 days, then hard-deleted.</li>
             <li>
-              Audit findings: 90 days on the free tier, 365 days on the paid
-              monitor tier.
+              Audit findings: 90 days for a one-time audit, 365 days on the
+              paid monitor tier.
             </li>
             <li>PDFs: kept indefinitely so you can re-download them.</li>
             <li>

@@ -5,18 +5,26 @@
 // in manual mode. Assertions drive the dropdowns explicitly, so they hold
 // whether or not the AI pre-fills suggestions.
 
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import { resolve } from "node:path";
 
 const NONCANONICAL = resolve(__dirname, "../fixtures/noncanonical-headers.csv");
 const CANONICAL = resolve(__dirname, "../fixtures/sample-app-db.csv");
-const SUBMIT = /Run my Stripe Leak Audit/i;
+const SUBMIT = /Run my Stripe audit/i;
+
+// The CSV field only exists on the $20 "Audit + Data" tier, which lives in a
+// modal opened from that pricing card.
+async function openDataAudit(page: Page): Promise<void> {
+  await page.getByRole("button", { name: /Audit plus Data/i }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+}
 
 test.describe("Intake column mapping", () => {
   test("non-canonical CSV shows the mapping table and gates submit", async ({
     page,
   }) => {
     await page.goto("/");
+    await openDataAudit(page);
     await page.locator('input[name="csv"]').setInputFiles(NONCANONICAL);
 
     await expect(page.locator(".dc-mapping")).toBeVisible();
@@ -54,6 +62,7 @@ test.describe("Intake column mapping", () => {
 
   test("canonical CSV skips the mapping table", async ({ page }) => {
     await page.goto("/");
+    await openDataAudit(page);
     await page.locator('input[name="csv"]').setInputFiles(CANONICAL);
 
     await expect(page.locator(".dc-dropzone__name")).toBeVisible();

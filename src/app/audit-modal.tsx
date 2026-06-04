@@ -1,0 +1,225 @@
+"use client";
+
+// Landing-page audit modal. The intake form (Stripe key + optional CSV) lives
+// in a dialog opened from the pricing cards — there is no inline intake
+// section anymore. A pricing card dispatches a window event; this island,
+// mounted once on the page, listens and opens the dialog at the chosen price
+// tier ($12.99 key-only or $20 key+CSV).
+//
+// Decoupled via a CustomEvent (not React context) so the server-rendered
+// pricing cards stay server components and only the thin <AuditTrigger>
+// wrapper is a client island.
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { IntakeForm, type AuditTier } from "./intake-form";
+
+const OPEN_EVENT = "dc:audit-open";
+
+interface OpenDetail {
+  tier: AuditTier;
+}
+
+/** Open the audit modal at a given price tier from any client surface. */
+export function openAuditModal(tier: AuditTier): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent<OpenDetail>(OPEN_EVENT, { detail: { tier } }),
+  );
+}
+
+/**
+ * Clickable surface that opens the audit modal. Rendered as a `role="button"`
+ * element rather than a native <button> so a pricing card's rich content
+ * (headings, lists) stays valid markup — a <button> may not contain flow
+ * content. Keyboard support (Enter / Space) is wired explicitly.
+ */
+export function AuditTrigger({
+  tier,
+  className,
+  ariaLabel,
+  children,
+}: {
+  tier: AuditTier;
+  className?: string;
+  ariaLabel?: string;
+  children: React.ReactNode;
+}): React.ReactNode {
+  function open(): void {
+    openAuditModal(tier);
+  }
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={className}
+      aria-label={ariaLabel}
+      aria-haspopup="dialog"
+      onClick={open}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          open();
+        }
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** The dialog itself. Mount once near the page root. */
+export function AuditModal(): React.ReactNode {
+  const [open, setOpen] = useState(false);
+  const [tier, setTier] = useState<AuditTier>("key");
+  // Bumped on each open so the form remounts fresh (clears a prior session's
+  // typed key/email and resets to the just-clicked tier).
+  const [openSeq, setOpenSeq] = useState(0);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+
+  const close = useCallback(() => {
+    setOpen(false);
+  }, []);
+
+  // Listen for open requests dispatched by <AuditTrigger>.
+  useEffect(() => {
+    function onOpen(e: Event): void {
+      const detail = (e as CustomEvent<OpenDetail>).detail;
+      restoreFocusRef.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setTier(detail?.tier === "data" ? "data" : "key");
+      setOpenSeq((n) => n + 1);
+      setOpen(true);
+    }
+    window.addEventListener(OPEN_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_EVENT, onOpen);
+  }, []);
+
+  // While open: lock body scroll, trap focus, and wire Escape — all at the
+  // document level so they hold even when the focused element unmounts mid-
+  // interaction (e.g. the "switch tier" button), which would otherwise drop
+  // focus to <body> and strand keyboard users.
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    panelRef.current?.focus();
+
+    function focusables(panel: HTMLElement): HTMLElement[] {
+      return Array.from(
+        panel.querySelectorAll<HTMLElement>(FOCUSABLE),
+      ).filter((el) => el.offsetParent !== null && el.tabIndex !== -1);
+    }
+    function onKey(e: KeyboardEvent): void {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const panel = panelRef.current;
+      if (!panel) return;
+      const items = focusables(panel);
+      if (items.length === 0) {
+        e.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = items[0]!;
+      const last = items[items.length - 1]!;
+      const active = document.activeElement;
+      const inside = active instanceof Node && panel.contains(active);
+      if (e.shiftKey && (!inside || active === first || active === panel)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (!inside || active === last)) {
+        e.preventDefault();
+        first.focus();
+      }
+    }
+    // If focus escapes the panel (a stray programmatic focus, or Tab leaking
+    // past the trap), pull it back in.
+    function onFocusIn(e: FocusEvent): void {
+      const panel = panelRef.current;
+      if (panel && e.target instanceof Node && !panel.contains(e.target)) {
+        panel.focus();
+      }
+    }
+    // Removing the focused element (e.g. the "switch tier" button) drops focus
+    // to <body> WITHOUT firing focusin, so re-check next frame and reclaim it.
+    function onFocusOut(): void {
+      requestAnimationFrame(() => {
+        const panel = panelRef.current;
+        if (!panel) return;
+        const active = document.activeElement;
+        if (!(active instanceof Node) || !panel.contains(active)) {
+          panel.focus();
+        }
+      });
+    }
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+      restoreFocusRef.current?.focus?.();
+    };
+  }, [open, close]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="dc-modal-overlay"
+      onMouseDown={(e) => {
+        if (e.target === e.currentTarget) close();
+      }}
+    >
+      <div
+        ref={panelRef}
+        className="dc-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dc-modal-title"
+        tabIndex={-1}
+      >
+        <div className="dc-modal__head">
+          <p className="dc-modal__eyebrow">Run your audit</p>
+          <h2 id="dc-modal-title" className="dc-modal__title">
+            Every silent leak in 90 days of Stripe.
+          </h2>
+          <button
+            type="button"
+            className="dc-modal__close"
+            aria-label="Close"
+            onClick={close}
+          >
+            <svg
+              viewBox="0 0 16 16"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <path d="M3 3l10 10M13 3L3 13" />
+            </svg>
+          </button>
+        </div>
+        <div className="dc-modal__body">
+          <IntakeForm key={openSeq} initialTier={tier} bare />
+        </div>
+      </div>
+    </div>
+  );
+}

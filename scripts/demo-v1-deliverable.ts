@@ -283,8 +283,6 @@ async function main(): Promise<void> {
     pdfDownloadUrl:
       "https://app.driftcheck.io/audits/run_demo/pdf?sig=demo-signed-url-7d-ttl",
     stripeAccountIdLast4: "ZTQl",
-    upgradeUrl:
-      "https://driftcheck.io/upgrade?email=demo%40driftcheck.io&audit_run=run_demo",
   });
   console.log(`\nemail variant: ${variant}`);
   console.log(`subject: ${email.subject}`);

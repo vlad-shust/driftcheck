@@ -79,7 +79,14 @@ export const env = {
     return readKey(
       "STRIPE_PRICE_ID_RERUN",
       (v) => STRIPE_PRICE_RE.test(v),
-      "must start with price_ (one-time $12.99 audit re-run price)",
+      "must start with price_ (one-time $12.99 audit price — key-only entry + re-run)",
+    );
+  },
+  get STRIPE_PRICE_ID_CSV_AUDIT(): string {
+    return readKey(
+      "STRIPE_PRICE_ID_CSV_AUDIT",
+      (v) => STRIPE_PRICE_RE.test(v),
+      "must start with price_ (one-time $20 audit price — Stripe key + CSV)",
     );
   },
   get SESSION_COOKIE_SECRET(): string {
