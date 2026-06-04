@@ -186,8 +186,6 @@ type SearchParams = Promise<{
 export const dynamic = "force-dynamic";
 
 const BANNER_COPY: Record<string, string> = {
-  no_audit:
-    "Run your 30-second audit first — we'll show you what Driftcheck will catch, then you can subscribe.",
   invalid_audit:
     "We couldn't match that audit. Run a fresh one below and we'll take it from there.",
 };
