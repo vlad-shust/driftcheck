@@ -210,7 +210,7 @@ export default async function Home({
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
             <a className="dc-nav__link dc-nav__link--section" href="#pricing">Pricing</a>
-            <Link className="dc-nav__signin" href="/signin">Sign in</Link>
+            <Link className="dc-nav__signin" href="/signin">Sign In</Link>
             <ThemeToggle />
           </nav>
         </div>

@@ -76,7 +76,7 @@ export function SignInForm(props: SignInFormProps): React.ReactNode {
           </div>
           <input type="hidden" name="email" value={props.emailPrefill} />
           <input type="hidden" name="next" value={props.next} />
-          <SubmitButton>Verify &amp; sign in</SubmitButton>
+          <SubmitButton>Verify and Sign In</SubmitButton>
           <p className="dc-form-foot">
             <a
               className="dc-inline-link"
