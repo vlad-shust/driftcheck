@@ -66,26 +66,29 @@ export function LeakEstimator(): React.ReactNode {
   // `shown` is the animated display value; `target` is the settled truth that
   // SSR renders and the sr-only live region announces.
   const [shown, setShown] = useState(target);
+  // Mirror `shown` into a ref so the count-up effect can read the currently
+  // displayed value as its starting point without taking `shown` as a
+  // dependency (which would restart the animation every frame). Synced in an
+  // effect — never written during render.
   const shownRef = useRef(shown);
-  shownRef.current = shown;
+  useEffect(() => {
+    shownRef.current = shown;
+  });
 
   // Count `shown` toward `target` whenever the target changes (cubic ease-out,
   // ~520ms). First mount has shown === target (delta 0) so it renders the
   // figure statically — quiet on load, lively only when the reader edits.
-  // Reduced motion snaps. Reading `shownRef` (not `shown`) keeps the effect
-  // off the per-frame dependency treadmill.
+  // Reduced motion uses a 0ms duration so the first frame snaps; either way the
+  // only setState runs inside the rAF callback, never synchronously.
   useEffect(() => {
-    if (prefersReducedMotion()) {
-      setShown(target);
-      return;
-    }
     const from = shownRef.current;
     const delta = target - from;
     if (delta === 0) return;
+    const duration = prefersReducedMotion() ? 0 : COUNT_UP_MS;
     const start = performance.now();
     let frame = 0;
     const tick = (now: number): void => {
-      const t = Math.min(1, (now - start) / COUNT_UP_MS);
+      const t = duration === 0 ? 1 : Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - t, 3);
       setShown(Math.round(from + delta * eased));
       if (t < 1) frame = requestAnimationFrame(tick);
