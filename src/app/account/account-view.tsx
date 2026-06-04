@@ -354,6 +354,46 @@ export function AccountView({
             </div>
           </section>
         ) : null}
+
+        {/* ─── Audit history ─────────────────────────────────────────── */}
+        {snapshot.auditHistory.length > 0 ? (
+          <section
+            aria-labelledby="acct-history-h2"
+            className="dc-block dc-block--account"
+          >
+            <div className="dc-block__head">
+              <p className="dc-block__eyebrow">§ 04 · Audit history</p>
+              <h2 id="acct-history-h2" className="dc-block__h2">
+                {snapshot.auditHistory.length === 1
+                  ? "1 audit on file"
+                  : `${snapshot.auditHistory.length} audits on file`}
+              </h2>
+              <p className="dc-block__sub">
+                Every audit you&rsquo;ve run on this account. Open any report to
+                revisit its findings.
+              </p>
+            </div>
+            <ul className="dc-runlist">
+              {snapshot.auditHistory.map((r) => (
+                <li key={r.id} className="dc-runlist__row">
+                  <span className="dc-runlist__date">{fmtDate(r.createdAt)}</span>
+                  <span className="dc-runlist__meta">
+                    {r.findingsCount}{" "}
+                    {r.findingsCount === 1 ? "finding" : "findings"}
+                    {r.totalLeakageCents > 0
+                      ? ` · $${(r.totalLeakageCents / 100).toLocaleString("en-US", {
+                          maximumFractionDigits: 0,
+                        })} at risk`
+                      : ""}
+                  </span>
+                  <Link className="dc-runlist__link" href={`/audits/${r.id}`}>
+                    open report ↗
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
       </main>
     </div>
   );

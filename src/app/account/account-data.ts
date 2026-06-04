@@ -41,6 +41,17 @@ export interface AccountSnapshot {
   latestAuditRunId: AuditRunId | null;
   /** Top 5 unack'd, undismissed findings, severity DESC then createdAt DESC. */
   topFindings: DriftFinding[];
+  /** Completed audit runs for this workspace, newest first — the run history
+   *  surfaced on /account so a returning user sees every audit they've run. */
+  auditHistory: AuditRunSummary[];
+}
+
+/** One row in the /account audit-history list. */
+export interface AuditRunSummary {
+  id: AuditRunId;
+  findingsCount: number;
+  totalLeakageCents: number;
+  createdAt: Date;
 }
 
 export interface AccountDataDeps {
@@ -59,6 +70,10 @@ export interface AccountDataDeps {
     workspaceId: WorkspaceId,
     limit: number,
   ) => Promise<DriftFinding[]>;
+  getRecentAuditRuns: (
+    workspaceId: WorkspaceId,
+    limit: number,
+  ) => Promise<AuditRunSummary[]>;
 }
 
 export class NoWorkspaceError extends Error {
@@ -69,6 +84,7 @@ export class NoWorkspaceError extends Error {
 }
 
 const TOP_FINDINGS_LIMIT = 5;
+const AUDIT_HISTORY_LIMIT = 12;
 
 export function nextNightlyTickFrom(now: Date): Date {
   const next = new Date(
@@ -97,12 +113,13 @@ export async function loadAccountSnapshot(
   if (!workspace) throw new NoWorkspaceError();
   const workspaceId = WorkspaceId(workspace.id);
 
-  const [subscription, latestAuditId, lastMonitorJob, latestRunId] =
+  const [subscription, latestAuditId, lastMonitorJob, latestRunId, auditHistory] =
     await Promise.all([
       deps.getSubscription(userId),
       deps.getLatestAuditId(workspaceId),
       deps.getLastMonitorJob(workspaceId),
       deps.getLatestCompletedRunId(workspaceId),
+      deps.getRecentAuditRuns(workspaceId, AUDIT_HISTORY_LIMIT),
     ]);
 
   const topFindings = latestAuditId
@@ -117,6 +134,7 @@ export async function loadAccountSnapshot(
     nextScanAt: nextNightlyTickFrom(now),
     latestAuditRunId: latestRunId,
     topFindings,
+    auditHistory,
   };
 }
 
@@ -205,6 +223,35 @@ export function defaultAccountDataDeps(): AccountDataDeps {
           desc(driftFindings.createdAt),
         )
         .limit(limit);
+    },
+    getRecentAuditRuns: async (workspaceId, limit) => {
+      const db = getDb();
+      // Only `completed` runs — they have a viewable report at /audits/{id}.
+      // Excludes `pending` (incl. orphaned unpaid runs from a canceled checkout)
+      // and `running`/`failed`, which aren't a meaningful "past audit".
+      const rows = await db
+        .select({
+          id: auditRuns.id,
+          findingsCount: auditRuns.findingsCount,
+          totalLeakageCents: auditRuns.totalLeakageCents,
+          createdAt: auditRuns.createdAt,
+        })
+        .from(auditRuns)
+        .innerJoin(audits, eq(audits.id, auditRuns.auditId))
+        .where(
+          and(
+            eq(audits.workspaceId, workspaceId),
+            eq(auditRuns.status, "completed"),
+          ),
+        )
+        .orderBy(desc(auditRuns.createdAt))
+        .limit(limit);
+      return rows.map((r) => ({
+        id: AuditRunId(r.id),
+        findingsCount: r.findingsCount,
+        totalLeakageCents: Number(r.totalLeakageCents),
+        createdAt: r.createdAt,
+      }));
     },
   };
 }

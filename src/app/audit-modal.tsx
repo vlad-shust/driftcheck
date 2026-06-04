@@ -15,8 +15,12 @@ import { IntakeForm, type AuditTier } from "./intake-form";
 
 const OPEN_EVENT = "dc:audit-open";
 
+/** One-off notice surfaced at the top of the modal body. */
+type ModalNotice = "payment_canceled";
+
 interface OpenDetail {
   tier: AuditTier;
+  notice?: ModalNotice;
 }
 
 /** Open the audit modal at a given price tier from any client surface. */
@@ -77,6 +81,7 @@ export function AuditModal(): React.ReactNode {
   // Bumped on each open so the form remounts fresh (clears a prior session's
   // typed key/email and resets to the just-clicked tier).
   const [openSeq, setOpenSeq] = useState(0);
+  const [notice, setNotice] = useState<ModalNotice | null>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
 
@@ -93,11 +98,38 @@ export function AuditModal(): React.ReactNode {
           ? document.activeElement
           : null;
       setTier(detail?.tier === "data" ? "data" : "key");
+      setNotice(detail?.notice ?? null);
       setOpenSeq((n) => n + 1);
       setOpen(true);
     }
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
+  }, []);
+
+  // Returning from a CANCELED paid-audit checkout: Stripe's cancel_url sends the
+  // user to `/?audit_canceled=1&tier=…`. Reopen the intake modal on that tier
+  // with a "payment canceled" notice (instead of stranding them on the run's
+  // misleading "scanning" status page), then strip the params so a refresh or
+  // Back doesn't reopen it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("audit_canceled") !== "1") return;
+    restoreFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setTier(params.get("tier") === "data" ? "data" : "key");
+    setNotice("payment_canceled");
+    setOpenSeq((n) => n + 1);
+    setOpen(true);
+    params.delete("audit_canceled");
+    params.delete("tier");
+    const qs = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash,
+    );
   }, []);
 
   // While open: lock body scroll, trap focus, and wire Escape — all at the
@@ -217,6 +249,17 @@ export function AuditModal(): React.ReactNode {
           </button>
         </div>
         <div className="dc-modal__body">
+          {notice === "payment_canceled" ? (
+            <div className="dc-modal__notice" role="alert">
+              <p className="dc-modal__notice-h">
+                Payment canceled — nothing was charged.
+              </p>
+              <p>
+                Your audit hasn’t run yet. Check your details and submit again
+                when you’re ready.
+              </p>
+            </div>
+          ) : null}
           <IntakeForm key={openSeq} initialTier={tier} bare />
         </div>
       </div>

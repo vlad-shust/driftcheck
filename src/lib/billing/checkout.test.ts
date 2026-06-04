@@ -2,7 +2,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
-import { createCheckoutSession } from "./checkout";
+import { createCheckoutSession, createAuditCheckoutSession } from "./checkout";
 
 function stubStripe(
   url: string | null = "https://checkout.stripe.com/c/test_123",
@@ -96,5 +96,52 @@ describe("createCheckoutSession", () => {
     await expect(
       createCheckoutSession(BASE_ARGS, { stripe }),
     ).rejects.toThrow(/no URL/i);
+  });
+});
+
+describe("createAuditCheckoutSession", () => {
+  const AUDIT_ARGS = {
+    email: "founder@example.com",
+    priceId: "price_audit_2000",
+    origin: "https://driftcheck.io",
+    auditRunId: "11111111-2222-3333-4444-555555555555",
+  };
+
+  it("is a one-time payment session tagged as a paid audit", async () => {
+    const { stripe, create } = stubStripe();
+    await createAuditCheckoutSession(AUDIT_ARGS, { stripe });
+    const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+    expect(params.mode).toBe("payment");
+    expect(params.metadata?.["kind"]).toBe("paid_audit");
+    expect(params.metadata?.["audit_run_id"]).toBe(AUDIT_ARGS.auditRunId);
+    expect(params.client_reference_id).toBe(
+      `paid_audit:${AUDIT_ARGS.auditRunId}`,
+    );
+    expect(params.success_url).toBe(
+      "https://driftcheck.io/api/billing/audit-success?session_id={CHECKOUT_SESSION_ID}",
+    );
+  });
+
+  it("cancel returns to the landing intake modal on the KEY tier by default", async () => {
+    const { stripe, create } = stubStripe();
+    await createAuditCheckoutSession(AUDIT_ARGS, { stripe });
+    const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+    // NOT /audits/{id} — that page shows a misleading "scanning" state for a run
+    // that was never paid. Cancel reopens the modal with a canceled notice.
+    expect(params.cancel_url).toBe(
+      "https://driftcheck.io/?audit_canceled=1&tier=key",
+    );
+  });
+
+  it("cancel preserves the data (key+CSV) tier", async () => {
+    const { stripe, create } = stubStripe();
+    await createAuditCheckoutSession(
+      { ...AUDIT_ARGS, tier: "data" },
+      { stripe },
+    );
+    const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+    expect(params.cancel_url).toBe(
+      "https://driftcheck.io/?audit_canceled=1&tier=data",
+    );
   });
 });

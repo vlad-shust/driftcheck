@@ -333,5 +333,19 @@ function buildMockSnapshot(state: State): AccountSnapshot {
     latestAuditRunId:
       "66666666-6666-4666-8666-666666666666" as AccountSnapshot["latestAuditRunId"],
     topFindings: MOCK_FINDINGS,
+    auditHistory: [
+      {
+        id: "66666666-6666-4666-8666-666666666666" as AccountSnapshot["latestAuditRunId"] & string,
+        findingsCount: MOCK_FINDINGS.length,
+        totalLeakageCents: 8700,
+        createdAt: LAST_SCAN_AT,
+      },
+      {
+        id: "55555555-5555-4555-8555-555555555555" as AccountSnapshot["latestAuditRunId"] & string,
+        findingsCount: 1,
+        totalLeakageCents: 2900,
+        createdAt: new Date(LAST_SCAN_AT.getTime() - 7 * 24 * 3600 * 1000),
+      },
+    ],
   };
 }

@@ -872,6 +872,32 @@ html[data-theme] body { background: var(--dc-bg); }
   border-radius: 2px;
   margin-top: 24px;
 }
+/* Audit-history list (/account §04): hairline-ruled rows — date · meta · link. */
+.dc-runlist {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--dc-hairline);
+}
+.dc-runlist__row {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--dc-hairline);
+}
+.dc-runlist__date {
+  font-family: var(--dc-mono);
+  font-size: 12px;
+  color: var(--dc-text);
+  min-width: 7.5em;
+}
+.dc-runlist__meta { flex: 1 1 auto; font-size: 13px; color: var(--dc-muted); }
+.dc-runlist__link { flex: none; font-size: 13px; }
+@media (max-width: 560px) {
+  .dc-runlist__row { flex-wrap: wrap; gap: 4px 12px; }
+  .dc-runlist__meta { order: 3; flex-basis: 100%; }
+}
 /* Finding row: type + masked id stacked on the left, dollar impact + severity
    pill anchored right. $0 rows simply omit the amount (no dangling dash). */
 .dc-finding {
@@ -3941,6 +3967,20 @@ html[data-theme] body { background: var(--dc-bg); }
   overflow-y: auto;
   padding: 24px 28px 28px;
 }
+/* Canceled-payment notice surfaced on top of the intake form when the user
+   returns from an aborted checkout. Critical-tinted like the report alert. */
+.dc-modal__notice {
+  margin-bottom: 20px;
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--dc-critical) 6%, var(--dc-bg));
+  border: 1px solid color-mix(in srgb, var(--dc-critical) 35%, transparent);
+  border-radius: 3px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--dc-text);
+}
+.dc-modal__notice p { margin: 0; }
+.dc-modal__notice-h { font-weight: 600; margin: 0 0 2px; }
 /* The form drops its own card chrome inside the modal — the panel supplies it.
    It also fills the body height as a flex column so the CTA can pin to the
    foot: the shorter key-only tier anchors its button at the bottom (no gap

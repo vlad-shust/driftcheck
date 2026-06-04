@@ -99,6 +99,14 @@ function stubDeps(over: Partial<AccountDataDeps> = {}): AccountDataDeps {
     getLastMonitorJob: vi.fn(async () => mkJob()),
     getLatestCompletedRunId: vi.fn(async () => AuditRunId("run-1")),
     getTopFindings: vi.fn(async () => [mkFinding()]),
+    getRecentAuditRuns: vi.fn(async () => [
+      {
+        id: AuditRunId("run-1"),
+        findingsCount: 3,
+        totalLeakageCents: 5000,
+        createdAt: new Date("2026-05-14T06:00:00Z"),
+      },
+    ]),
     ...over,
   };
 }
@@ -139,7 +147,33 @@ describe("loadAccountSnapshot", () => {
     expect(out.lastMonitorJob?.id).toBe("job-1");
     expect(out.latestAuditRunId).toBe("run-1");
     expect(out.topFindings).toHaveLength(1);
+    expect(out.auditHistory).toHaveLength(1);
     expect(out.nextScanAt.toISOString()).toBe("2026-05-14T06:00:00.000Z");
+  });
+
+  it("surfaces the completed-audit history, newest first", async () => {
+    const out = await loadAccountSnapshot(
+      UserId("user-1"),
+      stubDeps({
+        getRecentAuditRuns: vi.fn(async () => [
+          {
+            id: AuditRunId("run-2"),
+            findingsCount: 1,
+            totalLeakageCents: 1200,
+            createdAt: new Date("2026-05-20T06:00:00Z"),
+          },
+          {
+            id: AuditRunId("run-1"),
+            findingsCount: 3,
+            totalLeakageCents: 5000,
+            createdAt: new Date("2026-05-14T06:00:00Z"),
+          },
+        ]),
+      }),
+    );
+    expect(out.auditHistory).toHaveLength(2);
+    expect(out.auditHistory[0]?.id).toBe("run-2");
+    expect(out.auditHistory[1]?.id).toBe("run-1");
   });
 
   it("throws NoWorkspaceError when the user has no workspace", async () => {

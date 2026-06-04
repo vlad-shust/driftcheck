@@ -216,6 +216,7 @@ export async function POST(req: NextRequest): Promise<Response> {
             : env.STRIPE_PRICE_ID_RERUN,
           origin: req.nextUrl.origin,
           auditRunId,
+          tier: hasCsv ? "data" : "key",
         }),
     },
   );

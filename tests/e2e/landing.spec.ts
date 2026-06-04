@@ -142,6 +142,24 @@ test.describe("Landing page", () => {
     );
   });
 
+  test("canceled paid checkout reopens the intake modal with a notice", async ({
+    page,
+  }) => {
+    // Stripe's cancel_url lands here. The modal must reopen (NOT a "scanning"
+    // status page), on the tier the user was buying, with a canceled notice.
+    await page.goto("/?audit_canceled=1&tier=data");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.locator(".dc-modal__notice")).toContainText(
+      /payment canceled/i,
+    );
+    // tier=data → $20 key+CSV → the CSV field is present.
+    await expect(
+      page.locator('input[name="csv"][type="file"]'),
+    ).toBeAttached();
+    // Trigger params are stripped so a refresh / Back doesn't reopen it.
+    await expect(page).not.toHaveURL(/audit_canceled/);
+  });
+
   test("footer aligns with FAQ grid (column widths match)", async ({
     page,
   }) => {

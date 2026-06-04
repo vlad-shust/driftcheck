@@ -115,9 +115,11 @@ export interface CreateAuditCheckoutArgs {
   /** Origin (`https://driftcheck.io`) used to build success/cancel URLs. */
   origin: string;
   /** The pending audit_run created at intake finalize, whose pipeline fire was
-   *  deferred behind this payment. Carried so fulfillment can resolve it and the
-   *  cancel URL can return the user to that run's status page. */
+   *  deferred behind this payment. Carried so fulfillment can resolve it. */
   auditRunId: string;
+  /** Which tier the user was buying, so a cancel reopens the intake modal on
+   *  the same tier (key vs key+CSV). Defaults to "key". */
+  tier?: "key" | "data";
 }
 
 /**
@@ -163,7 +165,12 @@ export async function createAuditCheckoutSession(
         }
       : {}),
     success_url: `${args.origin}/api/billing/audit-success?session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${args.origin}/audits/${args.auditRunId}?paid_canceled=1`,
+    // Cancel returns to the landing intake modal (NOT the run's status page,
+    // which would show a misleading "scanning" state for a run that never got
+    // paid). The modal reopens on the same tier and shows a "payment canceled"
+    // notice. The orphan `pending` run is harmless — it never fires without
+    // payment.
+    cancel_url: `${args.origin}/?audit_canceled=1&tier=${args.tier ?? "key"}`,
   };
 
   const session = await stripe.checkout.sessions.create(params);
