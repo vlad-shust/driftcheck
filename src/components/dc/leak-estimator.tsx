@@ -98,49 +98,52 @@ export function LeakEstimator(): React.ReactNode {
   }, [target]);
 
   return (
-    <div className="dc-stmt" role="group" aria-label="Estimate potential annual leak">
-      <p className="dc-stmt__head">Estimate potential annual leak</p>
+    <div className="dc-stmt" role="group" aria-label="Estimate your annual leak">
+      <p className="dc-stmt__head">Estimate your annual leak</p>
 
-      <div className="dc-stmt__rows">
-        <label className="dc-stmt__row">
-          <span className="dc-stmt__label">Subscribers</span>
-          <span className="dc-stmt__value">
-            <input
-              className="dc-stmt__input"
-              style={{ width: chWidth(subsStr) }}
-              inputMode="numeric"
-              autoComplete="off"
-              value={subsStr}
-              onChange={(e) => setSubscribers(clampInt(e.target.value, SUBS_MAX))}
-              aria-label="Number of active subscribers"
-            />
-          </span>
-        </label>
-
-        <label className="dc-stmt__row">
-          <span className="dc-stmt__label">Avg plan / mo</span>
-          <span className="dc-stmt__value">
-            <span className="dc-stmt__prefix" aria-hidden>
-              $
-            </span>
-            <input
-              className="dc-stmt__input"
-              style={{ width: chWidth(planStr) }}
-              inputMode="numeric"
-              autoComplete="off"
-              value={planStr}
-              onChange={(e) => setAvgPlanUsd(clampInt(e.target.value, PLAN_MAX))}
-              aria-label="Average plan price per month, in dollars"
-            />
-          </span>
-        </label>
+      {/* Editable inline equation — the figure reads as derived, not asserted
+          (the inputs are visibly part of producing the total). */}
+      <div className="dc-stmt__eq">
+        <input
+          className="dc-stmt__field"
+          style={{ width: chWidth(subsStr) }}
+          inputMode="numeric"
+          autoComplete="off"
+          value={subsStr}
+          onChange={(e) => setSubscribers(clampInt(e.target.value, SUBS_MAX))}
+          onFocus={(e) => e.target.select()}
+          aria-label="Number of active subscribers"
+        />
+        <span className="dc-stmt__unit">subscribers</span>
+        <span className="dc-stmt__op" aria-hidden>
+          ×
+        </span>
+        <span className="dc-stmt__prefix" aria-hidden>
+          $
+        </span>
+        <input
+          className="dc-stmt__field"
+          style={{ width: chWidth(planStr) }}
+          inputMode="numeric"
+          autoComplete="off"
+          value={planStr}
+          onChange={(e) => setAvgPlanUsd(clampInt(e.target.value, PLAN_MAX))}
+          onFocus={(e) => e.target.select()}
+          aria-label="Average plan price per month, in dollars"
+        />
+        <span className="dc-stmt__unit">/ mo</span>
+        <span className="dc-stmt__op" aria-hidden>
+          ×
+        </span>
+        <span className="dc-stmt__static">12</span>
+        <span className="dc-stmt__op" aria-hidden>
+          ×
+        </span>
+        <span className="dc-stmt__static">{RATE_PCT}%</span>
       </div>
 
       <p className="dc-stmt__total">
-        <span className="dc-stmt__total-lbl">
-          Likely leaking
-          <span className="dc-stmt__total-sub">{RATE_PCT}% of revenue (est.)</span>
-        </span>
+        <span className="dc-stmt__total-lbl">Likely leaking</span>
         <span className="dc-stmt__total-amt">
           <span aria-hidden>{USD.format(shown)}</span>
           <span className="dc-stmt__per" aria-hidden>
@@ -153,32 +156,39 @@ export function LeakEstimator(): React.ReactNode {
         </span>
       </p>
 
-      <p className="dc-stmt__src">
-        <span className="dc-stmt__src-lbl">Sources</span>
-        <a
-          className="dc-stmt__src-link"
-          href="https://stripe.com/blog/how-we-built-it-smart-retries"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Stripe
-        </a>
-        <a
-          className="dc-stmt__src-link"
-          href="https://baremetrics.com/blog/involuntary-churn"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Baremetrics
-        </a>
-        <a
-          className="dc-stmt__src-link"
-          href="https://www.paddle.com/resources/reduce-voluntary-and-involuntary-churn"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Paddle
-        </a>
+      <p className="dc-stmt__foot">
+        {RATE_PCT}% = conservative share-of-revenue estimate, not a measured
+        rate.
+        <span className="dc-stmt__foot-src">
+          Modeled on{" "}
+          <a
+            className="dc-stmt__src-link"
+            href="https://stripe.com/blog/how-we-built-it-smart-retries"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Stripe
+          </a>{" "}
+          ·{" "}
+          <a
+            className="dc-stmt__src-link"
+            href="https://baremetrics.com/blog/involuntary-churn"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Baremetrics
+          </a>{" "}
+          ·{" "}
+          <a
+            className="dc-stmt__src-link"
+            href="https://www.paddle.com/resources/reduce-voluntary-and-involuntary-churn"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Paddle
+          </a>
+          .
+        </span>
       </p>
     </div>
   );

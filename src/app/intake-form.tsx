@@ -497,10 +497,13 @@ export function IntakeForm({
           onClick={() => setTier("key")}
           disabled={submitting}
         >
-          <span className="dc-tierseg__price">
-            ${AUDIT_PRICE_USD.toFixed(2)}
+          <span className="dc-tierseg__dot" aria-hidden />
+          <span className="dc-tierseg__main">
+            <span className="dc-tierseg__price">
+              ${AUDIT_PRICE_USD.toFixed(2)}
+            </span>
+            <span className="dc-tierseg__desc">Key only · 5 detectors</span>
           </span>
-          <span className="dc-tierseg__desc">Key only · 5 detectors</span>
         </button>
         <button
           type="button"
@@ -510,8 +513,11 @@ export function IntakeForm({
           onClick={() => setTier("data")}
           disabled={submitting}
         >
-          <span className="dc-tierseg__price">${AUDIT_CSV_PRICE_USD}</span>
-          <span className="dc-tierseg__desc">Key + customer CSV · 10 detectors</span>
+          <span className="dc-tierseg__dot" aria-hidden />
+          <span className="dc-tierseg__main">
+            <span className="dc-tierseg__price">${AUDIT_CSV_PRICE_USD}</span>
+            <span className="dc-tierseg__desc">Key + CSV · 10 detectors</span>
+          </span>
         </button>
       </div>
 

@@ -372,6 +372,47 @@ html[data-theme] body { background: var(--dc-bg); }
   .dc-hero__grid { grid-template-columns: 1fr; gap: 56px; }
 }
 
+/* Shared hero masthead — one document header spanning both columns (eyebrow
+   left, live status right, a single hairline below). Unifies the 60/40 split
+   so the headline+estimator and the ledger read as two exhibits of one audit
+   deliverable rather than two unrelated widgets. */
+.dc-hero__masthead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 16px;
+  margin-bottom: 40px;
+  border-bottom: 1px solid var(--dc-hairline);
+}
+.dc-hero__masthead .dc-eyebrow { margin-bottom: 0; }
+.dc-hero__live {
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+}
+.dc-hero__live::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  /* Indigo = live status indicator (same motif as the ledger's live dot). */
+  background: var(--dc-accent);
+  animation: dc-pulse 2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-hero__live::before { animation: none; }
+}
+@media (max-width: 480px) {
+  .dc-hero__live { display: none; }
+}
+
 .dc-eyebrow {
   font-family: var(--dc-mono);
   /* Snapped to the DESIGN.md `caps` token (11px / 0.16em) — was 12px/0.18em. */
@@ -456,10 +497,13 @@ html[data-theme] body { background: var(--dc-bg); }
   gap: 24px;
   align-items: center;
   flex-wrap: wrap;
-  /* Extra breathing room between the estimator's source line and the CTA so the
-     button reads as a separate, deliberate next step. */
-  margin-top: 56px;
+  /* Welded to the estimate above: the CTA's promise is replacing the projected
+     figure with the reader's real number, so it sits close to it. */
+  margin-top: 40px;
 }
+/* Reassurance line directly under the hero CTA (read-only / time / no card).
+   Stacked below the button, not inline, so it reads as a quiet footnote. */
+.dc-cta-meta--hero { margin-top: 16px; }
 /* `.dc-page a` / `.dc-page button` set `color: inherit` at specificity
    (0,1,1), which would otherwise beat a bare `.dc-btn` (0,1,0) and make the
    filled CTA inherit the dark page text — unreadable on indigo. Scope the
@@ -589,62 +633,51 @@ html[data-theme] body { background: var(--dc-bg); }
   text-transform: uppercase;
   color: var(--dc-muted);
 }
-.dc-stmt__rows { display: flex; flex-direction: column; gap: 16px; }
-/* Declutter (2026-06-04): dropped the dot-leaders. Label left, figure right
-   with open whitespace between — quieter than the dotted rule, still reads as
-   a statement line via the right-aligned mono figure column. */
-.dc-stmt__row { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
-.dc-stmt__label {
-  font-family: var(--dc-mono);
-  font-size: 12px;
-  letter-spacing: -0.005em;
-  color: var(--dc-muted);
-  white-space: nowrap;
-}
-/* Fixed-width right-aligned figure column so every value right-aligns like a
-   statement. */
-.dc-stmt__value {
-  flex: 0 0 auto;
-  width: 9ch;
-  display: inline-flex;
+/* Editable inline equation — subscribers × $plan × 12 × 5% derives the total
+   below. The two fields are visibly editable (mono, underline, indigo
+   caret/focus); operators and constants are muted, so the eye reads the
+   derivation and lands on the firebrick total. Replaces the label/value rows —
+   the number now reads as worked, not asserted. */
+.dc-stmt__eq {
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  justify-content: flex-end;
-  gap: 0;
-}
-.dc-stmt__prefix { font-family: var(--dc-mono); font-size: 15px; color: var(--dc-muted); margin-right: 1px; }
-.dc-stmt__val {
+  gap: 5px 8px;
   font-family: var(--dc-mono);
-  font-size: 15px;
+  font-size: 14px;
+  line-height: 1.55;
   color: var(--dc-text);
-  font-variant-numeric: tabular-nums;
 }
-.dc-stmt__input {
+.dc-stmt__unit, .dc-stmt__static { color: var(--dc-muted); }
+.dc-stmt__op { color: var(--dc-muted); opacity: 0.6; }
+.dc-stmt__prefix { font-family: var(--dc-mono); font-size: 14px; color: var(--dc-muted); }
+.dc-stmt__field {
   min-width: 2ch;
-  padding: 0 0 2px;
+  padding: 1px 1px 2px;
   border: 0;
-  border-bottom: 1px dotted color-mix(in srgb, var(--dc-muted) 55%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--dc-muted) 60%, transparent);
   background: transparent;
   font-family: var(--dc-mono);
-  /* 16px keeps iOS from focus-zooming the page (matches the intake fix). */
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.1;
   color: var(--dc-text);
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
-  text-align: right;
+  text-align: center;
   border-radius: 0;
   /* Indigo caret = an edit in progress (an action) — consistent with discipline. */
   caret-color: var(--dc-accent);
+  transition: border-color 120ms ease, background 120ms ease;
 }
-/* Darken the underline on hover so the figures read as editable fields without
-   adding a box (a box would reintroduce the rejected "calculator" look). */
-.dc-stmt__input:hover {
-  border-bottom-color: color-mix(in srgb, var(--dc-text) 70%, transparent);
+/* A solid underline + faint tint on hover signal "editable field" without a box
+   (a box would reintroduce the rejected "calculator" look). */
+.dc-stmt__field:hover {
+  border-bottom-color: var(--dc-text);
+  background: color-mix(in srgb, var(--dc-accent) 4%, transparent);
   cursor: text;
 }
-.dc-stmt__input:focus {
+.dc-stmt__field:focus {
   outline: none;
-  border-bottom-style: solid;
   border-bottom-color: var(--dc-accent);
 }
 /* Total band — the statement's bottom line: ruled off, firebrick figure. */
@@ -666,44 +699,38 @@ html[data-theme] body { background: var(--dc-bg); }
   text-transform: uppercase;
   color: var(--dc-text);
   white-space: nowrap;
+  /* Nudge the caps label up off the number's foot so it sits at the figure's
+     baseline rather than its descender. */
+  padding-bottom: 5px;
 }
+/* The reader's projected leak — the firebrick figure the eye lands on, but kept
+   restrained (it's an estimate, not a verdict). Still larger than the ledger's
+   "total at risk" so the hierarchy holds. */
 .dc-stmt__total-amt {
   font-family: var(--dc-mono);
-  font-size: clamp(30px, 3.8vw, 40px);
+  font-size: clamp(26px, 3vw, 34px);
   font-weight: 500;
-  /* -0.03em collided the thousands in tabular mono at 40px; -0.02em breathes. */
+  /* -0.03em collided the thousands in tabular mono; -0.02em breathes. */
   letter-spacing: -0.02em;
   line-height: 1;
   color: var(--dc-critical);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.dc-stmt__per { font-size: 0.4em; color: var(--dc-muted); letter-spacing: 0; }
-/* Folded-in leak-rate caption under "Likely leaking" — replaces the old static
-   rate row, removing one dotted-leader line from the statement. */
-.dc-stmt__total-sub {
-  display: block;
-  margin-top: 6px;
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  font-weight: 400;
-  color: var(--dc-muted);
-}
-/* Bare source line — references only, no prose. */
-.dc-stmt__src {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 5px 13px;
-  margin: 18px 0 0;
+.dc-stmt__per { font-size: 0.36em; color: var(--dc-muted); letter-spacing: 0; }
+/* One honest footnote: the rate caveat + the primary sources, folded together
+   (was a separate sub-caption + a source row). Keeps the 2026-06-03 sourcing
+   rule — the 5% is labeled our estimate, with primary citations. */
+.dc-stmt__foot {
+  margin: 16px 0 0;
   font-family: var(--dc-mono);
-  font-size: 10px;
-}
-.dc-stmt__src-lbl {
-  text-transform: uppercase;
-  letter-spacing: 0.16em;
+  font-size: 10.5px;
+  line-height: 1.5;
+  letter-spacing: 0.01em;
   color: var(--dc-muted);
 }
+/* Sources drop to their own line under the rate caveat. */
+.dc-stmt__foot-src { display: block; margin-top: 4px; }
 .dc-stmt__src-link {
   color: var(--dc-muted);
   /* No underline at rest — three underlined links were noise at the base of the
@@ -732,7 +759,9 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-ledger {
   background: var(--dc-surface);
   border: 1px solid var(--dc-hairline);
-  padding: 22px 26px 12px;
+  /* No bottom padding — the "Total at risk" band provides its own and rules
+     off against the last row, like a statement's foot. */
+  padding: 22px 26px 0;
 }
 .dc-ledger__header {
   display: flex;
@@ -747,28 +776,26 @@ html[data-theme] body { background: var(--dc-bg); }
   justify-content: space-between;
   align-items: baseline;
 }
-/* Running "$ at risk" tally — the firebrick number that makes the ledger read
-   as money on the line. Loss = firebrick, per DESIGN.md. */
-.dc-ledger__atrisk {
-  margin: 0;
+/* Quiet count on the right of the header — the firebrick number now lives in
+   the footer "Total at risk" band, so this stays muted scaffolding. */
+.dc-ledger__count {
   font-family: var(--dc-mono);
-  /* Quiet 12px mono scaffolding so the one firebrick figure can dominate. */
   font-size: 12px;
   letter-spacing: -0.005em;
   color: var(--dc-muted);
   font-variant-numeric: tabular-nums;
   min-height: 1.1em;
-  display: flex;
+  display: inline-flex;
   align-items: baseline;
-  gap: 7px;
 }
-.dc-ledger__atrisk-sep { opacity: 0.5; }
-/* The value-prop number — lifted above the prose so the eye lands on the loss. */
-.dc-ledger__atrisk-sum {
-  color: var(--dc-critical);
-  font-weight: 500;
-  font-size: 15px;
-  letter-spacing: -0.01em;
+/* Connective subhead — frames the ledger as the proof of the headline's claim
+   ("here's what that looks like in real accounts"). */
+.dc-ledger__sub {
+  margin: 0;
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.01em;
+  color: var(--dc-muted);
 }
 .dc-ledger__title {
   font-family: var(--dc-mono);
@@ -819,9 +846,11 @@ html[data-theme] body { background: var(--dc-bg); }
   border-bottom: 1px solid color-mix(in oklab, var(--dc-hairline) 55%, transparent);
 }
 .dc-row:last-child { border-bottom: none; }
+/* type left, amount right-aligned into a clean firebrick money column — reads
+   as a ledger you can scan down for "how much," like a statement. */
 .dc-row__line1 {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 1fr auto;
   column-gap: 14px;
   align-items: baseline;
 }
@@ -831,11 +860,12 @@ html[data-theme] body { background: var(--dc-bg); }
   font-weight: 500;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
+  justify-self: end;
 }
 .dc-row__type {
   font-family: var(--dc-sans);
   color: var(--dc-text);
-  font-size: 13px;
+  font-size: 13.5px;
   letter-spacing: -0.005em;
   line-height: 1.3;
   min-width: 0;
@@ -844,24 +874,56 @@ html[data-theme] body { background: var(--dc-bg); }
   white-space: nowrap;
 }
 .dc-row__sep { display: none; }
-.dc-row__when {
-  font-family: var(--dc-mono);
-  color: var(--dc-muted);
-  font-size: 11px;
-  letter-spacing: 0.02em;
-  justify-self: end;
-}
+/* Evidence line: masked IDs left, age right — the second statement column. */
 .dc-row__line2 {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 14px;
+  align-items: baseline;
+  margin-top: 5px;
+}
+.dc-row__ids {
   font-family: var(--dc-mono);
   font-size: 10px;
-  /* --dc-muted already de-emphasizes these masked IDs; the extra opacity
-     double-faded real evidence below ~3:1 contrast, so it's dropped. */
   color: var(--dc-muted);
-  margin-top: 5px;
   letter-spacing: 0.04em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  min-width: 0;
+}
+.dc-row__when {
+  font-family: var(--dc-mono);
+  color: var(--dc-muted);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+  justify-self: end;
+}
+/* Ledger bottom line — parallel to the estimator's total band but subordinate
+   (18px vs the estimator's ~44px): real sample vs the reader's projection. */
+.dc-ledger__total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  margin-top: 2px;
+  border-top: 1px solid var(--dc-text);
+}
+.dc-ledger__total-lbl {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dc-text);
+}
+.dc-ledger__total-amt {
+  font-family: var(--dc-mono);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--dc-critical);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
 }
 
 /* Findings list — used on /account dashboard. Scoped overrides so the
@@ -1733,9 +1795,10 @@ html[data-theme] body { background: var(--dc-bg); }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 140px;
-  padding: 18px 20px;
+  gap: 6px;
+  /* Kept compact so the submit button stays in view without scrolling. */
+  min-height: 88px;
+  padding: 14px 20px;
   background: var(--dc-surface);
   border: 1.5px dashed var(--dc-hairline);
   border-radius: 4px;
@@ -1744,6 +1807,8 @@ html[data-theme] body { background: var(--dc-bg); }
   text-align: center;
   transition: border-color 150ms ease-out, background 150ms ease-out, color 150ms ease-out;
 }
+/* Smaller cloud glyph to match the tighter dropzone. */
+.dc-dropzone__empty .dc-dropzone__icon svg { width: 24px; height: 18px; }
 .dc-dropzone__empty:hover,
 .dc-dropzone__empty:focus-within {
   border-color: var(--dc-accent);
@@ -3879,8 +3944,10 @@ html[data-theme] body { background: var(--dc-bg); }
 /* ─────────────────────────────────────────────────────────────────────
    Audit modal — the intake form (src/app/audit-modal.tsx) opened from the
    pricing cards. Paper surface + hairline, no shadow (DESIGN.md). The overlay
-   dims the page; the panel caps its height and scrolls its body so the header
-   (title + close) stays put. Enter motion is reduced-motion-gated.
+   dims the page; the panel sizes to its content (capped to the viewport) and
+   the whole panel scrolls as one unit — the header is NOT pinned over a
+   separately-scrolling body. (Mobile keeps the conventional fixed-header /
+   scrolling-body full-screen sheet.) Enter motion is reduced-motion-gated.
    ───────────────────────────────────────────────────────────────────── */
 .dc-modal-overlay {
   position: fixed;
@@ -3899,23 +3966,34 @@ html[data-theme] body { background: var(--dc-bg); }
   flex-direction: column;
   width: 100%;
   max-width: 560px;
-  /* Lock the panel to a fixed height (= the prior max cap, which the taller
-     key+CSV tier already fills) so toggling tiers never resizes/re-centers the
-     dialog. The shorter key-only tier reserves the space the CSV block fills;
-     the body scrolls when a tier overflows. */
+  /* Fixed height so toggling tiers never resizes/re-centers the dialog. The
+     panel itself is the scroll container (overflow-y below) and the inner
+     wrapper fills it, so the header scrolls WITH the content instead of pinning
+     — and the submit button still anchors to the foot on the short tier. */
   height: min(86vh, 840px);
   height: min(86dvh, 840px);
   background: var(--dc-surface);
   border: 1px solid var(--dc-hairline);
   /* Sanctioned exception to the 0–2px radius rule (user-approved 2026-06-04):
-     the dialog reads as a window, not a document. overflow:hidden so the
-     rounded corners clip the scrolling body + the head's bottom hairline. */
+     the dialog reads as a window, not a document. overflow-y:auto still clips
+     the rounded corners while letting the whole panel scroll. */
   border-radius: 14px;
-  overflow: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   outline: none;
+}
+/* Fills the fixed-height panel (min-height:100%) so the short tier's button can
+   anchor to the foot, but grows past it when a tall tier overflows so the whole
+   panel — header included — scrolls as one unit. */
+.dc-modal__inner {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 .dc-modal__head {
   position: relative;
+  /* Don't shrink when the panel scrolls; flows at the top and scrolls away with
+     the rest (no longer pinned). */
   flex: none;
   padding: 22px 56px 18px 28px;
   border-bottom: 1px solid var(--dc-hairline);
@@ -3963,8 +4041,10 @@ html[data-theme] body { background: var(--dc-bg); }
   border-color: var(--dc-accent);
 }
 .dc-modal__body {
+  /* Fills the remaining height of the inner wrapper so the form's bottom-pinned
+     submit button reaches the foot on the short tier; on a tall tier its
+     content grows the wrapper and the whole panel scrolls. */
   flex: 1 1 auto;
-  overflow-y: auto;
   padding: 24px 28px 28px;
 }
 /* Canceled-payment notice surfaced on top of the intake form when the user
@@ -3998,13 +4078,21 @@ html[data-theme] body { background: var(--dc-bg); }
   .dc-modal-overlay { padding: 0; align-items: stretch; }
   .dc-modal {
     max-width: none;
+    /* Full-screen sheet: fixed height + clipped, with the body as the scroller
+       and a pinned header — the conventional mobile pattern. */
+    max-height: none;
     height: 100vh;
     height: 100dvh;
     border: 0;
     border-radius: 0;
+    overflow: hidden;
   }
   .dc-modal__head { padding: 20px 52px 16px 20px; }
-  .dc-modal__body { padding: 20px 20px 28px; }
+  .dc-modal__body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 20px 20px 28px;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .dc-modal-overlay { animation: dc-fade 160ms ease-out both; }
@@ -4018,50 +4106,65 @@ html[data-theme] body { background: var(--dc-bg); }
 /* Price-tier segmented toggle (top of the intake form). Two cells split by a
    hairline; the active cell lifts to the surface tone with an indigo top rule
    + indigo price. Indigo stays reserved for the selected action. */
+/* Tier selector — two separate cards with a real radio dot. The selected card
+   carries an indigo ring + faint indigo tint + filled dot (selecting is an
+   action, so indigo is on-brand here); the other recedes to a hairline + muted
+   ink. Grid stretches both to equal height, so a wrapped label can't make them
+   uneven. */
 .dc-tierseg {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--dc-hairline);
-  border-radius: 2px;
-  overflow: hidden;
+  gap: 10px;
   margin-bottom: 22px;
 }
 .dc-tierseg__opt {
   appearance: none;
   -webkit-appearance: none;
-  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding: 12px 14px 11px;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 13px 14px;
   text-align: left;
   background: var(--dc-bg);
-  border: 0;
-  border-right: 1px solid var(--dc-hairline);
+  border: 1px solid var(--dc-hairline);
+  border-radius: 3px;
   color: var(--dc-muted);
   cursor: pointer;
-  transition: background 150ms ease-out, color 150ms ease-out;
+  transition: border-color 150ms ease-out, background 150ms ease-out, color 150ms ease-out;
 }
-.dc-tierseg__opt:last-child { border-right: 0; }
 .dc-tierseg__opt:hover {
-  background: color-mix(in srgb, var(--dc-surface) 60%, transparent);
+  border-color: color-mix(in srgb, var(--dc-accent) 45%, var(--dc-hairline));
 }
 .dc-tierseg__opt:focus-visible {
-  outline: none;
-  box-shadow: inset 0 0 0 2px var(--dc-accent);
+  outline: 2px solid var(--dc-accent);
+  outline-offset: 2px;
 }
 .dc-tierseg__opt:disabled { cursor: not-allowed; opacity: 0.6; }
 .dc-tierseg__opt.is-active {
-  background: var(--dc-surface);
+  border-color: var(--dc-accent);
+  background: color-mix(in srgb, var(--dc-accent) 6%, var(--dc-bg));
   color: var(--dc-text);
 }
-.dc-tierseg__opt.is-active::before {
+/* Radio dot — hollow + muted when unselected, filled indigo when selected. */
+.dc-tierseg__dot {
+  flex: none;
+  position: relative;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  border: 1.5px solid var(--dc-hairline);
+  border-radius: 50%;
+  transition: border-color 150ms ease-out;
+}
+.dc-tierseg__opt.is-active .dc-tierseg__dot { border-color: var(--dc-accent); }
+.dc-tierseg__opt.is-active .dc-tierseg__dot::after {
   content: "";
   position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
+  inset: 2.5px;
+  border-radius: 50%;
   background: var(--dc-accent);
 }
+.dc-tierseg__main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .dc-tierseg__price {
   font-family: var(--dc-mono);
   font-size: 15px;
@@ -4072,6 +4175,7 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-tierseg__desc {
   font-family: var(--dc-mono);
   font-size: 10px;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
+  line-height: 1.35;
 }

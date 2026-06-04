@@ -90,8 +90,8 @@ const STEPS: ReadonlyArray<{
     title: "We find the leaks",
     body: (
       <>
-        We scan the last 90 days of your Stripe data for silent billing
-        problems —{" "}
+        We scan the last 90 days of your Stripe activity and every active
+        subscription for silent billing problems —{" "}
         <Link className="dc-inline-link" href="/detectors">
           across all 10 detectors
         </Link>
@@ -151,7 +151,7 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     q: "What do I get?",
     a: (
       <>
-        A clear report of the silent leaks in your Stripe data over the last 90 days, ranked by estimated impact — delivered as a PDF and shown right here on the page.
+        A clear report of the silent leaks across the last 90 days of your Stripe activity and every active subscription, ranked by estimated impact — delivered as a PDF and shown right here on the page.
       </>
     ),
   },
@@ -222,9 +222,18 @@ export default async function Home({
         {/* Hero */}
         <section className="dc-hero" aria-labelledby="hero-headline">
           <div className="dc-container">
+            {/* Shared masthead — frames both hero columns as one audit
+                document (eyebrow left, live status right) so the headline +
+                estimator and the ledger read as two exhibits of one
+                deliverable, not two unrelated widgets. */}
+            <div className="dc-hero__masthead">
+              <p className="dc-eyebrow">Deep Stripe audit</p>
+              <span className="dc-hero__live" aria-hidden="true">
+                Live · 90-day window
+              </span>
+            </div>
             <div className="dc-hero__grid">
               <div>
-                <p className="dc-eyebrow">Deep Stripe audit</p>
                 <h1 id="hero-headline" className="dc-display">
                   {/* nbsp binds "leaking money." so the key word can't orphan
                       alone on line 2; rag settles to "Your Stripe is /
@@ -234,17 +243,23 @@ export default async function Home({
                 </h1>
                 <p className="dc-lede">
                   Failed payments, expired cards, plan drift, dead webhooks,
-                  stale coupons — we find them all.
+                  stale coupons — the silent leaks that never show up in your
+                  MRR. <strong>We surface every one.</strong>
                 </p>
                 <LeakEstimator />
                 <div className="dc-cta-row">
                   <a href="#pricing" className="dc-btn dc-btn--hero">
-                    Run my audit
+                    Find my real number
                     <span className="dc-btn__arrow" aria-hidden>
                       →
                     </span>
                   </a>
                 </div>
+                <p className="dc-cta-meta dc-cta-meta--hero">
+                  Read-only Stripe key
+                  <span className="dc-cta-meta__sep" aria-hidden />
+                  ~90 seconds
+                </p>
               </div>
 
               <LedgerPanel />
@@ -342,7 +357,7 @@ export default async function Home({
                 One audit, or eyes on it every night.
               </h2>
               <p className="dc-pricing__sub">
-                Pay once for the 90-day scan, or subscribe to the nightly
+                Pay once for the one-time audit, or subscribe to the nightly
                 monitor.
               </p>
               <p className="dc-pricing__foot-note">
@@ -377,7 +392,7 @@ export default async function Home({
                   </p>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>5 detectors over 90 days</li>
+                  <li>5 detectors · 90 days + live subscriptions</li>
                   <li>Dead webhooks, expired coupons, expiring cards</li>
                   <li>Uncollected past-due subscriptions</li>
                   <li>PDF report, ranked by lost revenue</li>
@@ -411,7 +426,7 @@ export default async function Home({
                   </p>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>All 10 detectors over 90 days</li>
+                  <li>All 10 detectors · 90 days + live subscriptions</li>
                   <li>Ghost customers, plan &amp; price drift</li>
                   <li>Dunning gaps and missing charges</li>
                   <li>Everything in Audit, plus a deeper PDF</li>

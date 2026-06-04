@@ -222,44 +222,51 @@ export function AuditModal(): React.ReactNode {
         aria-labelledby="dc-modal-title"
         tabIndex={-1}
       >
-        <div className="dc-modal__head">
-          <p className="dc-modal__eyebrow">Run your audit</p>
-          <h2 id="dc-modal-title" className="dc-modal__title">
-            Every silent leak in 90 days of Stripe.
-          </h2>
-          <button
-            type="button"
-            className="dc-modal__close"
-            aria-label="Close"
-            onClick={close}
-          >
-            <svg
-              viewBox="0 0 16 16"
-              width="16"
-              height="16"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              aria-hidden
+        {/* Inner wrapper is the scroll content: min-height:100% fills the
+            fixed-height panel (so the panel never resizes when tiers toggle),
+            yet grows past it when a tall tier overflows — the whole panel
+            scrolls as one unit, header included, rather than pinning the
+            header. */}
+        <div className="dc-modal__inner">
+          <div className="dc-modal__head">
+            <p className="dc-modal__eyebrow">Run your audit</p>
+            <h2 id="dc-modal-title" className="dc-modal__title">
+              Every silent leak in your Stripe.
+            </h2>
+            <button
+              type="button"
+              className="dc-modal__close"
+              aria-label="Close"
+              onClick={close}
             >
-              <path d="M3 3l10 10M13 3L3 13" />
-            </svg>
-          </button>
-        </div>
-        <div className="dc-modal__body">
-          {notice === "payment_canceled" ? (
-            <div className="dc-modal__notice" role="alert">
-              <p className="dc-modal__notice-h">
-                Payment canceled — nothing was charged.
-              </p>
-              <p>
-                Your audit hasn’t run yet. Check your details and submit again
-                when you’re ready.
-              </p>
-            </div>
-          ) : null}
-          <IntakeForm key={openSeq} initialTier={tier} bare />
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                aria-hidden
+              >
+                <path d="M3 3l10 10M13 3L3 13" />
+              </svg>
+            </button>
+          </div>
+          <div className="dc-modal__body">
+            {notice === "payment_canceled" ? (
+              <div className="dc-modal__notice" role="alert">
+                <p className="dc-modal__notice-h">
+                  Payment canceled — nothing was charged.
+                </p>
+                <p>
+                  Your audit hasn’t run yet. Check your details and submit
+                  again when you’re ready.
+                </p>
+              </div>
+            ) : null}
+            <IntakeForm key={openSeq} initialTier={tier} bare />
+          </div>
         </div>
       </div>
     </div>
