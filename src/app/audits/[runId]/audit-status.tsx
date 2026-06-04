@@ -784,19 +784,6 @@ function ScanProgress({
   const activeStage = useStageProgress(phase, createdAt);
   const ticker = useTicker(phase !== "pending");
 
-  // Overall progress feel: each completed stage is a full step; the active
-  // stage counts as half-done. Caps below 100% until the report actually
-  // arrives (which unmounts this screen), so it never sits full while waiting.
-  const pct =
-    phase === "compiling"
-      ? 95
-      : phase === "pending"
-        ? 4
-        : Math.min(
-            92,
-            Math.round(((activeStage + 0.5) / STAGES.length) * 100),
-          );
-
   const heading =
     phase === "compiling"
       ? "Compiling your report…"
@@ -817,11 +804,6 @@ function ScanProgress({
         Typical scan finishes in under 5 minutes. Your results appear right
         here &mdash; leave this tab open or close it, either way.
       </p>
-
-      <div className="dc-scan__meter" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-        <span className="dc-scan__meter-fill" style={{ width: `${pct}%` }} />
-      </div>
-      <p className="dc-scan__pct"><b>{pct}%</b> complete</p>
 
       <ol className="dc-scan__stages">
         {STAGES.map((label, i) => {
