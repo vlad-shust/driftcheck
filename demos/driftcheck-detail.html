@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck • Nightly customer import</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+    
+    body {
+      font-family: 'Inter', system_ui, sans-serif;
+    }
+    
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+    }
+
+    .elite-surface {
+      background: #0F0F11;
+      border: 1px solid #222225;
+    }
+
+    .status-dot {
+      width: 9px; height: 9px; border-radius: 9999px; display: inline-block;
+    }
+    .status-healthy { background: #22c55e; }
+    .status-late { background: #eab308; }
+    .status-down { background: #ef4444; }
+
+    .timeline {
+      height: 3px;
+      background: linear-gradient(to right, #22c55e 45%, #eab308 70%, #ef4444 95%);
+      border-radius: 999px;
+    }
+
+    .ping-row {
+      transition: background-color .1s ease;
+    }
+    .ping-row:hover {
+      background: #161618;
+    }
+
+    .metric-value {
+      font-variant-numeric: tabular-nums;
+      font-feature-settings: "ss02";
+    }
+  </style>
+</head>
+<body class="bg-[#0A0A0B] text-white">
+  <div class="max-w-[1100px] mx-auto px-8 py-8">
+    
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-6">
+      <div class="flex items-center gap-x-3">
+        <a href="driftcheck-dashboard.html" class="text-white/50 hover:text-white text-sm flex items-center gap-x-2">
+          <i class="fa-solid fa-arrow-left"></i> 
+          <span>Back to all jobs</span>
+        </a>
+      </div>
+      
+      <div class="flex items-center gap-x-2 text-xs">
+        <div class="px-3 py-1 rounded-2xl bg-emerald-400/10 text-emerald-400 flex items-center gap-x-2">
+          <i class="fa-solid fa-check"></i>
+          <span class="font-medium">HEALTHY</span>
+        </div>
+        <div class="px-3 py-1 rounded-2xl bg-white/5 text-white/60 text-xs font-medium">Last drift: 11 days ago</div>
+      </div>
+    </div>
+
+    <div class="flex items-start justify-between">
+      <div>
+        <div class="font-semibold text-4xl tracking-tighter">Nightly customer import</div>
+        <div class="text-white/60 mt-1 text-xl">Runs daily at 3:00 AM • 2147 records imported today</div>
+      </div>
+      
+      <div class="flex gap-x-2">
+        <button onclick="sendTestPing()" 
+                class="px-5 h-10 rounded-2xl border border-white/20 hover:bg-white/5 text-sm font-medium flex items-center gap-x-2 transition-all">
+          <i class="fa-solid fa-play text-xs"></i>
+          <span>Send test ping</span>
+        </button>
+        
+        <button onclick="simulateDrift()" 
+                class="px-5 h-10 rounded-2xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-sm font-medium flex items-center gap-x-2">
+          <span>Simulate drift</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Key Metrics -->
+    <div class="grid grid-cols-3 gap-4 mt-8">
+      <div class="elite-surface rounded-3xl p-5">
+        <div class="uppercase text-xs tracking-[1.5px] text-white/40">LAST SUCCESSFUL RUN</div>
+        <div class="text-5xl font-semibold tabular-nums mt-2 metric-value">2m ago</div>
+        <div class="text-emerald-400 text-xs mt-1">Feb 3, 03:02:11</div>
+      </div>
+      
+      <div class="elite-surface rounded-3xl p-5">
+        <div class="uppercase text-xs tracking-[1.5px] text-white/40">RECORDS IMPORTED (30D)</div>
+        <div class="text-5xl font-semibold tabular-nums mt-2 metric-value">64,820</div>
+        <div class="flex items-center gap-x-2 text-xs mt-2">
+          <span class="text-emerald-400">+12% from last month</span>
+        </div>
+      </div>
+      
+      <div class="elite-surface rounded-3xl p-5">
+        <div class="flex justify-between">
+          <div>
+            <div class="uppercase text-xs tracking-[1.5px] text-white/40">DRIFT EVENTS</div>
+            <div class="text-5xl font-semibold tabular-nums mt-2 metric-value">3</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs px-3 py-1 bg-white/5 rounded-2xl w-fit ml-auto">Last: Jan 23</div>
+          </div>
+        </div>
+        <div class="text-xs mt-4 text-white/50">Average deviation: <span class="font-medium text-amber-400">±18%</span></div>
+      </div>
+    </div>
+
+    <!-- Timeline -->
+    <div class="elite-surface rounded-3xl p-6 mt-6">
+      <div class="flex justify-between items-baseline mb-3 px-1">
+        <div class="text-xs uppercase tracking-widest text-white/50">30-DAY HEALTH TIMELINE</div>
+        <div class="text-xs text-white/40">3 incidents • 97.8% uptime</div>
+      </div>
+      
+      <div class="h-3 bg-white/10 rounded-full relative mt-2">
+        <div class="absolute h-3 bg-gradient-to-r from-emerald-400 via-amber-400 to-red-500 rounded-full" style="width: 97.8%;"></div>
+      </div>
+      
+      <div class="flex justify-between text-[10px] text-white/40 mt-2 px-0.5">
+        <div>Feb 3</div>
+        <div>Jan 25</div>
+        <div>Jan 15</div>
+        <div>Jan 4</div>
+      </div>
+    </div>
+
+    <!-- Recent Pings Table -->
+    <div class="mt-8">
+      <div class="flex items-center justify-between px-1 mb-3">
+        <div class="font-medium">Recent pings (last 12)</div>
+        
+        <div class="flex gap-x-2 text-xs">
+          <button onclick="filterPings('all')" class="px-3 py-1 rounded-xl bg-white/10">All</button>
+          <button onclick="filterPings('success')" class="px-3 py-1 rounded-xl hover:bg-white/5 text-emerald-400">Success</button>
+          <button onclick="filterPings('drift')" class="px-3 py-1 rounded-xl hover:bg-white/5 text-amber-400">Drift</button>
+        </div>
+      </div>
+      
+      <div class="elite-surface border border-white/10 rounded-3xl overflow-hidden">
+        <table class="w-full text-sm" id="pings-table">
+          <thead>
+            <tr class="text-xs text-white/50 border-b border-white/10">
+              <th class="py-3 px-6 text-left font-normal">TIME</th>
+              <th class="py-3 px-6 text-left font-normal">STATUS</th>
+              <th class="py-3 px-6 text-left font-normal">RECORDS</th>
+              <th class="py-3 px-6 text-left font-normal">DEVIATION</th>
+              <th class="py-3 px-6 text-left font-normal">DURATION</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-white/10 text-white/80" id="pings-body">
+            <!-- JS populated -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const pingsData = [
+      { time: "Feb 3, 03:02", status: "success", records: 2147, deviation: "+2%", duration: "1m 42s" },
+      { time: "Feb 2, 03:01", status: "success", records: 1984, deviation: "-8%", duration: "1m 51s" },
+      { time: "Feb 1, 03:04", status: "success", records: 2310, deviation: "+12%", duration: "1m 29s" },
+      { time: "Jan 31, 03:00", status: "success", records: 2044, deviation: "-3%", duration: "1m 38s" },
+      { time: "Jan 30, 03:03", status: "drift", records: 412, deviation: "-80%", duration: "47s" },
+      { time: "Jan 29, 03:02", status: "success", records: 2099, deviation: "—", duration: "1m 44s" },
+    ];
+
+    function renderPings(filter = 'all') {
+      const tbody = document.getElementById('pings-body');
+      tbody.innerHTML = '';
+      
+      let filtered = pingsData;
+      
+      if (filter === 'success') filtered = pingsData.filter(p => p.status === 'success');
+      if (filter === 'drift') filtered = pingsData.filter(p => p.status === 'drift');
+      
+      filtered.forEach(ping => {
+        const row = document.createElement('tr');
+        row.className = 'ping-row';
+        
+        const statusColor = ping.status === 'success' ? 'text-emerald-400' : 'text-amber-400';
+        const statusLabel = ping.status === 'success' ? 'success' : 'drift detected';
+        
+        row.innerHTML = `
+          <td class="py-4 px-6 font-mono text-xs">${ping.time}</td>
+          <td class="py-4 px-6">
+            <span class="${statusColor} text-xs font-medium">${statusLabel}</span>
+          </td>
+          <td class="py-4 px-6 font-mono tabular-nums">${ping.records}</td>
+          <td class="py-4 px-6 text-xs font-medium ${ping.deviation.includes('-80') ? 'text-red-400' : ''}">${ping.deviation}</td>
+          <td class="py-4 px-6 font-mono text-xs text-white/60">${ping.duration}</td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    function filterPings(type) {
+      renderPings(type);
+    }
+
+    function sendTestPing() {
+      const toast = document.createElement('div');
+      toast.className = `fixed bottom-6 right-6 bg-emerald-500 text-white px-5 py-3 rounded-2xl text-sm shadow-xl flex items-center gap-x-3`;
+      toast.innerHTML = `<span>Test ping recorded successfully</span>`;
+      document.body.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.style.transition = 'all 0.2s';
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 150);
+      }, 1700);
+      
+      // Add a new row at the top
+      const tbody = document.getElementById('pings-body');
+      const newRow = document.createElement('tr');
+      newRow.className = 'ping-row';
+      newRow.innerHTML = `
+        <td class="py-4 px-6 font-mono text-xs">just now</td>
+        <td class="py-4 px-6"><span class="text-emerald-400 text-xs font-medium">success</span></td>
+        <td class="py-4 px-6 font-mono tabular-nums">2193</td>
+        <td class="py-4 px-6 text-xs font-medium">+5%</td>
+        <td class="py-4 px-6 font-mono text-xs text-white/60">1m 37s</td>
+      `;
+      tbody.prepend(newRow);
+    }
+
+    function simulateDrift() {
+      const tbody = document.getElementById('pings-body');
+      const newRow = document.createElement('tr');
+      newRow.className = 'ping-row';
+      newRow.innerHTML = `
+        <td class="py-4 px-6 font-mono text-xs">just now</td>
+        <td class="py-4 px-6"><span class="text-red-400 text-xs font-medium">drift detected</span></td>
+        <td class="py-4 px-6 font-mono tabular-nums">287</td>
+        <td class="py-4 px-6 text-xs font-medium text-red-400">-86%</td>
+        <td class="py-4 px-6 font-mono text-xs text-white/60">41s</td>
+      `;
+      tbody.prepend(newRow);
+      
+      // Show warning toast
+      const toast = document.createElement('div');
+      toast.className = `fixed bottom-6 right-6 bg-red-500 text-white px-5 py-3 rounded-2xl text-sm shadow-xl flex items-center gap-x-3`;
+      toast.innerHTML = `<span>Drift detected! 287 records imported (normal: 1800–2400)</span>`;
+      document.body.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.style.transition = 'all 0.2s';
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 150);
+      }, 2800);
+    }
+
+    function initialize() {
+      renderPings('all');
+      
+      // Subtle live update hint
+      setTimeout(() => {
+        console.log('%c[Driftcheck] Elite prototype loaded', 'color:#444');
+      }, 1200);
+    }
+    
+    window.onload = initialize;
+  </script>
+</body>
+</html>

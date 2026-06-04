@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+
+    body {
+      font-family: 'Inter', system_ui, sans-serif;
+    }
+    
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-feature-settings: "ss02";
+    }
+
+    .elite-surface {
+      background: #0F0F11;
+      border: 1px solid #222225;
+    }
+
+    .orb {
+      filter: drop-shadow(0 0 6px currentColor);
+      transition: filter 0.4s ease;
+    }
+
+    .orb.drifting {
+      filter: drop-shadow(0 0 10px #f59e0b);
+    }
+
+    .path {
+      transition: stroke 0.4s ease, stroke-width 0.4s ease;
+    }
+
+    .play-btn {
+      transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .play-btn:hover {
+      transform: translateY(-1px);
+    }
+    
+    .play-btn:active {
+      transform: scale(0.96);
+    }
+
+    .section-title {
+      font-feature-settings: "ss02";
+      letter-spacing: -0.03em;
+    }
+  </style>
+</head>
+<body class="bg-[#0A0A0B] text-white">
+  
+  <!-- Minimal Top Navigation -->
+  <nav class="border-b border-white/10">
+    <div class="max-w-6xl mx-auto px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-x-2.5">
+        <div class="flex items-center gap-x-2">
+          <div class="w-8 h-8 bg-white rounded-2xl flex items-center justify-center">
+            <span class="text-[#0A0A0B] font-semibold text-xl tracking-tighter">D</span>
+          </div>
+          <span class="font-semibold text-2xl tracking-tight">Driftcheck</span>
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-x-8 text-sm">
+        <a href="#" class="text-white/70 hover:text-white transition-colors">Product</a>
+        <a href="#" class="text-white/70 hover:text-white transition-colors">Pricing</a>
+        <a href="#" class="text-white/70 hover:text-white transition-colors">Docs</a>
+        <button class="px-4 py-1.5 text-sm font-medium rounded-2xl border border-white/20 hover:bg-white/5 transition-colors">
+          Sign in
+        </button>
+        <button class="px-4 py-1.5 bg-white text-black rounded-2xl text-sm font-semibold hover:bg-white/90 transition-all">
+          Get started free
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-6xl mx-auto px-8 pt-14 pb-20">
+    
+    <!-- Headline -->
+    <div class="max-w-2xl">
+      <div class="inline-flex items-center gap-x-2 px-4 py-1 rounded-full bg-white/5 text-xs font-medium mb-4">
+        <div class="w-2 h-2 bg-emerald-400 rounded-full"></div>
+        NOW IN BETA
+      </div>
+      
+      <h1 class="text-6xl font-semibold tracking-tighter section-title leading-none">
+        Your jobs move in perfect rhythm.<br>
+        Until one starts to drift.
+      </h1>
+      
+      <p class="text-xl text-white/60 mt-5 max-w-md">
+        We watch the quiet background work so you don’t have to.
+      </p>
+    </div>
+
+    <!-- The Visual -->
+    <div class="mt-10">
+      <div class="elite-surface rounded-3xl p-9 border border-white/10">
+        
+        <!-- Animated Breathing Orbs Diagram -->
+        <div class="flex justify-center">
+          <svg id="orbs-svg" width="900" height="480" viewBox="0 0 900 480">
+            <defs>
+              <!-- Soft glow filters -->
+              <filter id="softGlow" x="-100%" y="-100%" width="300%" height="300%">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="coloredBlur"/>
+                <feMerge>
+                  <feMergeNode in="coloredBlur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+              
+              <filter id="strongGlow" x="-100%" y="-100%" width="300%" height="300%">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="7" result="coloredBlur"/>
+                <feMerge>
+                  <feMergeNode in="coloredBlur"/>
+                  <feMergeNode in="SourceGraphic"/>
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Subtle background -->
+            <rect width="900" height="480" fill="#0F0F11"/>
+
+            <!-- Paths (curved and organic) -->
+            <!-- Path 1: Nightly import -->
+            <path id="path1" d="M 175 95 Q 320 130 420 195" fill="none" 
+                  stroke="#6366f1" stroke-width="2.5" stroke-opacity="0.25"/>
+            
+            <!-- Path 2: Billing sync -->
+            <path id="path2" d="M 175 195 Q 300 210 420 225" fill="none" 
+                  stroke="#6366f1" stroke-width="2.5" stroke-opacity="0.25"/>
+            
+            <!-- Path 3: Database backup -->
+            <path id="path3" d="M 175 295 Q 310 265 420 255" fill="none" 
+                  stroke="#6366f1" stroke-width="2.5" stroke-opacity="0.25"/>
+
+            <!-- Breathing glowing orbs - Path 1 -->
+            <g id="orbs1">
+              <!-- Orb 1a -->
+              <g>
+                <circle r="5.5" fill="#6366f1" opacity="0.9">
+                  <animateMotion dur="2.8s" repeatCount="indefinite" path="M 175 95 Q 320 130 420 195"/>
+                </circle>
+                <circle r="13" fill="#6366f1" opacity="0.15">
+                  <animateMotion dur="2.8s" repeatCount="indefinite" path="M 175 95 Q 320 130 420 195"/>
+                  <animate attributeName="r" values="11;15;11" dur="1.8s" repeatCount="indefinite"/>
+                  <animate attributeName="opacity" values="0.12;0.22;0.12" dur="1.8s" repeatCount="indefinite"/>
+                </circle>
+              </g>
+              <!-- Orb 1b (staggered) -->
+              <g>
+                <circle r="5" fill="#6366f1" opacity="0.85">
+                  <animateMotion dur="2.8s" repeatCount="indefinite" path="M 175 95 Q 320 130 420 195" begin="-1.4s"/>
+                </circle>
+                <circle r="12" fill="#6366f1" opacity="0.12">
+                  <animateMotion dur="2.8s" repeatCount="indefinite" path="M 175 95 Q 320 130 420 195" begin="-1.4s"/>
+                  <animate attributeName="r" values="10;14;10" dur="2.1s" repeatCount="indefinite"/>
+                </circle>
+              </g>
+            </g>
+
+            <!-- Breathing glowing orbs - Path 2 -->
+            <g id="orbs2">
+              <g>
+                <circle r="5.5" fill="#6366f1" opacity="0.9">
+                  <animateMotion dur="3.1s" repeatCount="indefinite" path="M 175 195 Q 300 210 420 225"/>
+                </circle>
+                <circle r="13" fill="#6366f1" opacity="0.15">
+                  <animateMotion dur="3.1s" repeatCount="indefinite" path="M 175 195 Q 300 210 420 225"/>
+                  <animate attributeName="r" values="11;15;11" dur="1.9s" repeatCount="indefinite"/>
+                </circle>
+              </g>
+              <g>
+                <circle r="5" fill="#6366f1" opacity="0.85">
+                  <animateMotion dur="3.1s" repeatCount="indefinite" path="M 175 195 Q 300 210 420 225" begin="-1.55s"/>
+                </circle>
+              </g>
+            </g>
+
+            <!-- Breathing glowing orbs - Path 3 -->
+            <g id="orbs3">
+              <g>
+                <circle r="5.5" fill="#6366f1" opacity="0.9">
+                  <animateMotion dur="2.6s" repeatCount="indefinite" path="M 175 295 Q 310 265 420 255"/>
+                </circle>
+                <circle r="13" fill="#6366f1" opacity="0.15">
+                  <animateMotion dur="2.6s" repeatCount="indefinite" path="M 175 295 Q 310 265 420 255"/>
+                  <animate attributeName="r" values="11;15;11" dur="1.7s" repeatCount="indefinite"/>
+                </circle>
+              </g>
+            </g>
+
+            <!-- Central Driftcheck -->
+            <g>
+              <rect x="400" y="175" width="130" height="85" rx="18" fill="#161618" stroke="#6366f1" stroke-width="2.5"/>
+              <text x="465" y="215" text-anchor="middle" fill="#fff" font-size="16" font-weight="700">Driftcheck</text>
+              <text x="465" y="235" text-anchor="middle" fill="#6366f1" font-size="10" font-weight="600">WATCHING</text>
+            </g>
+
+            <!-- Right side - Notifications -->
+            <g>
+              <rect x="680" y="95" width="95" height="48" rx="12" fill="#161618" stroke="#333338"/>
+              <text x="727" y="124" text-anchor="middle" fill="#fff" font-size="13" font-weight="500">Slack</text>
+            </g>
+            <g>
+              <rect x="680" y="160" width="95" height="48" rx="12" fill="#161618" stroke="#333338"/>
+              <text x="727" y="189" text-anchor="middle" fill="#fff" font-size="13" font-weight="500">Telegram</text>
+            </g>
+            <g>
+              <rect x="680" y="225" width="95" height="48" rx="12" fill="#161618" stroke="#333338"/>
+              <text x="727" y="254" text-anchor="middle" fill="#fff" font-size="13" font-weight="500">Email</text>
+            </g>
+            <g>
+              <rect x="680" y="290" width="95" height="48" rx="12" fill="#161618" stroke="#333338"/>
+              <text x="727" y="319" text-anchor="middle" fill="#fff" font-size="13" font-weight="500">Discord</text>
+            </g>
+
+            <!-- Outgoing alert signals (soft pulses) -->
+            <path d="M 530 200 Q 620 120 680 118" fill="none" stroke="#6366f1" stroke-width="1.8" stroke-opacity="0.35"/>
+            <path d="M 530 220 Q 620 175 680 183" fill="none" stroke="#6366f1" stroke-width="1.8" stroke-opacity="0.35"/>
+            <path d="M 530 240 Q 620 230 680 248" fill="none" stroke="#6366f1" stroke-width="1.8" stroke-opacity="0.35"/>
+            <path d="M 530 260 Q 620 300 680 313" fill="none" stroke="#6366f1" stroke-width="1.8" stroke-opacity="0.35"/>
+          </svg>
+        </div>
+
+        <!-- Playable Area -->
+        <div class="mt-8 pt-6 border-t border-white/10">
+          <div class="text-center mb-4">
+            <div class="text-sm font-semibold">See how it feels when something drifts</div>
+            <div class="text-xs text-white/50 mt-1">These buttons trigger real changes in the animation above</div>
+          </div>
+
+          <div class="flex justify-center gap-x-4">
+            <button onclick="introduceDrift()" 
+                    class="play-btn px-6 h-11 rounded-2xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-sm font-medium flex items-center gap-x-2.5 active:scale-[0.975]">
+              <i class="fa-solid fa-wind"></i>
+              <span>Let one job drift</span>
+            </button>
+            
+            <button onclick="resolveDrift()" 
+                    class="play-btn px-6 h-11 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-sm font-medium flex items-center gap-x-2.5 active:scale-[0.975]">
+              <i class="fa-solid fa-magic"></i>
+              <span>Catch it &amp; bring it back</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let currentDrift = null;
+
+    function introduceDrift() {
+      const svg = document.getElementById('orbs-svg');
+      
+      // Choose a path that isn't already drifting
+      const paths = ['path1', 'path2', 'path3'];
+      const available = paths.filter(p => p !== currentDrift);
+      const chosen = available[Math.floor(Math.random() * available.length)];
+      currentDrift = chosen;
+
+      const path = document.getElementById(chosen);
+      const orbsGroup = document.getElementById('orbs' + chosen.slice(-1));
+
+      // Visual drift state
+      path.setAttribute('stroke', '#f59e0b');
+      path.setAttribute('stroke-width', '3.5');
+      path.setAttribute('stroke-opacity', '0.6');
+
+      // Make orbs on this path look like they're struggling
+      const orbs = orbsGroup.querySelectorAll('circle');
+      orbs.forEach(orb => {
+        orb.setAttribute('fill', '#f59e0b');
+        orb.style.transition = 'fill 0.3s ease';
+      });
+
+      // Add slight wobble animation to the group
+      orbsGroup.style.animation = 'none';
+      orbsGroup.style.animation = 'drift-wobble 1.4s ease-in-out infinite';
+    }
+
+    function resolveDrift() {
+      if (!currentDrift) return;
+
+      const path = document.getElementById(currentDrift);
+      const orbsGroup = document.getElementById('orbs' + currentDrift.slice(-1));
+
+      // Beautiful recovery
+      path.setAttribute('stroke', '#6366f1');
+      path.setAttribute('stroke-width', '2.5');
+      path.setAttribute('stroke-opacity', '0.25');
+
+      const orbs = orbsGroup.querySelectorAll('circle');
+      orbs.forEach(orb => {
+        orb.setAttribute('fill', '#6366f1');
+      });
+
+      // Stop the wobble and add a nice settle animation
+      orbsGroup.style.animation = 'settle 0.8s ease-out';
+
+      // Small celebration pulse on the central node
+      const core = svg.querySelector('rect');
+      if (core) {
+        const original = core.getAttribute('stroke');
+        core.setAttribute('stroke', '#a5b4fc');
+        setTimeout(() => {
+          core.setAttribute('stroke', original);
+        }, 650);
+      }
+
+      currentDrift = null;
+    }
+
+    // Add the wobble + settle keyframes dynamically
+    function addKeyframes() {
+      const style = document.createElement('style');
+      style.innerHTML = `
+        @keyframes drift-wobble {
+          0%, 100% { transform: translate(0, 0); }
+          25% { transform: translate(4px, -3px); }
+          75% { transform: translate(-3px, 2px); }
+        }
+        
+        @keyframes settle {
+          0% { transform: scale(1.08); }
+          100% { transform: scale(1); }
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    window.onload = () => {
+      addKeyframes();
+    };
+  </script>
+</body>
+</html>

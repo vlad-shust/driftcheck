@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck • How it works</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+    
+    body {
+      font-family: 'Inter', system_ui, sans-serif;
+    }
+    
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-feature-settings: "ss02";
+    }
+
+    .elite-surface {
+      background: #0F0F11;
+      border: 1px solid #222225;
+    }
+
+    .flow-svg {
+      filter: drop-shadow(0 10px 15px rgb(0 0 0 / 0.3));
+    }
+
+    .ping-dot {
+      animation: ping-travel 1.6s linear infinite;
+    }
+
+    .ping-dot-slow {
+      animation: ping-travel 2.4s linear infinite;
+    }
+
+    @keyframes ping-travel {
+      0% { offset-distance: 0%; }
+      100% { offset-distance: 100%; }
+    }
+
+    .job-node {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .job-node:hover {
+      transform: translateY(-1px);
+      filter: brightness(1.1);
+    }
+
+    .notification-node {
+      transition: all 0.2s ease;
+    }
+
+    .drift-path {
+      stroke: #f59e0b;
+      stroke-dasharray: 4 4;
+      animation: drift-pulse 1.2s ease-in-out infinite;
+    }
+
+    .section-title {
+      font-feature-settings: "ss02";
+      letter-spacing: -0.025em;
+    }
+
+    .subtle-glow {
+      filter: drop-shadow(0 0 12px rgb(99 102 241 / 0.15));
+    }
+  </style>
+</head>
+<body class="bg-[#0A0A0B] text-white">
+  <div class="max-w-6xl mx-auto px-8 py-16">
+    
+    <!-- Header -->
+    <div class="text-center mb-12">
+      <div class="inline-flex items-center gap-x-2 px-4 py-1 rounded-full bg-white/5 text-xs font-medium mb-4">
+        <div class="w-2 h-2 bg-emerald-400 rounded-full"></div>
+        HOW IT WORKS
+      </div>
+      
+      <h1 class="text-6xl font-semibold tracking-tighter section-title">
+        Your jobs stay silent.<br>
+        Driftcheck never does.
+      </h1>
+      <p class="text-xl text-white/60 max-w-lg mx-auto mt-4">
+        We watch your background work so you don’t have to.
+      </p>
+    </div>
+
+    <!-- The Animated Diagram -->
+    <div class="elite-surface rounded-3xl p-10 border border-white/10">
+      <div class="flex justify-center">
+        
+        <svg id="flow-svg" width="920" height="520" class="flow-svg" viewBox="0 0 920 520">
+          <!-- Background subtle grid -->
+          <defs>
+            <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse">
+              <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#222225" stroke-width="1"/>
+            </pattern>
+            
+            <!-- Gradient for healthy pings -->
+            <linearGradient id="pingGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#22c55e"/>
+              <stop offset="100%" stop-color="#4ade80"/>
+            </linearGradient>
+            
+            <!-- Gradient for drift -->
+            <linearGradient id="driftGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#f59e0b"/>
+              <stop offset="100%" stop-color="#fbbf24"/>
+            </linearGradient>
+          </defs>
+          
+          <!-- Subtle background -->
+          <rect width="920" height="520" fill="url(#grid)" opacity="0.4"/>
+          
+          <!-- Left side - Job Nodes -->
+          <!-- Job 1: Nightly import -->
+          <g transform="translate(80, 90)">
+            <rect x="0" y="0" width="118" height="68" rx="14" fill="#161618" stroke="#333338" stroke-width="1.5"/>
+            <text x="59" y="28" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">Nightly import</text>
+            <text x="59" y="46" text-anchor="middle" fill="#666" font-size="10">3:00 AM</text>
+            <!-- Server dots -->
+            <circle cx="30" cy="58" r="3.5" fill="#22c55e"/>
+            <circle cx="48" cy="58" r="3.5" fill="#22c55e"/>
+            <circle cx="66" cy="58" r="3.5" fill="#22c55e"/>
+          </g>
+          
+          <!-- Job 2: Billing sync -->
+          <g transform="translate(80, 195)">
+            <rect x="0" y="0" width="118" height="68" rx="14" fill="#161618" stroke="#333338" stroke-width="1.5"/>
+            <text x="59" y="28" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">Billing sync</text>
+            <text x="59" y="46" text-anchor="middle" fill="#666" font-size="10">Every hour</text>
+            <circle cx="30" cy="58" r="3.5" fill="#22c55e"/>
+            <circle cx="48" cy="58" r="3.5" fill="#22c55e"/>
+            <circle cx="66" cy="58" r="3.5" fill="#22c55e"/>
+          </g>
+          
+          <!-- Job 3: Database backup -->
+          <g transform="translate(80, 300)">
+            <rect x="0" y="0" width="118" height="68" rx="14" fill="#161618" stroke="#333338" stroke-width="1.5"/>
+            <text x="59" y="28" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">Database backup</text>
+            <text x="59" y="46" text-anchor="middle" fill="#666" font-size="10">Daily 4:30 AM</text>
+            <circle cx="30" cy="58" r="3.5" fill="#22c55e"/>
+            <circle cx="48" cy="58" r="3.5" fill="#22c55e"/>
+            <circle cx="66" cy="58" r="3.5" fill="#22c55e"/>
+          </g>
+          
+          <!-- Job 4: AI batch (with slight drift state) -->
+          <g transform="translate(80, 405)">
+            <rect x="0" y="0" width="118" height="68" rx="14" fill="#161618" stroke="#f59e0b" stroke-width="1.5"/>
+            <text x="59" y="28" text-anchor="middle" fill="#fff" font-size="13" font-weight="600">AI batch jobs</text>
+            <text x="59" y="46" text-anchor="middle" fill="#666" font-size="10">Every 6h</text>
+            <circle cx="30" cy="58" r="3.5" fill="#f59e0b"/>
+            <circle cx="48" cy="58" r="3.5" fill="#22c55e"/>
+            <circle cx="66" cy="58" r="3.5" fill="#22c55e"/>
+          </g>
+
+          <!-- Center - Driftcheck Node -->
+          <g transform="translate(420, 220)">
+            <rect x="-58" y="-42" width="116" height="84" rx="18" fill="#161618" stroke="#6366f1" stroke-width="2.5"/>
+            <text x="0" y="-8" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Driftcheck</text>
+            <text x="0" y="12" text-anchor="middle" fill="#6366f1" font-size="10" font-weight="600">MONITORING</text>
+            
+            <!-- Heartbeat icon inside -->
+            <g transform="translate(-12, 18)">
+              <path d="M3 8 L6 8 L8 12 L10 4 L13 4" stroke="#6366f1" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+            </g>
+          </g>
+
+          <!-- Right side - Notification channels -->
+          <!-- Slack -->
+          <g transform="translate(780, 85)">
+            <rect x="0" y="0" width="92" height="52" rx="12" fill="#161618" stroke="#333338"/>
+            <text x="46" y="32" text-anchor="middle" fill="#fff" font-size="13" font-weight="500">Slack</text>
+          </g>
+          
+          <!-- Telegram -->
+          <g transform="translate(780, 155)">
+            <rect x="0" y="0" width="92" height="52" rx="12" fill="#161618" stroke="#333338"/>
+            <text x="46" y="32" text-anchor="middle" fill="#fff" font-size="13" font-weight="500">Telegram</text>
+          </g>
+          
+          <!-- Email -->
+          <g transform="translate(780, 225)">
+            <rect x="0" y="0" width="92" height="52" rx="12" fill="#161618" stroke="#333338"/>
+            <text x="46" y="32" text-anchor="middle" fill="#fff" font-size="13" font-weight="500">Email</text>
+          </g>
+          
+          <!-- Discord -->
+          <g transform="translate(780, 295)">
+            <rect x="0" y="0" width="92" height="52" rx="12" fill="#161618" stroke="#333338"/>
+            <text x="46" y="32" text-anchor="middle" fill="#fff" font-size="13" font-weight="500">Discord</text>
+          </g>
+          
+          <!-- Webhook -->
+          <g transform="translate(780, 365)">
+            <rect x="0" y="0" width="92" height="52" rx="12" fill="#161618" stroke="#333338"/>
+            <text x="46" y="32" text-anchor="middle" fill="#fff" font-size="13" font-weight="500">Webhook</text>
+          </g>
+
+          <!-- Animated Paths from Jobs to Center -->
+          <!-- Path 1: Nightly import -->
+          <path id="path1" d="M 200 123 Q 320 130 362 178" fill="none" stroke="#22c55e" stroke-width="1.8" stroke-dasharray="4 5" opacity="0.6"/>
+          
+          <!-- Path 2: Billing sync -->
+          <path id="path2" d="M 200 228 Q 320 240 362 235" fill="none" stroke="#22c55e" stroke-width="1.8" stroke-dasharray="4 5" opacity="0.6"/>
+          
+          <!-- Path 3: Database backup -->
+          <path id="path3" d="M 200 333 Q 320 320 362 290" fill="none" stroke="#22c55e" stroke-width="1.8" stroke-dasharray="4 5" opacity="0.6"/>
+          
+          <!-- Path 4: AI batch (drift state) -->
+          <path id="path4" d="M 200 438 Q 320 400 362 280" fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="3 4" opacity="0.8"/>
+          
+          <!-- Animated dots on paths -->
+          <!-- Dot 1 -->
+          <circle r="4.5" fill="#22c55e">
+            <animateMotion dur="1.8s" repeatCount="indefinite" path="M 200 123 Q 320 130 362 178"/>
+          </circle>
+          
+          <!-- Dot 2 -->
+          <circle r="4" fill="#22c55e">
+            <animateMotion dur="2.1s" repeatCount="indefinite" path="M 200 228 Q 320 240 362 235"/>
+          </circle>
+          
+          <!-- Dot 3 -->
+          <circle r="4" fill="#22c55e">
+            <animateMotion dur="1.5s" repeatCount="indefinite" path="M 200 333 Q 320 320 362 290"/>
+          </circle>
+          
+          <!-- Dot 4 (drift) -->
+          <circle r="5" fill="#f59e0b">
+            <animateMotion dur="2.6s" repeatCount="indefinite" path="M 200 438 Q 320 400 362 280"/>
+          </circle>
+
+          <!-- Paths from Center to Notifications -->
+          <path d="M 478 178 Q 620 100 778 110" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.5"/>
+          <path d="M 478 220 Q 630 180 778 180" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.5"/>
+          <path d="M 478 260 Q 620 240 778 250" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.5"/>
+          <path d="M 478 295 Q 630 310 778 320" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.5"/>
+          <path d="M 478 330 Q 620 380 778 390" fill="none" stroke="#6366f1" stroke-width="1.5" stroke-dasharray="3 4" opacity="0.5"/>
+
+          <!-- Animated notification dots -->
+          <circle r="3.5" fill="#6366f1">
+            <animateMotion dur="2.4s" repeatCount="indefinite" path="M 478 178 Q 620 100 778 110"/>
+          </circle>
+          <circle r="3" fill="#6366f1">
+            <animateMotion dur="1.9s" repeatCount="indefinite" path="M 478 220 Q 630 180 778 180"/>
+          </circle>
+          <circle r="3" fill="#6366f1">
+            <animateMotion dur="2.8s" repeatCount="indefinite" path="M 478 260 Q 620 240 778 250"/>
+          </circle>
+          <circle r="3.5" fill="#6366f1">
+            <animateMotion dur="2.1s" repeatCount="indefinite" path="M 478 295 Q 630 310 778 320"/>
+          </circle>
+          <circle r="3" fill="#6366f1">
+            <animateMotion dur="3.1s" repeatCount="indefinite" path="M 478 330 Q 620 380 778 390"/>
+          </circle>
+        </svg>
+      </div>
+    </div>
+
+    <!-- Explanation + Controls -->
+    <div class="max-w-2xl mx-auto mt-10">
+      <div class="text-center text-white/60 text-[15px] leading-relaxed">
+        Every time one of your jobs finishes (or fails), it sends a tiny ping to Driftcheck.<br>
+        We track whether it ran on time and whether the results look normal.
+      </div>
+      
+      <div class="flex justify-center gap-x-3 mt-8">
+        <button onclick="simulateMissedPing()" 
+                class="px-6 h-11 rounded-2xl border border-white/20 hover:bg-white/5 text-sm font-medium flex items-center gap-x-2 transition-all">
+          <i class="fa-solid fa-exclamation-triangle text-amber-400"></i>
+          <span>Simulate missed ping</span>
+        </button>
+        
+        <button onclick="simulateDriftEvent()" 
+                class="px-6 h-11 rounded-2xl bg-amber-500/10 hover:bg-amber-500/20 text-amber-400 text-sm font-medium flex items-center gap-x-2 transition-all">
+          <span>Simulate result drift</span>
+        </button>
+        
+        <button onclick="resetAnimation()" 
+                class="px-5 h-11 rounded-2xl border border-white/10 hover:bg-white/5 text-sm font-medium flex items-center gap-x-2 text-white/70">
+          <i class="fa-solid fa-redo text-xs"></i>
+          <span>Reset</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function simulateMissedPing() {
+      const svg = document.getElementById('flow-svg');
+      
+      // Flash the billing sync node (second job) to amber
+      const nodes = svg.querySelectorAll('g');
+      const billingNode = nodes[1]; // second job
+      if (billingNode) {
+        const rect = billingNode.querySelector('rect');
+        const originalStroke = rect.getAttribute('stroke');
+        rect.setAttribute('stroke', '#f59e0b');
+        rect.setAttribute('stroke-width', '2.5');
+        
+        // Create a "missed" warning pulse on the path
+        const path2 = document.getElementById('path2');
+        const originalStroke2 = path2.getAttribute('stroke');
+        path2.setAttribute('stroke', '#f59e0b');
+        path2.setAttribute('stroke-width', '2.5');
+        
+        setTimeout(() => {
+          rect.setAttribute('stroke', originalStroke);
+          rect.setAttribute('stroke-width', '1.5');
+          path2.setAttribute('stroke', originalStroke2);
+          path2.setAttribute('stroke-width', '1.8');
+        }, 2400);
+      }
+      
+      // Trigger a notification pulse on the right side (Slack)
+      showNotificationPulse(0);
+    }
+    
+    function simulateDriftEvent() {
+      const svg = document.getElementById('flow-svg');
+      const nodes = svg.querySelectorAll('g');
+      const aiNode = nodes[3]; // AI batch job
+      
+      if (aiNode) {
+        const rect = aiNode.querySelector('rect');
+        const originalStroke = rect.getAttribute('stroke');
+        
+        rect.setAttribute('stroke', '#ef4444');
+        rect.setAttribute('stroke-width', '2.5');
+        
+        const path4 = document.getElementById('path4');
+        path4.setAttribute('stroke', '#ef4444');
+        path4.setAttribute('stroke-width', '2.5');
+        
+        // Make the dot on that path red and faster
+        // (we can't easily target the specific animateMotion, so we just pulse the path)
+        
+        setTimeout(() => {
+          rect.setAttribute('stroke', originalStroke);
+          rect.setAttribute('stroke-width', '1.5');
+          path4.setAttribute('stroke', '#f59e0b');
+          path4.setAttribute('stroke-width', '2');
+        }, 3200);
+      }
+      
+      // Pulse Discord + Webhook on the right (as if drift alert fired)
+      showNotificationPulse(3);
+      setTimeout(() => showNotificationPulse(4), 600);
+    }
+    
+    function showNotificationPulse(index) {
+      const svg = document.getElementById('flow-svg');
+      const nodes = svg.querySelectorAll('g');
+      // Right side nodes start around index 4
+      const target = nodes[4 + index];
+      
+      if (target) {
+        const rect = target.querySelector('rect');
+        if (rect) {
+          const original = rect.getAttribute('stroke');
+          rect.setAttribute('stroke', '#6366f1');
+          rect.setAttribute('stroke-width', '3');
+          
+          setTimeout(() => {
+            rect.setAttribute('stroke', original);
+            rect.setAttribute('stroke-width', '1.5');
+          }, 900);
+        }
+      }
+    }
+    
+    function resetAnimation() {
+      const svg = document.getElementById('flow-svg');
+      const paths = svg.querySelectorAll('path');
+      
+      paths.forEach(p => {
+        p.setAttribute('stroke', p.id.includes('4') ? '#f59e0b' : '#22c55e');
+        p.setAttribute('stroke-width', p.id.includes('4') ? '2' : '1.8');
+      });
+      
+      // Reset node strokes
+      const nodes = svg.querySelectorAll('g');
+      if (nodes[3]) {
+        const rect = nodes[3].querySelector('rect');
+        if (rect) rect.setAttribute('stroke', '#f59e0b');
+      }
+    }
+    
+    // Keyboard support
+    document.addEventListener('keydown', function(e) {
+      if (e.key.toLowerCase() === 'r') {
+        resetAnimation();
+      }
+      if (e.key === '?') {
+        e.preventDefault();
+        simulateMissedPing();
+      }
+    });
+    
+    // Small instruction
+    console.log('%c[Driftcheck] Animated flow prototype ready. Press R to reset, ? to simulate missed ping.', 'color:#444');
+  </script>
+</body>
+</html>

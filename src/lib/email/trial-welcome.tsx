@@ -11,6 +11,7 @@
 import {
   Body,
   Button,
+  Column,
   Container,
   Head,
   Heading,
@@ -18,6 +19,7 @@ import {
   Html,
   Link,
   Preview,
+  Row,
   Section,
   Text,
 } from "@react-email/components";
@@ -75,18 +77,18 @@ export function TrialWelcomeEmail(
             </Section>
 
             <Section style={factsSection}>
-              <Text style={factsRow}>
-                <span style={factsLabel}>Trial ends</span>
-                <span style={factsValue}>{trialEndsLabel}</span>
-              </Text>
-              <Text style={factsRow}>
-                <span style={factsLabel}>Price after trial</span>
-                <span style={factsValue}>$29 / month</span>
-              </Text>
-              <Text style={factsRow}>
-                <span style={factsLabel}>Card required to start</span>
-                <span style={factsValue}>No</span>
-              </Text>
+              <Row style={factsRow}>
+                <Column style={factsLabelCol}>Trial ends</Column>
+                <Column style={factsValueCol}>{trialEndsLabel}</Column>
+              </Row>
+              <Row style={factsRow}>
+                <Column style={factsLabelCol}>Price after trial</Column>
+                <Column style={factsValueCol}>$29 / month</Column>
+              </Row>
+              <Row style={factsRow}>
+                <Column style={factsLabelCol}>Card required to start</Column>
+                <Column style={factsValueCol}>No</Column>
+              </Row>
             </Section>
 
             <Section style={ctaWrap}>
@@ -199,21 +201,31 @@ const factsSection = {
   margin: "16px 0 4px 0",
 } as const;
 
+// Table-based two-column row — Gmail/Outlook strip flexbox, which collapsed the
+// label into the value. Fixed-width label column keeps the gap and aligns every
+// value on one line (each <Row> is its own table, so width must be explicit for
+// cross-row alignment; 210px clears the longest label "Card required to start").
 const factsRow = {
-  margin: "4px 0",
-  fontSize: "13px",
-  fontFamily: MONO_STACK,
-  display: "flex" as const,
-  justifyContent: "space-between" as const,
+  width: "100%",
 } as const;
 
-const factsLabel = {
+const factsLabelCol = {
+  width: "210px",
+  whiteSpace: "nowrap" as const,
+  verticalAlign: "top" as const,
+  padding: "3px 0",
+  fontFamily: MONO_STACK,
+  fontSize: "13px",
   color: DC_MUTED,
   textTransform: "uppercase" as const,
   letterSpacing: "0.08em",
 } as const;
 
-const factsValue = {
+const factsValueCol = {
+  verticalAlign: "top" as const,
+  padding: "3px 0",
+  fontFamily: MONO_STACK,
+  fontSize: "13px",
   color: DC_TEXT,
   fontVariantNumeric: "tabular-nums" as const,
 } as const;

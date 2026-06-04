@@ -29,9 +29,8 @@
 // double-row risk — the unique constraint serializes both writers.
 
 import type Stripe from "stripe";
-import { getDb } from "@/lib/db/client";
-import { users } from "@/lib/db/schema";
-import { UserId } from "@/lib/types/brand";
+import type { UserId } from "@/lib/types/brand";
+import { resolveUserIdByEmail } from "@/lib/auth/resolve-user";
 import { getStripe } from "./stripe";
 import { scrubString } from "@/lib/log/safe";
 
@@ -111,9 +110,9 @@ export async function redeemCheckoutSession(
   const email = rawEmail?.trim().toLowerCase();
   if (!email) return { kind: "no_email" };
 
-  const userId = await (
-    deps.resolveUserIdByEmail ?? defaultResolveUserIdByEmail
-  )(email);
+  const userId = await (deps.resolveUserIdByEmail ?? resolveUserIdByEmail)(
+    email,
+  );
   if (!userId) return { kind: "user_not_found", email };
 
   return { kind: "ok", userId, email };
@@ -123,25 +122,4 @@ async function defaultRetrieveSession(
   sessionId: string,
 ): Promise<Stripe.Checkout.Session> {
   return getStripe().checkout.sessions.retrieve(sessionId);
-}
-
-// UPSERT, not find — eliminates the Stripe-redirect-vs-webhook race
-// described in the file header. The unique constraint on `users.email`
-// serializes against the webhook handler's own upsert in
-// workspace-binding.ts (same column, same conflict target). lastLoginAt
-// bump on conflict matches the webhook handler's behavior.
-async function defaultResolveUserIdByEmail(
-  email: string,
-): Promise<UserId | null> {
-  const db = getDb();
-  const rows = await db
-    .insert(users)
-    .values({ email })
-    .onConflictDoUpdate({
-      target: users.email,
-      set: { lastLoginAt: new Date() },
-    })
-    .returning({ id: users.id });
-  const r = rows[0];
-  return r ? UserId(r.id) : null;
 }

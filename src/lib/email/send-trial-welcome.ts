@@ -7,7 +7,7 @@
 // email on Stripe retry would be worse than missing one.
 
 import { render } from "@react-email/render";
-import { AUDITS_FROM_HEADER, ACCOUNT_URL, SUPPORT_EMAIL } from "@/lib/brand";
+import { AUDITS_FROM_HEADER, buildAccountUrl, SUPPORT_EMAIL } from "@/lib/brand";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe } from "@/lib/log/safe";
 import {
@@ -39,7 +39,7 @@ export async function sendTrialWelcome(
 ): Promise<SendTrialWelcomeResult> {
   const props: TrialWelcomeEmailProps = {
     trialEndsAt: args.trialEndsAt,
-    accountUrl: ACCOUNT_URL,
+    accountUrl: buildAccountUrl({ email: args.to }),
   };
   const tree = TrialWelcomeEmail(props);
   const html = await render(tree, { plainText: false });

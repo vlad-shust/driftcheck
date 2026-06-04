@@ -74,6 +74,10 @@ export interface PresignDeps {
   findPriorCompletedLiveAudit: (
     stripeAccountId: string,
   ) => Promise<{ auditRunId: string } | null>;
+  /** Internal always-free allowlist check against the validated intake email.
+   *  When true, the one-free-audit gate is skipped entirely. Optional so tests
+   *  and non-route callers default to no bypass. */
+  isAlwaysFree?: (email: string) => boolean;
 }
 
 /** rk_live_ → true, rk_test_ → false. Shape is already validated upstream by
@@ -144,8 +148,12 @@ export async function processAuditPresign(
   // Fail OPEN if the lookup throws — this is a soft monetization guard, not a
   // security control, and a transient DB error must not block a new founder's
   // free audit (an extra free scan during an outage is the cheaper failure).
+  // Internal always-free allowlist (trusted, server-validated email) skips the
+  // one-free-audit gate so the owner can re-run fresh live audits unmetered.
+  // Rate limits still apply below — this only waives the paywall, not abuse caps.
   const livemode = isLiveKey(parsed.data.stripeKey);
-  if (livemode) {
+  const alwaysFree = deps.isAlwaysFree?.(email) ?? false;
+  if (livemode && !alwaysFree) {
     let prior: { auditRunId: string } | null = null;
     try {
       prior = await deps.findPriorCompletedLiveAudit(probe.accountId);

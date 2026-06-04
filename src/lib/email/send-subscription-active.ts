@@ -6,7 +6,7 @@
 // Same fire-and-forget contract as send-trial-welcome.
 
 import { render } from "@react-email/render";
-import { AUDITS_FROM_HEADER, ACCOUNT_URL, SUPPORT_EMAIL } from "@/lib/brand";
+import { AUDITS_FROM_HEADER, buildAccountUrl, SUPPORT_EMAIL } from "@/lib/brand";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe } from "@/lib/log/safe";
 import {
@@ -37,7 +37,7 @@ export async function sendSubscriptionActive(
 ): Promise<SendSubscriptionActiveResult> {
   const props: SubscriptionActiveEmailProps = {
     nextBillAt: args.nextBillAt,
-    accountUrl: ACCOUNT_URL,
+    accountUrl: buildAccountUrl({ email: args.to }),
   };
   const tree = SubscriptionActiveEmail(props);
   const html = await render(tree, { plainText: false });

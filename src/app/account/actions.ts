@@ -32,7 +32,7 @@ import {
   WorkspaceId,
   type StripeCustomerId,
 } from "@/lib/types/brand";
-import { requireUser, getWorkspaceForUser } from "@/lib/auth/identity";
+import { getCurrentUser, getWorkspaceForUser } from "@/lib/auth/identity";
 import { clearSessionCookie } from "@/lib/auth/session";
 import { getStripe } from "@/lib/billing/stripe";
 import { getSubscriptionCustomerId } from "@/lib/billing/portal";
@@ -50,7 +50,8 @@ async function getOrigin(): Promise<string> {
 }
 
 export async function openCustomerPortalAction(): Promise<void> {
-  const user = await requireUser();
+  const user = await getCurrentUser();
+  if (!user) redirect("/signin?next=/account");
   const workspace = await getWorkspaceForUser(user.id);
   if (!workspace) redirect("/account?error=no_workspace");
 
@@ -85,7 +86,8 @@ export async function openCustomerPortalAction(): Promise<void> {
 }
 
 export async function reuploadCsvAction(formData: FormData): Promise<void> {
-  const user = await requireUser();
+  const user = await getCurrentUser();
+  if (!user) redirect("/signin?next=/account");
   const workspace = await getWorkspaceForUser(user.id);
   if (!workspace) redirect("/account?error=no_workspace");
   if (!workspace.stripeKeyEncrypted) {

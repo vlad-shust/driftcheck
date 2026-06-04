@@ -28,6 +28,7 @@ type SearchParams = Promise<{
   welcome?: string;
   reuploaded?: string;
   error?: string;
+  email?: string;
 }>;
 
 // /account is auth-gated and reads `cookies()` + `searchParams` — Next.js
@@ -70,7 +71,12 @@ export default async function AccountPage({
   // ── require authenticated user ──────────────────────────────────────────
   const user = await getCurrentUser();
   if (!user) {
-    redirect(`/upgrade`);
+    // No session (e.g. a dashboard email opened on a new device). Send to
+    // sign-in, preserving where to return + an email hint to prefill.
+    const params = new URLSearchParams({ next: "/account" });
+    const emailHint = (sp.email ?? "").toString();
+    if (emailHint) params.set("email", emailHint);
+    redirect(`/signin?${params.toString()}`);
   }
 
   // ── load snapshot ───────────────────────────────────────────────────────

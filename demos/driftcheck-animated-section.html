@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+    
+    body {
+      font-family: 'Inter', system_ui, sans-serif;
+    }
+    
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-feature-settings: "ss02";
+    }
+
+    .elite-surface {
+      background: #0F0F11;
+      border: 1px solid #222225;
+    }
+
+    .flow-svg {
+      filter: drop-shadow(0 10px 15px rgb(0 0 0 / 0.3));
+    }
+
+    .section-title {
+      font-feature-settings: "ss02";
+      letter-spacing: -0.03em;
+    }
+
+    .nav-link {
+      transition: color 0.1s ease;
+    }
+    .nav-link:hover {
+      color: #fff;
+    }
+
+    .play-btn {
+      transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    
+    .play-btn:hover {
+      transform: translateY(-1px);
+    }
+    
+    .play-btn:active {
+      transform: scale(0.96);
+    }
+
+    .play-btn-primary {
+      background: #1f2937;
+      border: 1px solid #374151;
+    }
+    
+    .play-btn-primary:hover {
+      background: #374151;
+      border-color: #4b5563;
+    }
+
+    .play-btn-danger {
+      background: #3f2a1f;
+      border: 1px solid #7c3f2f;
+      color: #f59e0b;
+    }
+    
+    .play-btn-danger:hover {
+      background: #4a3224;
+      border-color: #9f4f3a;
+    }
+
+    .diagram-label {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 4px;
+      animation: fadeInOut 2.2s forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#0A0A0B] text-white">
+  
+  <!-- Minimal Top Navigation -->
+  <nav class="border-b border-white/10">
+    <div class="max-w-6xl mx-auto px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-x-2.5">
+        <div class="flex items-center gap-x-2">
+          <div class="w-8 h-8 bg-white rounded-2xl flex items-center justify-center">
+            <span class="text-[#0A0A0B] font-semibold text-xl tracking-tighter">D</span>
+          </div>
+          <span class="font-semibold text-2xl tracking-tight">Driftcheck</span>
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-x-8 text-sm">
+        <a href="#" class="nav-link text-white/70">Product</a>
+        <a href="#" class="nav-link text-white/70">Pricing</a>
+        <a href="#" class="nav-link text-white/70">Docs</a>
+        <button class="px-4 py-1.5 text-sm font-medium rounded-2xl border border-white/20 hover:bg-white/5 transition-colors">
+          Sign in
+        </button>
+        <button class="px-4 py-1.5 bg-white text-black rounded-2xl text-sm font-semibold hover:bg-white/90 transition-all">
+          Get started free
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-6xl mx-auto px-8 pt-14 pb-20">
+    
+    <!-- Headline -->
+    <div class="max-w-2xl">
+      <div class="inline-flex items-center gap-x-2 px-4 py-1 rounded-full bg-white/5 text-xs font-medium mb-4">
+        <div class="w-2 h-2 bg-emerald-400 rounded-full"></div>
+        NOW IN BETA
+      </div>
+      
+      <h1 class="text-6xl font-semibold tracking-tighter section-title leading-none">
+        Know the moment<br>your background work<br>starts drifting.
+      </h1>
+      
+      <p class="text-xl text-white/60 mt-5 max-w-md">
+        The simple, calm way to monitor cron jobs, imports, syncs, and scheduled tasks — with drift detection.
+      </p>
+    </div>
+
+    <!-- The Animated Section -->
+    <div class="mt-10">
+      <div class="elite-surface rounded-3xl p-8 border border-white/10">
+        
+        <!-- The Diagram -->
+        <div class="flex justify-center">
+          <svg id="flow-svg" width="880" height="460" class="flow-svg" viewBox="0 0 880 460">
+            <defs>
+              <pattern id="grid" width="26" height="26" patternUnits="userSpaceOnUse">
+                <path d="M 26 0 L 0 0 0 26" fill="none" stroke="#222225" stroke-width="1"/>
+              </pattern>
+            </defs>
+            
+            <rect width="880" height="460" fill="url(#grid)" opacity="0.35"/>
+
+            <!-- Left: Jobs -->
+            <g id="job-import">
+              <rect x="48" y="72" width="104" height="58" rx="12" fill="#161618" stroke="#333338" stroke-width="1.5"/>
+              <text x="100" y="100" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">Nightly import</text>
+              <text x="100" y="116" text-anchor="middle" fill="#555" font-size="10">Daily 3:00 AM</text>
+            </g>
+            
+            <g id="job-billing">
+              <rect x="48" y="158" width="104" height="58" rx="12" fill="#161618" stroke="#333338" stroke-width="1.5"/>
+              <text x="100" y="186" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">Billing sync</text>
+              <text x="100" y="202" text-anchor="middle" fill="#555" font-size="10">Every hour</text>
+            </g>
+            
+            <g id="job-backup">
+              <rect x="48" y="244" width="104" height="58" rx="12" fill="#161618" stroke="#333338" stroke-width="1.5"/>
+              <text x="100" y="272" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">Database backup</text>
+              <text x="100" y="288" text-anchor="middle" fill="#555" font-size="10">Daily 4:30 AM</text>
+            </g>
+
+            <!-- Center: Driftcheck -->
+            <g>
+              <rect x="360" y="160" width="140" height="92" rx="16" fill="#161618" stroke="#6366f1" stroke-width="2.5"/>
+              <text x="430" y="200" text-anchor="middle" fill="#fff" font-size="15" font-weight="700">Driftcheck</text>
+              <text x="430" y="220" text-anchor="middle" fill="#6366f1" font-size="10" font-weight="600">WATCHING</text>
+            </g>
+
+            <!-- Right: Notifications -->
+            <g>
+              <rect x="680" y="78" width="88" height="46" rx="10" fill="#161618" stroke="#333338"/>
+              <text x="724" y="106" text-anchor="middle" fill="#fff" font-size="12" font-weight="500">Slack</text>
+            </g>
+            <g>
+              <rect x="680" y="140" width="88" height="46" rx="10" fill="#161618" stroke="#333338"/>
+              <text x="724" y="168" text-anchor="middle" fill="#fff" font-size="12" font-weight="500">Telegram</text>
+            </g>
+            <g>
+              <rect x="680" y="202" width="88" height="46" rx="10" fill="#161618" stroke="#333338"/>
+              <text x="724" y="230" text-anchor="middle" fill="#fff" font-size="12" font-weight="500">Email</text>
+            </g>
+            <g>
+              <rect x="680" y="264" width="88" height="46" rx="10" fill="#161618" stroke="#333338"/>
+              <text x="724" y="292" text-anchor="middle" fill="#fff" font-size="12" font-weight="500">Discord</text>
+            </g>
+
+            <!-- Animated paths -->
+            <path id="path-import" d="M 155 100 Q 280 120 360 195" fill="none" stroke="#22c55e" stroke-width="1.6" stroke-dasharray="3 4" opacity="0.55"/>
+            <path id="path-billing" d="M 155 185 Q 280 190 360 205" fill="none" stroke="#22c55e" stroke-width="1.6" stroke-dasharray="3 4" opacity="0.55"/>
+            <path id="path-backup" d="M 155 270 Q 280 250 360 225" fill="none" stroke="#22c55e" stroke-width="1.6" stroke-dasharray="3 4" opacity="0.55"/>
+
+            <path d="M 500 185 Q 600 110 680 100" fill="none" stroke="#6366f1" stroke-width="1.4" stroke-dasharray="3 4" opacity="0.45"/>
+            <path d="M 500 205 Q 600 165 680 163" fill="none" stroke="#6366f1" stroke-width="1.4" stroke-dasharray="3 4" opacity="0.45"/>
+            <path d="M 500 225 Q 600 215 680 225" fill="none" stroke="#6366f1" stroke-width="1.4" stroke-dasharray="3 4" opacity="0.45"/>
+            <path d="M 500 245 Q 600 275 680 287" fill="none" stroke="#6366f1" stroke-width="1.4" stroke-dasharray="3 4" opacity="0.45"/>
+
+            <!-- Moving ping dots -->
+            <circle r="4" fill="#22c55e">
+              <animateMotion dur="1.7s" repeatCount="indefinite" path="M 155 100 Q 280 120 360 195"/>
+            </circle>
+            <circle r="3.5" fill="#22c55e">
+              <animateMotion dur="2.0s" repeatCount="indefinite" path="M 155 185 Q 280 190 360 205"/>
+            </circle>
+            <circle r="3.5" fill="#22c55e">
+              <animateMotion dur="1.5s" repeatCount="indefinite" path="M 155 270 Q 280 250 360 225"/>
+            </circle>
+
+            <!-- Moving alert dots -->
+            <circle r="3" fill="#6366f1">
+              <animateMotion dur="2.3s" repeatCount="indefinite" path="M 500 185 Q 600 110 680 100"/>
+            </circle>
+            <circle r="3" fill="#6366f1">
+              <animateMotion dur="1.8s" repeatCount="indefinite" path="M 500 205 Q 600 165 680 163"/>
+            </circle>
+            <circle r="3" fill="#6366f1">
+              <animateMotion dur="2.6s" repeatCount="indefinite" path="M 500 225 Q 600 215 680 225"/>
+            </circle>
+            <circle r="3" fill="#6366f1">
+              <animateMotion dur="2.1s" repeatCount="indefinite" path="M 500 245 Q 600 275 680 287"/>
+            </circle>
+          </svg>
+        </div>
+
+        <!-- Playable Controls -->
+        <div class="mt-8 pt-6 border-t border-white/10">
+          <div class="flex items-center justify-between mb-3 px-1">
+            <div>
+              <div class="text-sm font-semibold text-white">Play with the diagram</div>
+              <div class="text-xs text-white/50">Click the buttons below to see how Driftcheck reacts in real time</div>
+            </div>
+          </div>
+
+          <div class="flex gap-x-3">
+            <!-- Button 1: Missed Ping -->
+            <button onclick="simulateMissedPing()"
+                    class="play-btn flex-1 flex items-center justify-center gap-x-2.5 px-5 h-12 rounded-2xl play-btn-primary text-sm font-medium hover:border-white/30 active:scale-[0.985]">
+              <i class="fa-solid fa-exclamation-triangle text-amber-400"></i>
+              <span>Simulate missed ping</span>
+            </button>
+
+            <!-- Button 2: Result Drift -->
+            <button onclick="simulateDriftEvent()"
+                    class="play-btn flex-1 flex items-center justify-center gap-x-2.5 px-5 h-12 rounded-2xl play-btn-danger text-sm font-medium active:scale-[0.985]">
+              <i class="fa-solid fa-chart-line"></i>
+              <span>Simulate result drift</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="max-w-xl mx-auto text-center mt-8">
+      <p class="text-white/60 text-[15px]">
+        Your jobs send tiny pings when they run. Driftcheck watches the schedule and the results. 
+        The moment something drifts, you hear about it — before your customers do.
+      </p>
+    </div>
+
+  </div>
+
+  <script>
+    function showTemporaryLabel(jobId, text, colorClass) {
+      const svg = document.getElementById('flow-svg');
+      const group = document.getElementById(jobId);
+      if (!group) return;
+
+      const rect = group.querySelector('rect');
+      const bbox = rect.getBBox();
+
+      const label = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      label.setAttribute("x", bbox.x + bbox.width / 2);
+      label.setAttribute("y", bbox.y - 14);
+      label.setAttribute("text-anchor", "middle");
+      label.setAttribute("class", `diagram-label ${colorClass}`);
+      label.setAttribute("fill", colorClass.includes("red") ? "#ef4444" : "#f59e0b");
+      label.textContent = text;
+
+      svg.appendChild(label);
+
+      setTimeout(() => {
+        label.style.transition = "opacity 0.3s ease";
+        label.style.opacity = "0";
+        setTimeout(() => label.parentNode.removeChild(label), 300);
+      }, 1800);
+    }
+
+    function simulateMissedPing() {
+      const svg = document.getElementById('flow-svg');
+      const path = document.getElementById('path-billing');
+      const group = document.getElementById('job-billing');
+      const rect = group.querySelector('rect');
+
+      const originalStroke = rect.getAttribute('stroke');
+      const originalWidth = rect.getAttribute('stroke-width');
+
+      rect.setAttribute('stroke', '#f59e0b');
+      rect.setAttribute('stroke-width', '3');
+
+      if (path) {
+        const pStroke = path.getAttribute('stroke');
+        path.setAttribute('stroke', '#f59e0b');
+        path.setAttribute('stroke-width', '3');
+
+        setTimeout(() => {
+          path.setAttribute('stroke', pStroke);
+          path.setAttribute('stroke-width', '1.6');
+        }, 2200);
+      }
+
+      showTemporaryLabel('job-billing', 'MISSED', 'text-amber-400');
+
+      // Pulse one notification on the right
+      setTimeout(() => {
+        const paths = svg.querySelectorAll('path');
+        if (paths[4]) {
+          const orig = paths[4].getAttribute('stroke');
+          paths[4].setAttribute('stroke', '#f59e0b');
+          setTimeout(() => paths[4].setAttribute('stroke', orig), 1400);
+        }
+      }, 300);
+
+      setTimeout(() => {
+        rect.setAttribute('stroke', originalStroke);
+        rect.setAttribute('stroke-width', originalWidth);
+      }, 2400);
+    }
+
+    function simulateDriftEvent() {
+      const group = document.getElementById('job-backup');
+      const rect = group.querySelector('rect');
+      const path = document.getElementById('path-backup');
+
+      const originalStroke = rect.getAttribute('stroke');
+      const originalWidth = rect.getAttribute('stroke-width');
+
+      rect.setAttribute('stroke', '#ef4444');
+      rect.setAttribute('stroke-width', '3.5');
+
+      if (path) {
+        const pStroke = path.getAttribute('stroke');
+        path.setAttribute('stroke', '#ef4444');
+        path.setAttribute('stroke-width', '3');
+
+        setTimeout(() => {
+          path.setAttribute('stroke', pStroke);
+          path.setAttribute('stroke-width', '1.6');
+        }, 2600);
+      }
+
+      showTemporaryLabel('job-backup', 'DRIFT', 'text-red-400');
+
+      setTimeout(() => {
+        rect.setAttribute('stroke', originalStroke);
+        rect.setAttribute('stroke-width', originalWidth);
+      }, 2800);
+    }
+  </script>
+</body>
+</html>

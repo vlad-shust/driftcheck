@@ -21,6 +21,11 @@ import { env } from "@/lib/env";
 import { BRAND_URL } from "@/lib/brand";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
 import { getAuditRunOwnerEmail, loadContext } from "@/lib/recon/db-adapters";
+import {
+  fulfillRerun,
+  defaultFulfillRerunDeps,
+} from "@/lib/billing/rerun-fulfillment";
+import { isAlwaysFreeEmail } from "@/lib/billing/free-emails";
 import { AuditRunId } from "@/lib/types/brand";
 
 // RFC 5321 caps email address at 254 octets. Anything longer is malformed
@@ -191,6 +196,38 @@ export async function createRerunCheckoutAction(
       ? ownerEmail.toLowerCase()
       : null;
 
+  // Internal always-free allowlist: skip Stripe Checkout and fulfill the re-run
+  // directly. Keyed on the TRUSTED owner email (from the DB) — and the fresh PDF
+  // is mailed to that same address, so this can't route a paid report elsewhere.
+  // A random per-click seed lets the owner re-run the same audit repeatedly.
+  if (isAlwaysFreeEmail(email)) {
+    let freeRunId: string;
+    try {
+      const result = await fulfillRerun(
+        {
+          sessionId: `free-${crypto.randomUUID()}`,
+          originatingAuditRunId: AuditRunId(auditRunId),
+          collectedEmail: email,
+        },
+        defaultFulfillRerunDeps(),
+      );
+      freeRunId = result.newRunId;
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(
+        "[rerun] free fulfillment failed",
+        loggerSafe({
+          auditRunId,
+          message: scrubString(
+            err instanceof Error ? err.message : String(err),
+          ),
+        }),
+      );
+      redirect(`/audits/${auditRunId}?rerun_error=checkout_failed`);
+    }
+    redirect(`/audits/${freeRunId}`);
+  }
+
   const origin = await getOrigin();
   const priceId = env.STRIPE_PRICE_ID_RERUN;
   if (!priceId) {
@@ -207,10 +244,25 @@ export async function createRerunCheckoutAction(
     });
     url = result.url;
   } catch (err) {
+    // A missing/invalid price (resource_missing / invalid request) is a CONFIG
+    // problem, not a transient outage — route to "billing isn't configured"
+    // rather than "try again" (which would loop forever). Preserve the Stripe
+    // error code/type (non-sensitive) so the cause isn't scrubbed away to {}.
+    const code = (err as { code?: unknown }).code;
+    const type = (err as { type?: unknown }).type;
     // eslint-disable-next-line no-console
-    console.error("[rerun] checkout session creation failed", {
-      message: scrubString(err instanceof Error ? err.message : String(err)),
-    });
+    console.error(
+      "[rerun] checkout session creation failed",
+      loggerSafe({
+        auditRunId,
+        code: typeof code === "string" ? code : null,
+        type: typeof type === "string" ? type : null,
+        message: scrubString(err instanceof Error ? err.message : String(err)),
+      }),
+    );
+    if (code === "resource_missing" || type === "StripeInvalidRequestError") {
+      redirect(`/audits/${auditRunId}?rerun_error=billing_unconfigured`);
+    }
     redirect(`/audits/${auditRunId}?rerun_error=checkout_failed`);
   }
 

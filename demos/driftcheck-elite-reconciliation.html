@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+
+    body {
+      font-family: 'Inter', system_ui, -apple-system, sans-serif;
+      background: #0A0A0B;
+      color: #E5E0D7;
+    }
+
+    .elite-surface {
+      background: #111113;
+      border: 1px solid #222225;
+    }
+
+    .mono {
+      font-family: ui-monospace, Menlo, Consolas, "SF Mono", monospace;
+      font-feature-settings: "tnum" 1, "zero" 1;
+    }
+
+    .section-title {
+      font-family: 'Space Grotesk', 'Inter', system_ui, sans-serif;
+      font-feature-settings: "ss02";
+      letter-spacing: -0.03em;
+    }
+
+    .ledger-cell {
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .healthy-line {
+      stroke: #2F6B3A;
+      stroke-opacity: 0.35;
+      transition: stroke 0.6s ease, stroke-opacity 0.6s ease;
+    }
+
+    .drift-filament {
+      stroke: #D87878;
+      stroke-dasharray: 2.5 3;
+    }
+
+    .impact-number {
+      font-variant-numeric: tabular-nums;
+      transition: color 0.2s ease;
+    }
+
+    .subtle-breathing {
+      animation: breathing 3.2s ease-in-out infinite;
+    }
+
+    @keyframes breathing {
+      0%, 100% { opacity: 0.28; }
+      50% { opacity: 0.52; }
+    }
+
+    .travel-dot {
+      animation: travel 2.1s linear infinite;
+    }
+
+    .cinematic {
+      filter: drop-shadow(0 20px 45px rgb(0 0 0 / 0.55));
+    }
+  </style>
+</head>
+<body class="bg-[#0A0A0B] text-[#E5E0D7] overflow-hidden">
+  <div class="min-h-screen flex items-center justify-center p-8">
+    <div class="w-full max-w-[1080px]">
+      
+      <!-- Pure diagram only -->
+      <div class="elite-surface rounded-2xl p-9 border border-[#222225]">
+        <svg id="recon" width="1000" height="560" viewBox="0 0 1000 560" class="cinematic mx-auto">
+          <defs>
+            <!-- Refined dark grid -->
+            <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse">
+              <path d="M 22 0 L 0 0 0 22" fill="none" stroke="#1A1A1D" stroke-width="1"/>
+            </pattern>
+
+            <!-- Elegant gradient for healthy connections -->
+            <linearGradient id="healthyGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#2F6B3A" stop-opacity="0.3"/>
+              <stop offset="100%" stop-color="#2F6B3A" stop-opacity="0.12"/>
+            </linearGradient>
+
+            <!-- Red drift gradient -->
+            <linearGradient id="driftGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#D87878" stop-opacity="0.95"/>
+              <stop offset="100%" stop-color="#D87878" stop-opacity="0.65"/>
+            </linearGradient>
+
+            <!-- Subtle inner glow for counter -->
+            <filter id="softGlow" x="-50%" y="-50%" width="200%" height="200%">
+              <feGaussianBlur in="SourceGraphic" stdDeviation="1.5" result="blur"/>
+              <feMerge>
+                <feMergeNode in="blur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+
+          <!-- Background -->
+          <rect width="1000" height="560" fill="url(#grid)" opacity="0.6"/>
+
+          <!-- === HEADERS === -->
+          <!-- Stripe -->
+          <g>
+            <rect x="48" y="32" width="380" height="52" rx="3" fill="#161618" stroke="#29292E"/>
+            <text x="68" y="58" fill="#8B86E0" font-size="12" font-weight="600">STRIPE</text>
+            <text x="68" y="75" fill="#6B6760" font-size="10">source of truth for revenue</text>
+          </g>
+
+          <!-- Reconciler -->
+          <g>
+            <rect x="456" y="32" width="88" height="52" rx="3" fill="#3D3D85"/>
+            <text x="500" y="58" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">DRIFTCHECK</text>
+            <text x="500" y="74" fill="#C5C2E0" font-size="9" text-anchor="middle">RECONCILING</text>
+          </g>
+
+          <!-- App DB -->
+          <g>
+            <rect x="572" y="32" width="380" height="52" rx="3" fill="#161618" stroke="#29292E"/>
+            <text x="592" y="58" fill="#E5E0D7" font-size="12" font-weight="600">YOUR APP</text>
+            <text x="592" y="75" fill="#6B6760" font-size="10">what your system believes</text>
+          </g>
+
+          <!-- === LEDGER ROWS === -->
+
+          <!-- Row A: Perfect (always healthy) -->
+          <g id="row-a">
+            <rect x="48" y="102" width="380" height="48" rx="2" fill="#0F0F11" stroke="#222225"/>
+            <text x="62" y="126" fill="#E5E0D7" font-size="11" font-weight="500" class="mono">cus_1a2b · pro</text>
+            <text x="62" y="141" fill="#5F5B55" font-size="10" class="mono">$89/mo · paid 14d ago</text>
+
+            <rect x="572" y="102" width="380" height="48" rx="2" fill="#0F0F11" stroke="#222225"/>
+            <text x="586" y="126" fill="#E5E0D7" font-size="11" font-weight="500" class="mono">cus_1a2b · pro</text>
+            <text x="586" y="141" fill="#5F5B55" font-size="10" class="mono">active · period 2026-03-28</text>
+
+            <!-- Healthy connection -->
+            <path id="line-a" d="M 430 126 Q 470 126 570 126" fill="none" stroke="#2F6B3A" stroke-width="1.6" opacity="0.32"/>
+            <circle id="dot-a" cx="500" cy="126" r="3" fill="#2F6B3A" opacity="0.45"/>
+          </g>
+
+          <!-- Row B: D1 Silent failure (major) -->
+          <g id="row-b">
+            <rect x="48" y="158" width="380" height="48" rx="2" fill="#0F0F11" stroke="#222225"/>
+            <text x="62" y="182" fill="#E5E0D7" font-size="11" font-weight="500" class="mono">cus_4f7k · starter</text>
+            <text x="62" y="197" fill="#5F5B55" font-size="10" class="mono">$29/mo · invoice.paid 2025-11-03</text>
+
+            <rect x="572" y="158" width="380" height="48" rx="2" fill="#0F0F11" stroke="#222225"/>
+            <text x="586" y="182" fill="#E5E0D7" font-size="11" font-weight="500" class="mono">cus_4f7k · starter</text>
+            <text id="row-b-right" x="586" y="197" fill="#5F5B55" font-size="10" class="mono">last sync 2025-08-12</text>
+
+            <path id="line-b" d="M 430 182 Q 470 182 570 182" fill="none" stroke="#2F6B3A" stroke-width="1.6" opacity="0.32"/>
+            <circle id="dot-b" cx="500" cy="182" r="3" fill="#2F6B3A" opacity="0.45"/>
+          </g>
+
+          <!-- Row C: D5 Ghost -->
+          <g id="row-c">
+            <rect x="48" y="214" width="380" height="48" rx="2" fill="#0F0F11" stroke="#222225"/>
+            <text x="62" y="238" fill="#E5E0D7" font-size="11" font-weight="500" class="mono">cus_9xK3 · pro</text>
+            <text x="62" y="253" fill="#5F5B55" font-size="10" class="mono">$89/mo · charge 2026-01-28</text>
+
+            <!-- Ghost on right: empty dashed -->
+            <rect x="572" y="214" width="380" height="48" rx="2" fill="#0C0C0E" stroke="#222225" stroke-dasharray="2 2"/>
+            <text x="586" y="245" fill="#4A4742" font-size="10" class="mono">— no record —</text>
+
+            <path id="line-c" d="M 430 238 Q 470 238 570 238" fill="none" stroke="#2F6B3A" stroke-width="1.6" opacity="0.22"/>
+            <circle id="dot-c" cx="500" cy="238" r="3" fill="#2F6B3A" opacity="0.35"/>
+          </g>
+
+          <!-- Row D: D3 State mismatch -->
+          <g id="row-d">
+            <rect x="48" y="270" width="380" height="48" rx="2" fill="#0F0F11" stroke="#222225"/>
+            <text x="62" y="294" fill="#E5E0D7" font-size="11" font-weight="500" class="mono">cus_7pQ2 · enterprise</text>
+            <text x="62" y="309" fill="#5F5B55" font-size="10" class="mono">$299/mo · active</text>
+
+            <rect x="572" y="270" width="380" height="48" rx="2" fill="#0F0F11" stroke="#222225"/>
+            <text x="586" y="294" fill="#E5E0D7" font-size="11" font-weight="500" class="mono">cus_7pQ2 · enterprise</text>
+            <text id="row-d-right" x="586" y="309" fill="#5F5B55" font-size="10" class="mono">status: canceled</text>
+
+            <path id="line-d" d="M 430 294 Q 470 294 570 294" fill="none" stroke="#2F6B3A" stroke-width="1.6" opacity="0.32"/>
+            <circle id="dot-d" cx="500" cy="294" r="3" fill="#2F6B3A" opacity="0.45"/>
+          </g>
+
+          <!-- Row E: D7 Trial drift -->
+          <g id="row-e">
+            <rect x="48" y="326" width="380" height="48" rx="2" fill="#0F0F11" stroke="#222225"/>
+            <text x="62" y="350" fill="#E5E0D7" font-size="11" font-weight="500" class="mono">cus_2hM8 · starter</text>
+            <text x="62" y="365" fill="#5F5B55" font-size="10" class="mono">trial ended 2026-02-28</text>
+
+            <rect x="572" y="326" width="380" height="48" rx="2" fill="#0F0F11" stroke="#222225"/>
+            <text x="586" y="350" fill="#E5E0D7" font-size="11" font-weight="500" class="mono">cus_2hM8 · starter</text>
+            <text id="row-e-right" x="586" y="365" fill="#5F5B55" font-size="10" class="mono">still trialing</text>
+
+            <path id="line-e" d="M 430 350 Q 470 350 570 350" fill="none" stroke="#2F6B3A" stroke-width="1.6" opacity="0.32"/>
+            <circle id="dot-e" cx="500" cy="350" r="3" fill="#2F6B3A" opacity="0.45"/>
+          </g>
+
+          <!-- === CENTRAL IMPACT LEDGER (the star) === -->
+          <g>
+            <rect x="265" y="392" width="470" height="96" rx="4" fill="#0C0C0E" stroke="#29292E"/>
+            
+            <text x="500" y="420" fill="#6B6760" font-size="10" text-anchor="middle" letter-spacing="0.1em">DIRECTIONAL LEAKAGE — 90 DAYS</text>
+            
+            <!-- The big elegant number -->
+            <text id="impact" x="500" y="463" fill="#D87878" font-size="46" font-weight="600" text-anchor="middle" class="mono impact-number" filter="url(#softGlow)">$0</text>
+            
+            <text x="500" y="485" fill="#5F5B55" font-size="11" text-anchor="middle" class="mono">/ month across 4 findings</text>
+          </g>
+
+        </svg>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    const svg = document.getElementById('recon');
+    let currentImpact = 0;
+    let animationPhase = 0;
+    let raf = null;
+    let isRunning = true;
+
+    // Elegant count-up
+    function animateImpact(target, duration = 1400) {
+      const start = currentImpact;
+      const diff = target - start;
+      const startTime = performance.now();
+
+      function step(now) {
+        const t = Math.min((now - startTime) / duration, 1);
+        // Refined ease (cubic + slight overshoot feel at end)
+        const eased = t < 0.5 
+          ? 4 * t * t * t 
+          : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+        const val = Math.round(start + diff * eased);
+        document.getElementById('impact').textContent = '$' + val.toLocaleString();
+
+        if (t < 1) {
+          requestAnimationFrame(step);
+        } else {
+          currentImpact = target;
+          document.getElementById('impact').textContent = '$' + target.toLocaleString();
+        }
+      }
+      requestAnimationFrame(step);
+    }
+
+    function createFilament(x1, y, x2, delay = 0) {
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", `M ${x1} ${y} Q ${x1 + 42} ${y} ${x2 - 42} ${y}`);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "#D87878");
+      path.setAttribute("stroke-width", "1.85");
+      path.setAttribute("stroke-dasharray", "2.2 3.1");
+      path.setAttribute("opacity", "0.9");
+      path.style.strokeDashoffset = "58";
+      path.style.transition = "none";
+
+      svg.appendChild(path);
+
+      // Draw animation
+      setTimeout(() => {
+        path.style.transition = "stroke-dashoffset 2.1s cubic-bezier(0.22, 0.9, 0.25, 1)";
+        path.style.strokeDashoffset = "0";
+      }, delay);
+
+      // Add a slow traveling leak signal dot after draw
+      setTimeout(() => {
+        const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("r", "2.6");
+        dot.setAttribute("fill", "#D87878");
+        dot.setAttribute("opacity", "0.85");
+
+        const animateDot = document.createElementNS("http://www.w3.org/2000/svg", "animateMotion");
+        animateDot.setAttribute("dur", "2.8s");
+        animateDot.setAttribute("repeatCount", "1");
+        animateDot.setAttribute("path", `M ${x1} ${y} Q ${x1 + 42} ${y} ${x2 - 42} ${y}`);
+
+        dot.appendChild(animateDot);
+        svg.appendChild(dot);
+
+        // Remove dot after travel
+        setTimeout(() => {
+          if (dot.parentNode) dot.parentNode.removeChild(dot);
+        }, 3100);
+      }, delay + 1850);
+
+      return path;
+    }
+
+    function breakHealthyLine(lineId, dotId) {
+      const line = document.getElementById(lineId);
+      const dot = document.getElementById(dotId);
+      if (line) {
+        line.setAttribute("stroke", "#D87878");
+        line.setAttribute("opacity", "0.55");
+      }
+      if (dot) {
+        dot.setAttribute("fill", "#D87878");
+        dot.setAttribute("opacity", "0.75");
+      }
+    }
+
+    function updateRightText(id, newText, color = "#D87878") {
+      const el = document.getElementById(id);
+      if (el) {
+        el.textContent = newText;
+        el.setAttribute("fill", color);
+      }
+    }
+
+    // Main cinematic loop
+    function runCinematicCycle() {
+      if (!isRunning) return;
+
+      // Reset state at start of cycle
+      resetVisualState();
+
+      // Phase timing (long, luxurious, confident)
+      const timeline = [
+        { t: 1200,  action: () => startBreathing() },
+        { t: 3200,  action: () => triggerD1() },
+        { t: 6800,  action: () => triggerD5() },
+        { t: 10400, action: () => triggerD3() },
+        { t: 13900, action: () => triggerD7() },
+        { t: 17500, action: () => holdFinalState() },
+        { t: 24800, action: () => runCinematicCycle() } // loop
+      ];
+
+      timeline.forEach(step => {
+        setTimeout(() => {
+          if (isRunning) step.action();
+        }, step.t);
+      });
+    }
+
+    let healthyDotTimers = [];
+
+    function startBreathing() {
+      // Subtle life on the healthy lines + faint traveling data dots
+      ['line-a', 'line-b', 'line-d', 'line-e'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('subtle-breathing');
+      });
+
+      // Elegant periodic "normal signal" dots on healthy connections
+      const healthyLines = [
+        { lineId: 'line-a', y: 126 },
+        { lineId: 'line-b', y: 182 },
+        { lineId: 'line-d', y: 294 },
+        { lineId: 'line-e', y: 350 },
+      ];
+
+      healthyLines.forEach((cfg, idx) => {
+        const timer = setInterval(() => {
+          const line = document.getElementById(cfg.lineId);
+          if (!line || line.getAttribute('stroke') !== '#2F6B3A') return; // line already broken
+
+          const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          dot.setAttribute("r", "1.8");
+          dot.setAttribute("fill", "#2F6B3A");
+          dot.setAttribute("opacity", "0.55");
+
+          const anim = document.createElementNS("http://www.w3.org/2000/svg", "animateMotion");
+          anim.setAttribute("dur", "2.6s");
+          anim.setAttribute("repeatCount", "1");
+          anim.setAttribute("path", `M 430 ${cfg.y} Q 470 ${cfg.y} 570 ${cfg.y}`);
+
+          dot.appendChild(anim);
+          svg.appendChild(dot);
+
+          setTimeout(() => {
+            if (dot.parentNode) dot.parentNode.removeChild(dot);
+          }, 2800);
+        }, 1850 + (idx * 380));
+
+        healthyDotTimers.push(timer);
+      });
+    }
+
+    function triggerD1() {
+      // Major silent webhook failure — biggest single impact
+      breakHealthyLine('line-b', 'dot-b');
+      updateRightText('row-b-right', 'no matching invoice.paid');
+
+      createFilament(430, 182, 570, 80);
+
+      // $29 × 4 months = $116
+      setTimeout(() => {
+        animateImpact(currentImpact + 116, 1350);
+      }, 420);
+    }
+
+    function triggerD5() {
+      // Ghost customer
+      const dot = document.getElementById('dot-c');
+      if (dot) {
+        dot.setAttribute("fill", "#D87878");
+        dot.setAttribute("opacity", "0.7");
+      }
+
+      createFilament(430, 238, 570, 60);
+
+      // $89
+      setTimeout(() => {
+        animateImpact(currentImpact + 89, 1100);
+      }, 380);
+    }
+
+    function triggerD3() {
+      // High value state inversion
+      breakHealthyLine('line-d', 'dot-d');
+      updateRightText('row-d-right', 'status: canceled (still paying)');
+
+      createFilament(430, 294, 570, 90);
+
+      // $299
+      setTimeout(() => {
+        animateImpact(currentImpact + 299, 1500);
+      }, 520);
+    }
+
+    function triggerD7() {
+      breakHealthyLine('line-e', 'dot-e');
+      updateRightText('row-e-right', 'still trialing (ended 9d ago)');
+
+      createFilament(430, 350, 570, 70);
+
+      // $29
+      setTimeout(() => {
+        animateImpact(currentImpact + 29, 980);
+      }, 310);
+    }
+
+    function holdFinalState() {
+      // Let the final composition breathe for a moment
+      // Subtle pulse on the impact number
+      const impactEl = document.getElementById('impact');
+      impactEl.style.transition = 'transform 1.8s cubic-bezier(0.4,0,0.2,1)';
+      impactEl.style.transform = 'scale(1.015)';
+
+      setTimeout(() => {
+        if (impactEl) impactEl.style.transform = 'scale(1)';
+      }, 2100);
+    }
+
+    function resetVisualState() {
+      // Stop healthy traveling dot timers
+      healthyDotTimers.forEach(t => clearInterval(t));
+      healthyDotTimers = [];
+
+      // Remove any previous filaments
+      svg.querySelectorAll('path[stroke="#D87878"]').forEach(p => p.parentNode.removeChild(p));
+      svg.querySelectorAll('circle[fill="#D87878"]').forEach(c => {
+        if (c.getAttribute('r') === '2.6') c.parentNode.removeChild(c);
+      });
+
+      // Restore healthy connections
+      const healthy = [
+        { line: 'line-a', dot: 'dot-a' },
+        { line: 'line-b', dot: 'dot-b' },
+        { line: 'line-c', dot: 'dot-c' },
+        { line: 'line-d', dot: 'dot-d' },
+        { line: 'line-e', dot: 'dot-e' },
+      ];
+
+      healthy.forEach(h => {
+        const line = document.getElementById(h.line);
+        const dot = document.getElementById(h.dot);
+        if (line) {
+          line.setAttribute("stroke", "#2F6B3A");
+          line.setAttribute("opacity", h.line === 'line-c' ? "0.22" : "0.32");
+          line.classList.remove('subtle-breathing');
+        }
+        if (dot) {
+          dot.setAttribute("fill", "#2F6B3A");
+          dot.setAttribute("opacity", h.line === 'line-c' ? "0.35" : "0.45");
+        }
+      });
+
+      // Remove any stray healthy dots from previous cycle
+      svg.querySelectorAll('circle[fill="#2F6B3A"][r="1.8"]').forEach(c => {
+        if (c.parentNode) c.parentNode.removeChild(c);
+      });
+
+      // Restore right column text
+      const texts = [
+        { id: 'row-b-right', text: 'last sync 2025-08-12' },
+        { id: 'row-d-right', text: 'status: canceled' },
+        { id: 'row-e-right', text: 'still trialing' },
+      ];
+      texts.forEach(t => {
+        const el = document.getElementById(t.id);
+        if (el) {
+          el.textContent = t.text;
+          el.setAttribute("fill", "#5F5B55");
+        }
+      });
+
+      // Reset impact
+      currentImpact = 0;
+      document.getElementById('impact').textContent = '$0';
+      document.getElementById('impact').style.transform = 'scale(1)';
+    }
+
+    // Keyboard escape hatch
+    document.addEventListener('keydown', (e) => {
+      if (e.key.toLowerCase() === 'r') {
+        if (raf) cancelAnimationFrame(raf);
+        isRunning = true;
+        runCinematicCycle();
+      }
+      if (e.key === ' ') {
+        e.preventDefault();
+        isRunning = !isRunning;
+        if (isRunning) runCinematicCycle();
+      }
+    });
+
+    // Boot the cinematic experience
+    window.onload = () => {
+      // Start with a perfectly clean state then launch the loop
+      resetVisualState();
+      
+      // Gentle initial delay so the page settles
+      setTimeout(() => {
+        runCinematicCycle();
+      }, 650);
+
+      // Subtle instruction in console only
+      console.log('%c[Driftcheck] Elite reconciliation. Press R to restart, SPACE to pause.', 'color:#444');
+    };
+  </script>
+</body>
+</html>

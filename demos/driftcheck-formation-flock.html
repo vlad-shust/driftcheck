@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck • Formation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+    
+    body { font-family: 'Inter', system_ui, sans-serif; }
+    .font-display { font-family: 'Space Grotesk', 'Inter', sans-serif; font-feature-settings: "ss02"; }
+    .elite-surface { background: #0F0F11; border: 1px solid #222225; }
+    .section-title { font-feature-settings: "ss02"; letter-spacing: -0.03em; }
+    
+    .job-dot {
+      transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), 
+                  fill 0.4s ease,
+                  filter 0.4s ease;
+    }
+    
+    .drifting {
+      animation: drift-away 2.8s ease-in-out forwards;
+    }
+    
+    @keyframes drift-away {
+      0% { transform: translate(0, 0); }
+      100% { transform: translate(55px, -38px); }
+    }
+  </style>
+</head>
+<body class="bg-[#0A0A0B] text-white">
+  
+  <nav class="border-b border-white/10">
+    <div class="max-w-6xl mx-auto px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-x-2.5">
+        <div class="flex items-center gap-x-2">
+          <div class="w-8 h-8 bg-white rounded-2xl flex items-center justify-center">
+            <span class="text-[#0A0A0B] font-semibold text-xl tracking-tighter">D</span>
+          </div>
+          <span class="font-semibold text-2xl tracking-tight">Driftcheck</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-x-8 text-sm">
+        <a href="#" class="text-white/70 hover:text-white">Product</a>
+        <a href="#" class="text-white/70 hover:text-white">Pricing</a>
+        <button class="px-4 py-1.5 text-sm font-medium rounded-2xl border border-white/20 hover:bg-white/5">Sign in</button>
+        <button class="px-4 py-1.5 bg-white text-black rounded-2xl text-sm font-semibold">Get started free</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-6xl mx-auto px-8 pt-14 pb-20">
+    
+    <div class="max-w-xl">
+      <h1 class="text-6xl font-semibold tracking-tighter section-title leading-none">
+        Your jobs move together.<br>
+        One starts to drift.
+      </h1>
+      <p class="text-xl text-white/60 mt-5">
+        We notice when something breaks formation — before it becomes a problem.
+      </p>
+    </div>
+
+    <div class="mt-10">
+      <div class="elite-surface rounded-3xl p-9 border border-white/10">
+        
+        <div class="flex justify-center">
+          <svg id="flock-svg" width="820" height="420" viewBox="0 0 820 420">
+            <!-- Background -->
+            <rect width="820" height="420" fill="#0F0F11"/>
+            
+            <!-- Subtle grid for depth -->
+            <g opacity="0.15">
+              <path d="M0 80 L820 80" stroke="#333"/>
+              <path d="M0 160 L820 160" stroke="#333"/>
+              <path d="M0 240 L820 240" stroke="#333"/>
+              <path d="M0 320 L820 320" stroke="#333"/>
+            </g>
+
+            <!-- Central Driftcheck observer -->
+            <g>
+              <circle cx="410" cy="210" r="28" fill="#161618" stroke="#6366f1" stroke-width="2.5"/>
+              <circle cx="410" cy="210" r="14" fill="#6366f1" opacity="0.2"/>
+              <text x="410" y="215" text-anchor="middle" fill="#a5b4fc" font-size="10" font-weight="600">DRIFTCHECK</text>
+            </g>
+
+            <!-- Formation of job dots (small abstract shapes) -->
+            <!-- Healthy formation - slightly curved V shape for organic feel -->
+            <g id="jobs">
+              <!-- Row 1 -->
+              <circle id="job1" cx="260" cy="165" r="9" fill="#6366f1"/>
+              <circle id="job2" cx="310" cy="155" r="9" fill="#6366f1"/>
+              <circle id="job3" cx="360" cy="150" r="9" fill="#6366f1"/>
+              <circle id="job4" cx="410" cy="148" r="9" fill="#6366f1"/>
+              <circle id="job5" cx="460" cy="150" r="9" fill="#6366f1"/>
+              <circle id="job6" cx="510" cy="155" r="9" fill="#6366f1"/>
+              <circle id="job7" cx="560" cy="165" r="9" fill="#6366f1"/>
+              
+              <!-- Row 2 (slightly lower) -->
+              <circle id="job8" cx="285" cy="210" r="8" fill="#6366f1"/>
+              <circle id="job9" cx="335" cy="205" r="8" fill="#6366f1"/>
+              <circle id="job10" cx="385" cy="202" r="8" fill="#6366f1"/>
+              <circle id="job11" cx="435" cy="202" r="8" fill="#6366f1"/>
+              <circle id="job12" cx="485" cy="205" r="8" fill="#6366f1"/>
+              <circle id="job13" cx="535" cy="210" r="8" fill="#6366f1"/>
+            </g>
+
+            <!-- Notification elements on the right -->
+            <g>
+              <rect x="680" y="130" width="78" height="38" rx="9" fill="#161618" stroke="#333338"/>
+              <text x="719" y="154" text-anchor="middle" fill="#64748b" font-size="11">Slack</text>
+            </g>
+            <g>
+              <rect x="680" y="185" width="78" height="38" rx="9" fill="#161618" stroke="#333338"/>
+              <text x="719" y="209" text-anchor="middle" fill="#64748b" font-size="11">Telegram</text>
+            </g>
+            <g>
+              <rect x="680" y="240" width="78" height="38" rx="9" fill="#161618" stroke="#333338"/>
+              <text x="719" y="264" text-anchor="middle" fill="#64748b" font-size="11">Email</text>
+            </g>
+            <g>
+              <rect x="680" y="295" width="78" height="38" rx="9" fill="#161618" stroke="#333338"/>
+              <text x="719" y="319" text-anchor="middle" fill="#64748b" font-size="11">Discord</text>
+            </g>
+
+            <!-- Connection lines from center to notifications (subtle) -->
+            <path d="M 438 195 Q 560 155 680 148" fill="none" stroke="#6366f1" stroke-width="1.2" opacity="0.3"/>
+            <path d="M 438 205 Q 560 200 680 203" fill="none" stroke="#6366f1" stroke-width="1.2" opacity="0.3"/>
+            <path d="M 438 215 Q 560 240 680 258" fill="none" stroke="#6366f1" stroke-width="1.2" opacity="0.3"/>
+            <path d="M 438 225 Q 560 290 680 313" fill="none" stroke="#6366f1" stroke-width="1.2" opacity="0.3"/>
+          </svg>
+        </div>
+
+        <!-- Playable controls -->
+        <div class="mt-8 pt-6 border-t border-white/10">
+          <div class="text-center mb-4">
+            <div class="text-sm font-semibold">Try breaking formation</div>
+            <div class="text-xs text-white/50">Watch how Driftcheck reacts when one job drifts away</div>
+          </div>
+
+          <div class="flex justify-center gap-x-4">
+            <button onclick="letJobDrift()" 
+                    class="play-btn px-6 h-11 rounded-2xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-sm font-medium flex items-center gap-x-2.5 active:scale-[0.975]">
+              <span>Let one job drift off</span>
+            </button>
+            
+            <button onclick="bringItBack()" 
+                    class="play-btn px-6 h-11 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-sm font-medium flex items-center gap-x-2.5 active:scale-[0.975]">
+              <span>Bring it back in formation</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let driftingJobId = null;
+
+    function letJobDrift() {
+      const svg = document.getElementById('flock-svg');
+      const jobs = svg.querySelectorAll('#jobs circle');
+      
+      // Pick a job that isn't already drifting (prefer middle ones for visual drama)
+      const candidates = Array.from(jobs).filter(j => !j.classList.contains('drifting'));
+      if (candidates.length === 0) return;
+
+      const target = candidates[Math.floor(Math.random() * candidates.length)];
+      driftingJobId = target.id;
+
+      target.classList.add('drifting');
+      target.setAttribute('fill', '#f59e0b');
+
+      // Make the connection lines from center pulse in amber
+      const paths = svg.querySelectorAll('path');
+      paths.forEach(p => {
+        p.setAttribute('stroke', '#f59e0b');
+        p.setAttribute('opacity', '0.55');
+      });
+    }
+
+    function bringItBack() {
+      if (!driftingJobId) return;
+
+      const svg = document.getElementById('flock-svg');
+      const job = document.getElementById(driftingJobId);
+      
+      job.classList.remove('drifting');
+      job.setAttribute('fill', '#6366f1');
+
+      // Reset paths
+      const paths = svg.querySelectorAll('path');
+      paths.forEach(p => {
+        p.setAttribute('stroke', '#6366f1');
+        p.setAttribute('opacity', '0.3');
+      });
+
+      // Nice return animation (reset position if it was transformed)
+      job.style.transition = 'transform 0.6s cubic-bezier(0.4, 0, 0.2, 1)';
+      job.style.transform = '';
+
+      driftingJobId = null;
+    }
+
+    // Gentle idle breathing on all jobs
+    function addIdleAnimation() {
+      const svg = document.getElementById('flock-svg');
+      const jobs = svg.querySelectorAll('#jobs circle');
+
+      jobs.forEach((job, index) => {
+        setInterval(() => {
+          if (!job.classList.contains('drifting')) {
+            job.style.transition = 'transform 1.6s ease-in-out';
+            job.style.transform = `scale(${0.92 + Math.sin(Date.now() / 900 + index) * 0.08})`;
+            
+            setTimeout(() => {
+              if (!job.classList.contains('drifting')) {
+                job.style.transform = 'scale(1)';
+              }
+            }, 1600);
+          }
+        }, 2400 + (index * 120));
+      });
+    }
+
+    window.onload = () => {
+      addIdleAnimation();
+    };
+  </script>
+</body>
+</html>

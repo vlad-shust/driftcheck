@@ -7,7 +7,9 @@
 // return 500 (Stripe retries with exponential backoff up to 3 days).
 //
 // Set the endpoint in the Stripe Dashboard → Developers → Webhooks to
-// `https://driftcheck.io/api/billing/webhook` and subscribe to:
+// `https://www.driftcheck.io/api/billing/webhook` and subscribe to (use the
+// `www.` canonical host — the apex `driftcheck.io` 307-redirects to `www`
+// and Stripe does not follow redirects, so an apex endpoint fails delivery):
 //   - checkout.session.completed
 //   - customer.subscription.created
 //   - customer.subscription.updated

@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+
+    body {
+      font-family: 'Inter', system_ui, sans-serif;
+    }
+
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-feature-settings: "ss02";
+    }
+
+    .elite-surface {
+      background: #0F0F11;
+      border: 1px solid #222225;
+    }
+
+    .plant {
+      transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .plant.drifting {
+      filter: saturate(0.6) brightness(0.85);
+    }
+
+    .section-title {
+      font-feature-settings: "ss02";
+      letter-spacing: -0.03em;
+    }
+
+    .garden-bg {
+      background: radial-gradient(circle at 50% 40%, #14141a 0%, #0a0a0f 70%);
+    }
+  </style>
+</head>
+<body class="bg-[#0A0A0B] text-white">
+
+  <!-- Minimal Top Navigation -->
+  <nav class="border-b border-white/10">
+    <div class="max-w-6xl mx-auto px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-x-2.5">
+        <div class="flex items-center gap-x-2">
+          <div class="w-8 h-8 bg-white rounded-2xl flex items-center justify-center">
+            <span class="text-[#0A0A0B] font-semibold text-xl tracking-tighter">D</span>
+          </div>
+          <span class="font-semibold text-2xl tracking-tight">Driftcheck</span>
+        </div>
+      </div>
+      
+      <div class="flex items-center gap-x-8 text-sm">
+        <a href="#" class="text-white/70 hover:text-white transition-colors">Product</a>
+        <a href="#" class="text-white/70 hover:text-white transition-colors">Pricing</a>
+        <a href="#" class="text-white/70 hover:text-white transition-colors">Docs</a>
+        <button class="px-4 py-1.5 text-sm font-medium rounded-2xl border border-white/20 hover:bg-white/5 transition-colors">
+          Sign in
+        </button>
+        <button class="px-4 py-1.5 bg-white text-black rounded-2xl text-sm font-semibold hover:bg-white/90 transition-all">
+          Get started free
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-6xl mx-auto px-8 pt-14 pb-20">
+    
+    <!-- Headline -->
+    <div class="max-w-xl">
+      <div class="inline-flex items-center gap-x-2 px-4 py-1 rounded-full bg-white/5 text-xs font-medium mb-4">
+        <div class="w-2 h-2 bg-emerald-400 rounded-full"></div>
+        NOW IN BETA
+      </div>
+      
+      <h1 class="text-6xl font-semibold tracking-tighter section-title leading-none">
+        Your background work<br>grows in quiet rhythm.
+      </h1>
+      
+      <p class="text-xl text-white/60 mt-5">
+        We notice the moment one plant starts to drift.
+      </p>
+    </div>
+
+    <!-- The Garden Visual -->
+    <div class="mt-10">
+      <div class="elite-surface rounded-3xl p-10 border border-white/10">
+        
+        <div class="flex justify-center">
+          <svg id="garden-svg" width="820" height="460" viewBox="0 0 820 460" class="garden-bg rounded-3xl">
+            
+            <!-- Soft soil / ground -->
+            <rect x="0" y="380" width="820" height="80" fill="#14141a"/>
+            <ellipse cx="410" cy="395" rx="380" ry="25" fill="#1a1a22"/>
+
+            <!-- Three stylized plants (jobs) -->
+
+            <!-- Plant 1: Nightly Import -->
+            <g id="plant1" class="plant">
+              <!-- Stem -->
+              <path d="M 180 380 Q 175 320 185 260" fill="none" stroke="#4ade80" stroke-width="6" stroke-linecap="round"/>
+              <!-- Leaves -->
+              <ellipse cx="165" cy="310" rx="22" ry="9" fill="#4ade80" transform="rotate(-35 165 310)"/>
+              <ellipse cx="195" cy="290" rx="18" ry="8" fill="#4ade80" transform="rotate(30 195 290)"/>
+              <!-- Flower head -->
+              <circle cx="182" cy="245" r="18" fill="#a3e635"/>
+              <circle cx="182" cy="245" r="9" fill="#fef08c"/>
+            </g>
+
+            <!-- Plant 2: Billing Sync -->
+            <g id="plant2" class="plant">
+              <path d="M 340 380 Q 335 315 345 255" fill="none" stroke="#4ade80" stroke-width="6" stroke-linecap="round"/>
+              <ellipse cx="320" cy="305" rx="20" ry="8" fill="#4ade80" transform="rotate(-40 320 305)"/>
+              <ellipse cx="355" cy="280" rx="17" ry="7" fill="#4ade80" transform="rotate(35 355 280)"/>
+              <circle cx="340" cy="240" r="17" fill="#a3e635"/>
+              <circle cx="340" cy="240" r="8" fill="#fef08c"/>
+            </g>
+
+            <!-- Plant 3: Database Backup (the one that can drift) -->
+            <g id="plant3" class="plant">
+              <path id="plant3-stem" d="M 500 380 Q 495 320 505 260" fill="none" stroke="#4ade80" stroke-width="6" stroke-linecap="round"/>
+              <ellipse id="plant3-leaf1" cx="475" cy="310" rx="22" ry="9" fill="#4ade80" transform="rotate(-38 475 310)"/>
+              <ellipse id="plant3-leaf2" cx="515" cy="285" rx="18" ry="8" fill="#4ade80" transform="rotate(32 515 285)"/>
+              <circle id="plant3-flower" cx="500" cy="245" r="18" fill="#a3e635"/>
+              <circle id="plant3-center" cx="500" cy="245" r="9" fill="#fef08c"/>
+            </g>
+
+            <!-- Central gentle presence (Driftcheck as soft moonlight / gardener energy) -->
+            <g>
+              <circle cx="410" cy="140" r="32" fill="#6366f1" opacity="0.12"/>
+              <circle cx="410" cy="140" r="20" fill="#6366f1" opacity="0.25"/>
+              <text x="410" y="145" text-anchor="middle" fill="#a5b4fc" font-size="11" font-weight="600">DRIFTCHECK</text>
+            </g>
+
+            <!-- Soft notification "fireflies" on the right -->
+            <g>
+              <!-- Slack firefly -->
+              <circle cx="680" cy="120" r="6" fill="#6366f1" opacity="0.7"/>
+              <text x="680" y="155" text-anchor="middle" fill="#64748b" font-size="11">Slack</text>
+            </g>
+            <g>
+              <circle cx="720" cy="200" r="6" fill="#6366f1" opacity="0.7"/>
+              <text x="720" y="235" text-anchor="middle" fill="#64748b" font-size="11">Telegram</text>
+            </g>
+            <g>
+              <circle cx="680" cy="280" r="6" fill="#6366f1" opacity="0.7"/>
+              <text x="680" y="315" text-anchor="middle" fill="#64748b" font-size="11">Email</text>
+            </g>
+            <g>
+              <circle cx="720" cy="360" r="6" fill="#6366f1" opacity="0.7"/>
+              <text x="720" y="395" text-anchor="middle" fill="#64748b" font-size="11">Discord</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Playable Controls -->
+        <div class="mt-8 pt-6 border-t border-white/10">
+          <div class="text-center mb-4">
+            <div class="text-sm font-semibold tracking-tight">Try the garden</div>
+            <div class="text-xs text-white/50">Watch what happens when one job starts to drift</div>
+          </div>
+
+          <div class="flex justify-center gap-x-4">
+            <button onclick="letPlantDrift()" 
+                    class="play-btn px-6 h-11 rounded-2xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-sm font-medium flex items-center gap-x-2.5 active:scale-[0.975]">
+              <i class="fa-solid fa-seedling"></i>
+              <span>Let one plant drift</span>
+            </button>
+            
+            <button onclick="revivePlant()" 
+                    class="play-btn px-6 h-11 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-sm font-medium flex items-center gap-x-2.5 active:scale-[0.975]">
+              <i class="fa-solid fa-sun"></i>
+              <span>Help it recover</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let driftingPlant = null;
+
+    function letPlantDrift() {
+      if (driftingPlant) return;
+
+      const svg = document.getElementById('garden-svg');
+      const plant = document.getElementById('plant3');
+      const stem = document.getElementById('plant3-stem');
+      const flower = document.getElementById('plant3-flower');
+      const center = document.getElementById('plant3-center');
+      const leaf1 = document.getElementById('plant3-leaf1');
+      const leaf2 = document.getElementById('plant3-leaf2');
+
+      // Drift state
+      plant.classList.add('drifting');
+      stem.setAttribute('stroke', '#f59e0b');
+      flower.setAttribute('fill', '#854d0e');
+      center.setAttribute('fill', '#a16207');
+      leaf1.setAttribute('fill', '#854d0e');
+      leaf2.setAttribute('fill', '#854d0e');
+
+      // Gentle droop animation
+      stem.setAttribute('d', 'M 500 380 Q 510 330 530 275');
+      flower.setAttribute('cx', '525');
+      flower.setAttribute('cy', '255');
+
+      driftingPlant = 'plant3';
+    }
+
+    function revivePlant() {
+      if (!driftingPlant) return;
+
+      const plant = document.getElementById(driftingPlant);
+      const stem = document.getElementById('plant3-stem');
+      const flower = document.getElementById('plant3-flower');
+      const center = document.getElementById('plant3-center');
+      const leaf1 = document.getElementById('plant3-leaf1');
+      const leaf2 = document.getElementById('plant3-leaf2');
+
+      // Joyful recovery
+      plant.classList.remove('drifting');
+      stem.setAttribute('stroke', '#4ade80');
+      flower.setAttribute('fill', '#a3e635');
+      center.setAttribute('fill', '#fef08c');
+      leaf1.setAttribute('fill', '#4ade80');
+      leaf2.setAttribute('fill', '#4ade80');
+
+      // Return to upright position with nice bounce
+      stem.setAttribute('d', 'M 500 380 Q 495 320 505 260');
+      flower.setAttribute('cx', '500');
+      flower.setAttribute('cy', '245');
+
+      // Small sparkles on recovery
+      createRecoverySparkles();
+
+      driftingPlant = null;
+    }
+
+    function createRecoverySparkles() {
+      const svg = document.getElementById('garden-svg');
+
+      for (let i = 0; i < 8; i++) {
+        const spark = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        spark.setAttribute("cx", 490 + Math.random() * 50);
+        spark.setAttribute("cy", 230 + Math.random() * 30);
+        spark.setAttribute("r", 2 + Math.random() * 1.5);
+        spark.setAttribute("fill", "#fef08c");
+        spark.setAttribute("opacity", "0.9");
+
+        svg.appendChild(spark);
+
+        const angle = (i / 8) * Math.PI * 2;
+        const dist = 18 + Math.random() * 14;
+
+        spark.animate([
+          { transform: `translate(0, 0)`, opacity: 0.9 },
+          { transform: `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist - 10}px)`, opacity: 0 }
+        ], {
+          duration: 750 + Math.random() * 350,
+          easing: "ease-out"
+        }).onfinish = () => spark.remove();
+      }
+    }
+  </script>
+</body>
+</html>

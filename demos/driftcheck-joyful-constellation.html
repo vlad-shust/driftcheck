@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck • The Constellation</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+    
+    body {
+      font-family: 'Inter', system_ui, sans-serif;
+    }
+    
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-feature-settings: "ss02";
+    }
+
+    .constellation-bg {
+      background: radial-gradient(circle at 50% 30%, #1a1a2e 0%, #0a0a0f 70%);
+    }
+
+    .job-orb {
+      transition: filter 0.3s ease, transform 0.3s ease;
+    }
+
+    .drift {
+      animation: gentle-drift 2.5s ease-in-out infinite;
+    }
+
+    @keyframes gentle-drift {
+      0%, 100% { transform: translate(0, 0); }
+      50% { transform: translate(18px, -12px); }
+    }
+
+    .pulse {
+      animation: soft-pulse 2s ease-in-out infinite;
+    }
+
+    .alert-ripple {
+      animation: ripple 1.8s ease-out forwards;
+    }
+
+    .section-title {
+      font-feature-settings: "ss02";
+      letter-spacing: -0.03em;
+    }
+  </style>
+</head>
+<body class="bg-[#0A0A0F] text-white">
+  
+  <div class="max-w-5xl mx-auto px-8 pt-12 pb-16">
+    
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-8">
+      <div class="flex items-center gap-x-3">
+        <div class="w-9 h-9 bg-white rounded-2xl flex items-center justify-center">
+          <span class="text-[#0A0A0F] font-bold text-2xl tracking-tighter">D</span>
+        </div>
+        <span class="font-semibold text-3xl tracking-tight">Driftcheck</span>
+      </div>
+      <div class="text-sm text-white/50">A more joyful way to watch your work</div>
+    </div>
+
+    <!-- Headline -->
+    <div class="max-w-lg mb-10">
+      <h1 class="text-5xl font-semibold tracking-tighter section-title leading-none">
+        Your jobs move in perfect rhythm.<br>
+        Until one starts to drift.
+      </h1>
+      <p class="text-lg text-white/60 mt-4">
+        We don’t just watch the clock. We notice when the music changes.
+      </p>
+    </div>
+
+    <!-- The Unique Visual -->
+    <div class="elite-surface rounded-3xl p-10 border border-white/10 bg-[#111114]">
+      
+      <div class="flex justify-center">
+        <div id="constellation" class="relative w-[720px] h-[520px] constellation-bg rounded-3xl overflow-hidden border border-white/10">
+          
+          <!-- SVG Constellation -->
+          <svg id="constellation-svg" width="720" height="520" class="absolute inset-0">
+            <!-- Subtle star field -->
+            <defs>
+              <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur in="SourceGraphic" stdDeviation="2.5"/>
+              </filter>
+            </defs>
+
+            <!-- Central gentle watcher (Driftcheck) -->
+            <g id="core">
+              <circle cx="360" cy="260" r="38" fill="#1f1f3a" stroke="#6366f1" stroke-width="2"/>
+              <circle cx="360" cy="260" r="22" fill="#6366f1" opacity="0.15"/>
+              <text x="360" y="265" text-anchor="middle" fill="#a5b4fc" font-size="11" font-weight="600">DRIFTCHECK</text>
+            </g>
+
+            <!-- Job Orbs - arranged in a loose, living constellation -->
+            <!-- Orb 1 -->
+            <g id="orb1" class="job-orb">
+              <circle cx="180" cy="160" r="18" fill="#312e81" stroke="#6366f1" stroke-width="1.5"/>
+              <circle cx="180" cy="160" r="7" fill="#6366f1"/>
+              <text x="180" y="195" text-anchor="middle" fill="#64748b" font-size="10">Import</text>
+            </g>
+            
+            <!-- Orb 2 -->
+            <g id="orb2" class="job-orb">
+              <circle cx="280" cy="340" r="18" fill="#312e81" stroke="#6366f1" stroke-width="1.5"/>
+              <circle cx="280" cy="340" r="7" fill="#6366f1"/>
+              <text x="280" y="375" text-anchor="middle" fill="#64748b" font-size="10">Billing</text>
+            </g>
+            
+            <!-- Orb 3 -->
+            <g id="orb3" class="job-orb">
+              <circle cx="520" cy="150" r="18" fill="#312e81" stroke="#6366f1" stroke-width="1.5"/>
+              <circle cx="520" cy="150" r="7" fill="#6366f1"/>
+              <text x="520" y="185" text-anchor="middle" fill="#64748b" font-size="10">Backup</text>
+            </g>
+            
+            <!-- Orb 4 (the one that can drift) -->
+            <g id="orb4" class="job-orb">
+              <circle cx="480" cy="380" r="18" fill="#312e81" stroke="#6366f1" stroke-width="1.5"/>
+              <circle cx="480" cy="380" r="7" fill="#6366f1"/>
+              <text x="480" y="415" text-anchor="middle" fill="#64748b" font-size="10">AI Batch</text>
+            </g>
+
+            <!-- Subtle connecting threads (not rigid lines) -->
+            <path id="thread1" d="M198 175 Q 300 260 342 252" fill="none" stroke="#6366f1" stroke-width="1" opacity="0.25"/>
+            <path id="thread2" d="M298 355 Q 380 320 342 278" fill="none" stroke="#6366f1" stroke-width="1" opacity="0.25"/>
+            <path id="thread3" d="M502 168 Q 420 210 378 242" fill="none" stroke="#6366f1" stroke-width="1" opacity="0.25"/>
+            <path id="thread4" d="M462 395 Q 400 330 378 278" fill="none" stroke="#6366f1" stroke-width="1" opacity="0.25"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Playable Controls - More Joyful Version -->
+      <div class="mt-8 pt-6 border-t border-white/10">
+        <div class="text-center mb-4">
+          <div class="text-sm font-semibold tracking-tight">Make something drift</div>
+          <div class="text-xs text-white/50">See how we notice — and celebrate when it’s back on rhythm</div>
+        </div>
+
+        <div class="flex justify-center gap-x-4">
+          <button onclick="introduceDrift()" 
+                  class="group flex items-center gap-x-3 px-6 h-12 rounded-2xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-sm font-medium transition-all active:scale-[0.975]">
+            <span>Let one job drift away</span>
+            <i class="fa-solid fa-wind group-active:rotate-12 transition-transform"></i>
+          </button>
+
+          <button onclick="catchTheDrift()" 
+                  class="group flex items-center gap-x-3 px-6 h-12 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-sm font-medium transition-all active:scale-[0.975]">
+            <span>Catch it & bring it home</span>
+            <i class="fa-solid fa-magic group-active:scale-110 transition-transform"></i>
+          </button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <script>
+    let driftingOrb = null;
+
+    function introduceDrift() {
+      const svg = document.getElementById('constellation-svg');
+      const orbs = ['orb1', 'orb2', 'orb3', 'orb4'];
+      
+      // Pick one that isn't already drifting
+      const available = orbs.filter(id => id !== driftingOrb);
+      const targetId = available[Math.floor(Math.random() * available.length)];
+      driftingOrb = targetId;
+
+      const orbGroup = document.getElementById(targetId);
+      const circle = orbGroup.querySelector('circle:last-child');
+      const outer = orbGroup.querySelector('circle:first-child');
+
+      // Visual drift state
+      outer.setAttribute('stroke', '#f59e0b');
+      outer.setAttribute('stroke-width', '2.5');
+      circle.setAttribute('fill', '#f59e0b');
+
+      orbGroup.classList.add('drift');
+
+      // Subtle thread break
+      const threads = svg.querySelectorAll('path');
+      threads.forEach(t => t.setAttribute('opacity', '0.12'));
+    }
+
+    function catchTheDrift() {
+      if (!driftingOrb) return;
+
+      const orbGroup = document.getElementById(driftingOrb);
+      const circle = orbGroup.querySelector('circle:last-child');
+      const outer = orbGroup.querySelector('circle:first-child');
+
+      // Joyful recovery animation
+      orbGroup.classList.remove('drift');
+
+      outer.setAttribute('stroke', '#6366f1');
+      outer.setAttribute('stroke-width', '1.5');
+      circle.setAttribute('fill', '#6366f1');
+
+      // Gentle celebration pulse
+      const svg = document.getElementById('constellation-svg');
+      const core = document.getElementById('core').querySelector('circle');
+      
+      core.setAttribute('fill', '#4f46e5');
+      setTimeout(() => {
+        core.setAttribute('fill', '#1f1f3a');
+      }, 600);
+
+      // Reset threads
+      const threads = svg.querySelectorAll('path');
+      threads.forEach(t => t.setAttribute('opacity', '0.25'));
+
+      // Small joyful particles around the recovered orb
+      createSparkles(orbGroup);
+
+      driftingOrb = null;
+    }
+
+    function createSparkles(orbGroup) {
+      const svg = document.getElementById('constellation-svg');
+      const bbox = orbGroup.getBBox();
+      const cx = bbox.x + bbox.width / 2;
+      const cy = bbox.y + bbox.height / 2;
+
+      for (let i = 0; i < 6; i++) {
+        const spark = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        spark.setAttribute("cx", cx);
+        spark.setAttribute("cy", cy);
+        spark.setAttribute("r", "2.5");
+        spark.setAttribute("fill", "#a5b4fc");
+        spark.setAttribute("opacity", "0.9");
+
+        svg.appendChild(spark);
+
+        const angle = (i / 6) * Math.PI * 2;
+        const dist = 28 + Math.random() * 12;
+
+        spark.animate([
+          { transform: `translate(0, 0)`, opacity: 0.9 },
+          { transform: `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist}px)`, opacity: 0 }
+        ], {
+          duration: 650 + Math.random() * 300,
+          easing: "ease-out"
+        }).onfinish = () => spark.remove();
+      }
+    }
+
+    // Random gentle idle wobble on all orbs for life
+    function addIdleLife() {
+      const orbs = document.querySelectorAll('.job-orb');
+      orbs.forEach((orb, i) => {
+        setInterval(() => {
+          if (!orb.classList.contains('drift')) {
+            orb.style.transition = 'transform 1.8s ease-in-out';
+            orb.style.transform = `translate(${Math.sin(Date.now() / 1200 + i) * 1.5}px, ${Math.cos(Date.now() / 1400 + i) * 1}px)`;
+            
+            setTimeout(() => {
+              if (!orb.classList.contains('drift')) {
+                orb.style.transform = 'translate(0, 0)';
+              }
+            }, 1800);
+          }
+        }, 4200 + i * 300);
+      });
+    }
+
+    window.onload = () => {
+      addIdleLife();
+    };
+  </script>
+</body>
+</html>

@@ -5,6 +5,7 @@ import { probeRestrictedKey } from "@/lib/stripe/probe";
 import { AUDIT_BUCKET, SIGNUP_BUCKET } from "@/lib/rate-limit/token-bucket";
 import { getCsvSignedUploadUrl } from "@/lib/storage/csv-signed-upload";
 import { signIntent } from "@/lib/auth/intent-token";
+import { isAlwaysFreeEmail } from "@/lib/billing/free-emails";
 import { getClientIp } from "@/lib/http/client-ip";
 import { loggerSafe } from "@/lib/log/safe";
 import {
@@ -103,6 +104,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       libsodiumPublicKey: publicKey,
       findPriorCompletedLiveAudit: (accountId) =>
         findPriorCompletedLiveAudit(accountId),
+      isAlwaysFree: (e) => isAlwaysFreeEmail(e),
     },
   );
 

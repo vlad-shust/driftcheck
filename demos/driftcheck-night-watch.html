@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck • Night Watch</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+    
+    body { font-family: 'Inter', system_ui, sans-serif; }
+    .font-display { font-family: 'Space Grotesk', 'Inter', sans-serif; font-feature-settings: "ss02"; }
+    .elite-surface { background: #0F0F11; border: 1px solid #222225; }
+    .section-title { font-feature-settings: "ss02"; letter-spacing: -0.03em; }
+
+    .lantern {
+      transition: opacity 0.6s ease, filter 0.6s ease;
+    }
+    
+    .lantern.drifting {
+      filter: brightness(0.4) saturate(0.3);
+    }
+  </style>
+</head>
+<body class="bg-[#0A0A0B] text-white">
+  
+  <nav class="border-b border-white/10">
+    <div class="max-w-6xl mx-auto px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-x-2.5">
+        <div class="flex items-center gap-x-2">
+          <div class="w-8 h-8 bg-white rounded-2xl flex items-center justify-center">
+            <span class="text-[#0A0A0B] font-semibold text-xl tracking-tighter">D</span>
+          </div>
+          <span class="font-semibold text-2xl tracking-tight">Driftcheck</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-x-8 text-sm">
+        <a href="#" class="text-white/70 hover:text-white">Product</a>
+        <a href="#" class="text-white/70 hover:text-white">Pricing</a>
+        <button class="px-4 py-1.5 text-sm font-medium rounded-2xl border border-white/20 hover:bg-white/5">Sign in</button>
+        <button class="px-4 py-1.5 bg-white text-black rounded-2xl text-sm font-semibold">Get started free</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="max-w-6xl mx-auto px-8 pt-14 pb-20">
+    
+    <div class="max-w-xl">
+      <h1 class="text-6xl font-semibold tracking-tighter section-title leading-none">
+        The work keeps running<br>while you sleep.
+      </h1>
+      <p class="text-xl text-white/60 mt-5">
+        Driftcheck is the calm watcher that notices when something goes silent in the dark.
+      </p>
+    </div>
+
+    <div class="mt-10">
+      <div class="elite-surface rounded-3xl p-9 border border-white/10">
+        
+        <div class="flex justify-center">
+          <svg id="night-svg" width="860" height="420" viewBox="0 0 860 420">
+            <!-- Night sky background -->
+            <rect width="860" height="420" fill="#0c0c12"/>
+            
+            <!-- Distant hills / horizon -->
+            <path d="M0 310 Q 180 265 340 295 Q 520 255 700 285 Q 860 260 860 310 L860 420 L0 420 Z" fill="#14141a"/>
+            
+            <!-- Multiple stylized "tasks" as soft glowing lanterns/windows -->
+            <!-- Task 1 -->
+            <g id="task1" class="lantern">
+              <rect x="120" y="195" width="28" height="38" rx="4" fill="#312e81" opacity="0.9"/>
+              <circle cx="134" cy="214" r="7" fill="#6366f1"/>
+            </g>
+            
+            <!-- Task 2 -->
+            <g id="task2" class="lantern">
+              <rect x="200" y="210" width="28" height="38" rx="4" fill="#312e81" opacity="0.9"/>
+              <circle cx="214" cy="229" r="7" fill="#6366f1"/>
+            </g>
+            
+            <!-- Task 3 (this one can drift) -->
+            <g id="task3" class="lantern">
+              <rect x="290" y="185" width="28" height="38" rx="4" fill="#312e81" opacity="0.9"/>
+              <circle id="task3-glow" cx="304" cy="204" r="7" fill="#6366f1"/>
+            </g>
+            
+            <!-- Task 4 -->
+            <g id="task4" class="lantern">
+              <rect x="380" y="205" width="28" height="38" rx="4" fill="#312e81" opacity="0.9"/>
+              <circle cx="394" cy="224" r="7" fill="#6366f1"/>
+            </g>
+            
+            <!-- Task 5 -->
+            <g id="task5" class="lantern">
+              <rect x="470" y="192" width="28" height="38" rx="4" fill="#312e81" opacity="0.9"/>
+              <circle cx="484" cy="211" r="7" fill="#6366f1"/>
+            </g>
+            
+            <!-- Task 6 -->
+            <g id="task6" class="lantern">
+              <rect x="560" y="215" width="28" height="38" rx="4" fill="#312e81" opacity="0.9"/>
+              <circle cx="574" cy="234" r="7" fill="#6366f1"/>
+            </g>
+
+            <!-- Central calm watcher (Driftcheck) -->
+            <g>
+              <circle cx="430" cy="95" r="26" fill="#161618" stroke="#6366f1" stroke-width="2"/>
+              <circle cx="430" cy="95" r="13" fill="#6366f1" opacity="0.15"/>
+              <text x="430" y="99" text-anchor="middle" fill="#a5b4fc" font-size="9" font-weight="600">DRIFTCHECK</text>
+            </g>
+
+            <!-- Soft notification elements (right side) -->
+            <g>
+              <rect x="700" y="160" width="82" height="36" rx="8" fill="#161618" stroke="#333338"/>
+              <text x="741" y="183" text-anchor="middle" fill="#64748b" font-size="11">Slack</text>
+            </g>
+            <g>
+              <rect x="700" y="210" width="82" height="36" rx="8" fill="#161618" stroke="#333338"/>
+              <text x="741" y="233" text-anchor="middle" fill="#64748b" font-size="11">Email</text>
+            </g>
+            <g>
+              <rect x="700" y="260" width="82" height="36" rx="8" fill="#161618" stroke="#333338"/>
+              <text x="741" y="283" text-anchor="middle" fill="#64748b" font-size="11">Discord</text>
+            </g>
+
+            <!-- Subtle connection from watcher to notifications -->
+            <path d="M 456 105 Q 580 170 700 178" fill="none" stroke="#6366f1" stroke-width="1.3" opacity="0.25"/>
+            <path d="M 456 100 Q 580 215 700 228" fill="none" stroke="#6366f1" stroke-width="1.3" opacity="0.25"/>
+            <path d="M 456 95 Q 580 255 700 278" fill="none" stroke="#6366f1" stroke-width="1.3" opacity="0.25"/>
+          </svg>
+        </div>
+
+        <!-- Playable controls -->
+        <div class="mt-8 pt-6 border-t border-white/10">
+          <div class="text-center mb-4">
+            <div class="text-sm font-semibold">Try the night watch</div>
+            <div class="text-xs text-white/50">See what happens when one task goes silent</div>
+          </div>
+
+          <div class="flex justify-center gap-x-4">
+            <button onclick="letTaskGoDark()" 
+                    class="play-btn px-6 h-11 rounded-2xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 text-sm font-medium flex items-center gap-x-2.5 active:scale-[0.975]">
+              <span>Let one task go dark</span>
+            </button>
+            
+            <button onclick="wakeItUp()" 
+                    class="play-btn px-6 h-11 rounded-2xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 text-sm font-medium flex items-center gap-x-2.5 active:scale-[0.975]">
+              <span>Wake it back up</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let driftingTask = null;
+
+    function letTaskGoDark() {
+      const svg = document.getElementById('night-svg');
+      const task = document.getElementById('task3');
+      const glow = document.getElementById('task3-glow');
+
+      task.classList.add('drifting');
+      glow.setAttribute('fill', '#3f2a1f');
+      glow.setAttribute('opacity', '0.4');
+
+      // Make the central watcher notice (subtle glow increase)
+      const watcher = svg.querySelector('circle[stroke="#6366f1"]');
+      if (watcher) {
+        watcher.setAttribute('stroke', '#f59e0b');
+        setTimeout(() => {
+          if (watcher) watcher.setAttribute('stroke', '#6366f1');
+        }, 1800);
+      }
+
+      driftingTask = 'task3';
+    }
+
+    function wakeItUp() {
+      if (!driftingTask) return;
+
+      const task = document.getElementById(driftingTask);
+      const glow = document.getElementById('task3-glow');
+
+      task.classList.remove('drifting');
+      glow.setAttribute('fill', '#6366f1');
+      glow.setAttribute('opacity', '1');
+
+      // Soft celebratory pulse from the watcher
+      const svg = document.getElementById('night-svg');
+      const watcher = svg.querySelector('circle[stroke="#6366f1"]');
+      if (watcher) {
+        watcher.setAttribute('fill', '#6366f1');
+        setTimeout(() => {
+          if (watcher) watcher.setAttribute('fill', '#161618');
+        }, 700);
+      }
+
+      driftingTask = null;
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck • Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+    
+    :root {
+      --accent: #6366f1;
+    }
+    
+    body {
+      font-family: 'Inter', system_ui, sans-serif;
+    }
+    
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', sans-serif;
+      font-feature-settings: "ss02";
+    }
+
+    .elite-card {
+      background: #0F0F11;
+      border: 1px solid #222225;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .elite-card:hover {
+      border-color: #333338;
+      box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+      display: inline-block;
+      box-shadow: 0 0 0 3px rgba(0,0,0,0.3);
+    }
+
+    .status-healthy { background: #22c55e; box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2); }
+    .status-late { background: #eab308; box-shadow: 0 0 0 3px rgba(234, 179, 8, 0.2); }
+    .status-down { background: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2); }
+
+    .job-row {
+      transition: background-color 0.1s ease;
+    }
+    
+    .job-row:hover {
+      background-color: #161618;
+    }
+
+    .section-header {
+      font-feature-settings: "ss02";
+      letter-spacing: -0.02em;
+    }
+
+    .metric {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .ping-table tr {
+      transition: background 0.1s ease;
+    }
+    
+    .ping-table tr:hover {
+      background: #161618;
+    }
+
+    .nav-active {
+      color: white;
+      background: #161618;
+    }
+
+    .elite-badge {
+      font-size: 10px;
+      letter-spacing: 0.5px;
+      font-weight: 600;
+    }
+
+    .timeline-bar {
+      height: 6px;
+      background: linear-gradient(to right, #22c55e, #eab308, #ef4444);
+      border-radius: 999px;
+    }
+
+    .subtle-grid {
+      background-image: 
+        linear-gradient(#222225 1px, transparent 1px),
+        linear-gradient(90deg, #222225 1px, transparent 1px);
+      background-size: 24px 24px;
+      opacity: 0.3;
+    }
+  </style>
+</head>
+<body class="bg-[#0A0A0B] text-white">
+  <!-- Top Navigation -->
+  <div class="border-b border-white/10 bg-[#0F0F11]">
+    <div class="max-w-screen-2xl mx-auto">
+      <div class="flex items-center justify-between px-8 h-16">
+        <div class="flex items-center gap-x-3">
+          <div class="flex items-center gap-x-2.5">
+            <div class="w-8 h-8 bg-white rounded-xl flex items-center justify-center">
+              <span class="text-[#0A0A0B] font-semibold text-xl tracking-tighter">D</span>
+            </div>
+            <div>
+              <span class="font-semibold tracking-tight text-2xl">Driftcheck</span>
+            </div>
+          </div>
+          <div class="px-3 py-1 rounded-full bg-white/5 text-xs font-medium text-white/60 flex items-center gap-x-1.5">
+            <div class="w-2 h-2 bg-emerald-400 rounded-full animate-pulse"></div>
+            <span>All systems stable</span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-x-3">
+          <div class="flex items-center bg-white/5 rounded-2xl p-1 text-sm">
+            <div class="px-3.5 py-1.5 text-white/70 flex items-center gap-x-2">
+              <i class="fa-solid fa-user text-xs"></i>
+              <span class="font-medium">vlad</span>
+            </div>
+          </div>
+          
+          <button onclick="showCreateModal()" 
+                  class="flex items-center gap-x-2 px-4 py-2 bg-white text-black rounded-2xl text-sm font-semibold hover:bg-white/90 transition-all active:scale-[0.985]">
+            <i class="fa-solid fa-plus text-xs"></i>
+            <span>New check</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="max-w-screen-2xl mx-auto px-8 py-8">
+    
+    <!-- Header -->
+    <div class="flex items-end justify-between mb-8">
+      <div>
+        <h1 class="font-semibold text-4xl tracking-tighter section-header">Your jobs</h1>
+        <p class="text-white/50 mt-1 text-lg">12 checks • 3 with recent drift</p>
+      </div>
+      
+      <div class="flex items-center gap-x-3">
+        <!-- Search -->
+        <div class="relative w-72">
+          <i class="fa-solid fa-search absolute left-4 top-3 text-white/40"></i>
+          <input id="search-input" 
+                 type="text" 
+                 onkeyup="filterJobs()"
+                 placeholder="Search jobs..." 
+                 class="w-full bg-[#0F0F11] border border-white/10 focus:border-white/20 transition-colors pl-11 py-2.5 rounded-2xl text-sm placeholder:text-white/40 outline-none">
+        </div>
+        
+        <div class="flex bg-[#0F0F11] border border-white/10 rounded-2xl p-1 text-sm">
+          <button onclick="filterByStatus('all')" id="filter-all"
+                  class="px-4 py-1.5 rounded-[14px] font-medium bg-white/10">All</button>
+          <button onclick="filterByStatus('down')" id="filter-down"
+                  class="px-4 py-1.5 rounded-[14px] font-medium hover:bg-white/5 text-white/70">Down (2)</button>
+          <button onclick="filterByStatus('late')" id="filter-late"
+                  class="px-4 py-1.5 rounded-[14px] font-medium hover:bg-white/5 text-white/70">Late (1)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="grid grid-cols-4 gap-4 mb-8">
+      <div class="elite-card rounded-3xl p-5">
+        <div class="text-white/50 text-xs tracking-widest font-medium">HEALTHY</div>
+        <div class="flex items-baseline gap-x-2 mt-1">
+          <div class="text-5xl font-semibold tabular-nums">9</div>
+          <div class="text-emerald-400"><i class="fa-solid fa-check text-sm"></i></div>
+        </div>
+      </div>
+      <div class="elite-card rounded-3xl p-5">
+        <div class="text-white/50 text-xs tracking-widest font-medium">LATE</div>
+        <div class="flex items-baseline gap-x-2 mt-1">
+          <div class="text-5xl font-semibold tabular-nums text-amber-400">1</div>
+        </div>
+        <div class="text-xs text-amber-400 mt-0.5">2h 14m ago</div>
+      </div>
+      <div class="elite-card rounded-3xl p-5">
+        <div class="text-white/50 text-xs tracking-widest font-medium">DOWN</div>
+        <div class="flex items-baseline gap-x-2 mt-1">
+          <div class="text-5xl font-semibold tabular-nums text-red-400">2</div>
+        </div>
+        <div class="text-xs text-red-400 mt-0.5">Longest: 4h 9m</div>
+      </div>
+      <div class="elite-card rounded-3xl p-5 flex items-center justify-between">
+        <div>
+          <div class="text-white/50 text-xs tracking-widest font-medium">DRIFT EVENTS</div>
+          <div class="text-5xl font-semibold tabular-nums mt-1">7</div>
+          <div class="text-xs text-white/40">last 7 days</div>
+        </div>
+        <div class="text-right">
+          <div class="text-emerald-400 text-sm font-medium">↓ 41%</div>
+          <div class="text-xs text-white/40">vs last week</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Jobs Table -->
+    <div class="elite-card rounded-3xl overflow-hidden border border-white/10">
+      <table class="w-full">
+        <thead>
+          <tr class="border-b border-white/10 text-xs font-medium text-white/50">
+            <th class="text-left py-4 px-6 font-normal">JOB</th>
+            <th class="text-left py-4 px-6 font-normal w-36">SCHEDULE</th>
+            <th class="text-left py-4 px-6 font-normal w-28">LAST PING</th>
+            <th class="text-left py-4 px-6 font-normal w-24">STATUS</th>
+            <th class="text-left py-4 px-6 font-normal">RESULT DRIFT</th>
+            <th class="w-12"></th>
+          </tr>
+        </thead>
+        <tbody id="jobs-tbody" class="text-sm divide-y divide-white/10">
+          <!-- Populated by JS -->
+        </tbody>
+      </table>
+    </div>
+
+    <div class="flex items-center justify-between text-xs text-white/40 mt-4 px-1">
+      <div>Updated just now • 12 checks</div>
+      <div class="flex items-center gap-x-4">
+        <div class="flex items-center gap-x-1.5">
+          <div class="w-2 h-2 rounded-full bg-emerald-400"></div>
+          <span>Healthy</span>
+        </div>
+        <div class="flex items-center gap-x-1.5">
+          <div class="w-2 h-2 rounded-full bg-amber-400"></div>
+          <span>Late</span>
+        </div>
+        <div class="flex items-center gap-x-1.5">
+          <div class="w-2 h-2 rounded-full bg-red-400"></div>
+          <span>Down</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Slide-in Detail Panel -->
+  <div id="detail-panel" onclick="if (event.target.id === 'detail-panel') hideDetailPanel()" 
+       class="hidden fixed inset-0 bg-black/70 z-50 flex justify-end">
+    <div onclick="event.stopImmediatePropagation()" 
+         class="elite-card w-[480px] h-full overflow-auto border-l border-white/10">
+      
+      <div id="detail-content">
+        <!-- Dynamic content injected here -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Create Modal -->
+  <div id="create-modal" onclick="if (event.target.id === 'create-modal') hideCreateModal()" 
+       class="hidden fixed inset-0 bg-black/70 z-[60] flex items-center justify-center">
+    <div onclick="event.stopImmediatePropagation()" 
+         class="elite-card w-[420px] rounded-3xl border border-white/10 p-6">
+      <div class="text-xl font-semibold tracking-tight mb-5">Create new check</div>
+      
+      <div class="space-y-5">
+        <div>
+          <label class="text-xs tracking-widest text-white/50 block mb-1.5">JOB NAME</label>
+          <input id="new-name" type="text" value="Daily revenue export" 
+                 class="w-full bg-[#0A0A0B] border border-white/15 rounded-2xl px-4 py-3 text-sm focus:border-white/30 outline-none">
+        </div>
+        
+        <div class="grid grid-cols-2 gap-4">
+          <div>
+            <label class="text-xs tracking-widest text-white/50 block mb-1.5">RUNS EVERY</label>
+            <select id="new-schedule" class="w-full bg-[#0A0A0B] border border-white/15 rounded-2xl px-4 py-3 text-sm focus:border-white/30 outline-none">
+              <option value="hourly">Every hour</option>
+              <option value="daily" selected>Every day at 3:00 AM</option>
+              <option value="weekly">Every Monday at 9:00 AM</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs tracking-widest text-white/50 block mb-1.5">GRACE PERIOD</label>
+            <select id="new-grace" class="w-full bg-[#0A0A0B] border border-white/15 rounded-2xl px-4 py-3 text-sm focus:border-white/30 outline-none">
+              <option value="15m">15 minutes</option>
+              <option value="1h" selected>1 hour</option>
+              <option value="6h">6 hours</option>
+            </select>
+          </div>
+        </div>
+        
+        <div>
+          <label class="flex items-center gap-x-2 text-xs tracking-widest text-white/50 mb-1.5">
+            <input type="checkbox" checked class="accent-white"> 
+            <span>Track result drift</span>
+          </label>
+          <div class="flex gap-x-3">
+            <input type="text" value="1800–2400" 
+                   class="flex-1 bg-[#0A0A0B] border border-white/15 rounded-2xl px-4 py-3 text-sm focus:border-white/30 outline-none">
+            <div class="text-xs text-white/50 flex items-center">records</div>
+          </div>
+        </div>
+      </div>
+      
+      <div class="flex gap-x-3 mt-7">
+        <button onclick="hideCreateModal()" 
+                class="flex-1 py-3 rounded-2xl text-sm font-medium border border-white/20 hover:bg-white/5 transition-colors">Cancel</button>
+        <button onclick="createNewJob()" 
+                class="flex-1 py-3 rounded-2xl text-sm font-semibold bg-white text-black hover:bg-white/90 transition-all">Create check</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Tailwind script
+    function initializeTailwind() {
+      document.documentElement.style.setProperty('--accent', '#6366f1');
+    }
+    
+    // Sample data
+    let jobs = [
+      {
+        id: 1,
+        name: "Nightly customer import",
+        schedule: "Daily at 3:00 AM",
+        lastPing: "2026-02-03T03:02:00",
+        status: "healthy",
+        drift: { current: 2147, expected: "1800–2400" },
+        pings: 124
+      },
+      {
+        id: 2,
+        name: "Stripe billing sync",
+        schedule: "Every hour",
+        lastPing: "2026-02-03T09:41:00",
+        status: "down",
+        drift: { current: 0, expected: "420–580" },
+        pings: 89
+      },
+      {
+        id: 3,
+        name: "Weekly revenue report",
+        schedule: "Every Monday 9:00 AM",
+        lastPing: "2026-02-02T09:03:00",
+        status: "healthy",
+        drift: { current: 1, expected: "1" },
+        pings: 34
+      },
+      {
+        id: 4,
+        name: "Database backup",
+        schedule: "Daily at 4:30 AM",
+        lastPing: "2026-02-03T04:29:00",
+        status: "late",
+        drift: null,
+        pings: 67
+      },
+      {
+        id: 5,
+        name: "AI batch embeddings",
+        schedule: "Every 6 hours",
+        lastPing: "2026-02-03T08:12:00",
+        status: "healthy",
+        drift: { current: 3120, expected: "2800–3500" },
+        pings: 201
+      },
+      {
+        id: 6,
+        name: "Invoice PDF generation",
+        schedule: "Every hour",
+        lastPing: "2026-02-03T09:58:00",
+        status: "healthy",
+        drift: { current: 47, expected: "40–65" },
+        pings: 312
+      }
+    ]
+
+    function timeAgo(dateStr) {
+      const date = new Date(dateStr);
+      const now = new Date();
+      const diff = Math.floor((now - date) / 1000 / 60); // minutes
+      
+      if (diff < 1) return "just now";
+      if (diff < 60) return `${diff}m ago`;
+      const hours = Math.floor(diff / 60);
+      if (hours < 24) return `${hours}h ago`;
+      return `${Math.floor(hours / 24)}d ago`;
+    }
+
+    function renderJobs(filteredJobs = null) {
+      const tbody = document.getElementById('jobs-tbody');
+      tbody.innerHTML = '';
+      
+      const data = filteredJobs || jobs;
+      
+      data.forEach(job => {
+        const row = document.createElement('tr');
+        row.className = `job-row cursor-pointer text-white/90`;
+        row.onclick = () => showJobDetail(job.id);
+        
+        let statusHTML = '';
+        if (job.status === 'healthy') {
+          statusHTML = `<span class="inline-flex items-center gap-x-2 text-emerald-400"><span class="status-dot status-healthy"></span> <span class="font-medium">Healthy</span></span>`;
+        } else if (job.status === 'late') {
+          statusHTML = `<span class="inline-flex items-center gap-x-2 text-amber-400"><span class="status-dot status-late"></span> <span class="font-medium">Late</span></span>`;
+        } else {
+          statusHTML = `<span class="inline-flex items-center gap-x-2 text-red-400"><span class="status-dot status-down"></span> <span class="font-medium">Down</span></span>`;
+        }
+        
+        let driftHTML = '';
+        if (job.drift) {
+          const isDrifted = job.status === 'down' || job.status === 'late';
+          driftHTML = `
+            <div class="flex items-center gap-x-2">
+              <div class="font-mono text-xs bg-white/5 px-2.5 py-px rounded">${job.drift.current}</div>
+              <div class="text-[10px] text-white/40">/ ${job.drift.expected}</div>
+              ${isDrifted ? `<span class="text-[10px] font-medium text-red-400">DRIFT</span>` : ''}
+            </div>`;
+        } else {
+          driftHTML = `<span class="text-white/30 text-xs">—</span>`;
+        }
+        
+        row.innerHTML = `
+          <td class="py-4 px-6">
+            <div class="font-semibold">${job.name}</div>
+            <div class="text-xs text-white/40 mt-0.5">${job.pings} pings this month</div>
+          </td>
+          <td class="py-4 px-6 text-white/70 text-sm">${job.schedule}</td>
+          <td class="py-4 px-6">
+            <div class="font-mono text-sm tabular-nums">${timeAgo(job.lastPing)}</div>
+          </td>
+          <td class="py-4 px-6">${statusHTML}</td>
+          <td class="py-4 px-6">${driftHTML}</td>
+          <td class="py-4 px-6">
+            <button onclick="event.stopImmediatePropagation(); simulatePing(${job.id}, event)" 
+                    class="px-3 py-1 text-[10px] font-medium rounded-xl border border-white/20 hover:bg-white/10 transition-colors">
+              <i class="fa-solid fa-sync text-[10px] mr-1"></i> PING
+            </button>
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    function filterJobs() {
+      const term = document.getElementById('search-input').value.toLowerCase();
+      const filtered = jobs.filter(j => 
+        j.name.toLowerCase().includes(term)
+      );
+      renderJobs(filtered);
+    }
+
+    let currentFilter = 'all';
+    
+    function filterByStatus(status) {
+      // Reset active styles
+      document.querySelectorAll('[id^="filter-"]').forEach(el => {
+        el.classList.remove('bg-white/10');
+        el.classList.add('hover:bg-white/5');
+      });
+      
+      const btn = document.getElementById(`filter-${status}`);
+      if (btn) {
+        btn.classList.add('bg-white/10');
+        btn.classList.remove('hover:bg-white/5');
+      } else {
+        document.getElementById('filter-all').classList.add('bg-white/10');
+      }
+      
+      currentFilter = status;
+      
+      let filtered = jobs;
+      
+      if (status === 'down') filtered = jobs.filter(j => j.status === 'down');
+      if (status === 'late') filtered = jobs.filter(j => j.status === 'late');
+      
+      const searchTerm = document.getElementById('search-input').value.toLowerCase();
+      if (searchTerm) {
+        filtered = filtered.filter(j => j.name.toLowerCase().includes(searchTerm));
+      }
+      
+      renderJobs(filtered);
+    }
+
+    function simulatePing(jobId, event) {
+      if (event) event.stopImmediatePropagation();
+      
+      const job = jobs.find(j => j.id === jobId);
+      if (!job) return;
+      
+      // Update last ping time
+      job.lastPing = new Date().toISOString();
+      
+      // Occasionally create drift or recovery
+      if (job.status === 'down' || job.status === 'late') {
+        job.status = 'healthy';
+        if (job.drift) {
+          job.drift.current = Math.floor(Math.random() * 600) + 1900;
+        }
+      } else if (Math.random() > 0.7 && job.drift) {
+        // Simulate small drift
+        job.drift.current = Math.floor(job.drift.current * 0.3);
+      }
+      
+      // Re-render
+      renderJobs();
+      
+      // Show nice toast
+      showToast(`Ping received for "${job.name}"`, job.status === 'healthy' ? 'success' : 'warning');
+      
+      // Live update the detail panel if open
+      const panel = document.getElementById('detail-panel');
+      if (!panel.classList.contains('hidden') && window.currentDetailJobId === jobId) {
+        showJobDetail(jobId);
+      }
+    }
+
+    function showJobDetail(jobId) {
+      const job = jobs.find(j => j.id === jobId);
+      if (!job) return;
+      
+      window.currentDetailJobId = jobId;
+      
+      const panel = document.getElementById('detail-panel');
+      const content = document.getElementById('detail-content');
+      
+      let statusBadge = '';
+      if (job.status === 'healthy') {
+        statusBadge = `<span class="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-400 text-xs font-medium flex items-center gap-x-1 w-fit"><i class="fa-solid fa-check"></i> HEALTHY</span>`;
+      } else if (job.status === 'late') {
+        statusBadge = `<span class="px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 text-xs font-medium flex items-center gap-x-1 w-fit"><i class="fa-solid fa-clock"></i> LATE</span>`;
+      } else {
+        statusBadge = `<span class="px-3 py-1 rounded-full bg-red-500/10 text-red-400 text-xs font-medium flex items-center gap-x-1 w-fit"><i class="fa-solid fa-exclamation-triangle"></i> DOWN</span>`;
+      }
+      
+      content.innerHTML = `
+        <div class="px-7 pt-7 pb-4 border-b border-white/10 flex justify-between items-center sticky top-0 bg-[#0F0F11]">
+          <div>
+            <div class="font-semibold text-xl">${job.name}</div>
+            <div class="text-white/50 text-sm">${job.schedule}</div>
+          </div>
+          <div>${statusBadge}</div>
+        </div>
+        
+        <div class="px-7 py-6">
+          <div class="flex gap-x-8 text-sm">
+            <div>
+              <div class="text-white/50 text-xs mb-px">LAST SUCCESSFUL PING</div>
+              <div class="font-mono text-lg tabular-nums">${timeAgo(job.lastPing)}</div>
+            </div>
+            <div>
+              <div class="text-white/50 text-xs mb-px">TOTAL PINGS</div>
+              <div class="font-mono text-lg tabular-nums">${job.pings}</div>
+            </div>
+          </div>
+          
+          ${job.drift ? `
+          <div class="mt-6">
+            <div class="flex justify-between items-baseline mb-2">
+              <div class="text-xs text-white/50 tracking-widest">RESULT DRIFT</div>
+              <div class="text-xs font-medium ${job.status === 'down' ? 'text-red-400' : 'text-white/70'}">${job.drift.current} / ${job.drift.expected}</div>
+            </div>
+            <div class="h-2 bg-white/10 rounded-full overflow-hidden">
+              <div class="h-2 ${job.status === 'down' ? 'bg-red-500' : 'bg-emerald-400'}" style="width: ${Math.min(100, (job.drift.current / 2400) * 100)}%"></div>
+            </div>
+          </div>` : ''}
+          
+          <div class="mt-8">
+            <div class="text-xs uppercase tracking-[1px] text-white/40 mb-3 flex items-center justify-between">
+              <span>RECENT PINGS</span>
+              <button onclick="simulatePing(${job.id})" 
+                      class="text-[11px] font-medium text-white/70 hover:text-white flex items-center gap-x-1">
+                <i class="fa-solid fa-play text-[9px]"></i> <span>SIMULATE PING</span>
+              </button>
+            </div>
+            
+            <div class="bg-[#0A0A0B] border border-white/10 rounded-2xl overflow-hidden">
+              <table class="w-full text-xs">
+                <thead>
+                  <tr class="border-b border-white/10 text-white/40">
+                    <th class="py-2 px-4 text-left font-normal">TIME</th>
+                    <th class="py-2 px-4 text-left font-normal">STATUS</th>
+                    <th class="py-2 px-4 text-left font-normal">RESULT</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-white/10 text-white/80">
+                  <tr><td class="py-2.5 px-4 font-mono">${timeAgo(job.lastPing)}</td><td class="py-2.5 px-4"><span class="text-emerald-400">success</span></td><td class="py-2.5 px-4 font-mono">${job.drift ? job.drift.current : '—'}</td></tr>
+                  <tr><td class="py-2.5 px-4 font-mono">2h ago</td><td class="py-2.5 px-4"><span class="text-emerald-400">success</span></td><td class="py-2.5 px-4 font-mono">${job.drift ? Math.floor(job.drift.current * 0.97) : '—'}</td></tr>
+                  <tr><td class="py-2.5 px-4 font-mono">6h ago</td><td class="py-2.5 px-4"><span class="text-emerald-400">success</span></td><td class="py-2.5 px-4 font-mono">${job.drift ? Math.floor(job.drift.current * 1.03) : '—'}</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          
+          <div class="mt-6 flex gap-x-3">
+            <button onclick="simulatePing(${job.id});" 
+                    class="flex-1 py-3 rounded-2xl border border-white/20 text-sm font-medium hover:bg-white/5">Send test ping</button>
+            <button onclick="triggerDrift(${job.id})" 
+                    class="flex-1 py-3 rounded-2xl bg-red-500/10 hover:bg-red-500/20 text-red-400 text-sm font-medium">Simulate drift</button>
+          </div>
+        </div>
+      `;
+      
+      panel.classList.remove('hidden');
+      panel.classList.add('flex');
+    }
+    
+    function hideDetailPanel() {
+      const panel = document.getElementById('detail-panel');
+      panel.classList.add('hidden');
+      panel.classList.remove('flex');
+    }
+    
+    function triggerDrift(jobId) {
+      const job = jobs.find(j => j.id === jobId);
+      if (!job) return;
+      
+      job.status = 'down';
+      if (job.drift) {
+        job.drift.current = Math.floor(Math.random() * 300) + 80;
+      }
+      
+      hideDetailPanel();
+      renderJobs();
+      showToast(`Drift detected on "${job.name}"`, 'error');
+    }
+
+    function showCreateModal() {
+      document.getElementById('create-modal').classList.remove('hidden');
+      document.getElementById('create-modal').classList.add('flex');
+    }
+    
+    function hideCreateModal() {
+      document.getElementById('create-modal').classList.add('hidden');
+      document.getElementById('create-modal').classList.remove('flex');
+    }
+    
+    function createNewJob() {
+      const name = document.getElementById('new-name').value || "Untitled job";
+      
+      const newJob = {
+        id: Date.now(),
+        name: name,
+        schedule: document.getElementById('new-schedule').value === 'hourly' ? 'Every hour' : 'Daily at 3:00 AM',
+        lastPing: new Date().toISOString(),
+        status: 'healthy',
+        drift: { current: 1870, expected: "1600–2200" },
+        pings: 1
+      };
+      
+      jobs.unshift(newJob);
+      hideCreateModal();
+      renderJobs();
+      
+      showToast("New check created", 'success');
+    }
+    
+    function showToast(message, type = 'success') {
+      const toast = document.createElement('div');
+      let color = type === 'success' ? 'bg-emerald-500' : (type === 'error' ? 'bg-red-500' : 'bg-amber-500');
+      
+      toast.className = `fixed bottom-5 right-5 ${color} text-white px-5 py-3 rounded-2xl text-sm font-medium shadow-xl flex items-center gap-x-3`;
+      toast.innerHTML = `
+        <span>${message}</span>
+      `;
+      
+      document.body.appendChild(toast);
+      
+      setTimeout(() => {
+        toast.style.transition = 'all 0.2s ease';
+        toast.style.opacity = '0';
+        setTimeout(() => toast.parentNode.removeChild(toast), 200);
+      }, 2400);
+    }
+
+    // Live simulation: occasionally update one job
+    function startLiveSimulation() {
+      setInterval(() => {
+        if (jobs.length === 0) return;
+        
+        // Pick a healthy job and give it a new ping
+        const healthyJobs = jobs.filter(j => j.status === 'healthy');
+        if (healthyJobs.length > 0) {
+          const randomJob = healthyJobs[Math.floor(Math.random() * healthyJobs.length)];
+          
+          randomJob.lastPing = new Date().toISOString();
+          
+          // Very rarely cause a late status
+          if (Math.random() > 0.92) {
+            randomJob.status = 'late';
+          }
+          
+          renderJobs();
+        }
+      }, 14000);
+    }
+
+    // Keyboard shortcut for new check
+    function setupKeyboardShortcuts() {
+      document.addEventListener('keydown', function(e) {
+        if (e.key === "/" && document.activeElement.tagName === "BODY") {
+          e.preventDefault();
+          document.getElementById('search-input').focus();
+        }
+        
+        if (e.metaKey && e.key === "k") {
+          e.preventDefault();
+          const modal = document.getElementById('create-modal');
+          if (!modal.classList.contains('hidden')) {
+            hideCreateModal();
+          } else {
+            showCreateModal();
+          }
+        }
+      });
+    }
+
+    function initialize() {
+      initializeTailwind();
+      
+      // Initial render
+      renderJobs();
+      
+      // Live simulation
+      startLiveSimulation();
+      
+      // Keyboard
+      setupKeyboardShortcuts();
+      
+      // Nice initial toast after load
+      setTimeout(() => {
+        // Don't spam the user on first load
+      }, 6000);
+      
+      // Make search nicer
+      const search = document.getElementById('search-input');
+      search.addEventListener('focus', () => {
+        search.parentElement.style.borderColor = 'rgba(255,255,255,0.15)';
+      });
+    }
+    
+    // Boot
+    window.onload = initialize;
+  </script>
+</body>
+</html>

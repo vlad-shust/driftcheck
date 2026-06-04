@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Driftcheck • The Diverging Ledgers</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap');
+
+    :root {
+      --paper: #FAF8F3;
+      --surface: #FFFFFF;
+      --text: #0E0E0F;
+      --muted: #6B6660;
+      --hairline: #D4CFC5;
+      --accent: #3D3D85;
+      --critical: #A12C2C;
+      --good: #2F6B3A;
+    }
+
+    body {
+      font-family: 'Inter', system_ui, -apple-system, sans-serif;
+      background: var(--paper);
+      color: var(--text);
+    }
+
+    .font-display {
+      font-family: 'Space Grotesk', 'Inter', system_ui, sans-serif;
+      font-feature-settings: "ss02";
+    }
+
+    .editorial-surface {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+    }
+
+    .ledger {
+      font-feature-settings: "tnum";
+    }
+
+    .ledger-row {
+      transition: all 0.2s ease;
+      border-bottom: 1px solid var(--hairline);
+    }
+
+    .ledger-row:last-child {
+      border-bottom: none;
+    }
+
+    .drift-thread {
+      stroke: var(--critical);
+      stroke-dasharray: 3 3;
+      animation: thread-draw 1.8s ease-out forwards;
+    }
+
+    @keyframes thread-draw {
+      from { stroke-dashoffset: 60; }
+      to { stroke-dashoffset: 0; }
+    }
+
+    .leak-counter {
+      font-variant-numeric: tabular-nums;
+      transition: color 0.2s ease;
+    }
+
+    .drift-tag {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      padding: 1px 6px;
+      border: 1px solid var(--critical);
+      color: var(--critical);
+      background: color-mix(in srgb, var(--critical) 6%, transparent);
+    }
+
+    .match-dot {
+      transition: all 0.3s ease;
+    }
+
+    .section-title {
+      font-feature-settings: "ss02";
+      letter-spacing: -0.025em;
+    }
+
+    .mono {
+      font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-feature-settings: "tnum";
+    }
+
+    .hairline {
+      border-color: var(--hairline);
+    }
+
+    .evidence-line {
+      stroke: var(--hairline);
+      stroke-width: 1;
+    }
+
+    .finding {
+      animation: finding-pop 0.4s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+    }
+
+    .subtle-pulse {
+      animation: subtle-pulse 2.4s ease-in-out infinite;
+    }
+
+    .recon-progress {
+      transition: width 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+  </style>
+</head>
+<body class="bg-[#FAF8F3] text-[#0E0E0F]">
+  <div class="max-w-5xl mx-auto px-8 py-14">
+
+    <!-- Header -->
+    <div class="flex items-center justify-between mb-10">
+      <div>
+        <div class="inline-flex items-center gap-x-2 px-3 py-1 rounded text-[10px] font-semibold tracking-[0.08em] border border-[#D4CFC5] text-[#6B6660] mb-3">
+          VISUAL SCENARIO
+        </div>
+        <h1 class="text-5xl font-semibold tracking-tighter section-title">The Diverging Ledgers</h1>
+        <p class="text-xl text-[#6B6660] mt-2 max-w-md">
+          What Driftcheck actually sees when it reconciles Stripe against your database.
+        </p>
+      </div>
+      <div class="text-right text-sm text-[#6B6660]">
+        90-day window<br>
+        <span class="text-[#0E0E0F] font-medium">Live reconciliation</span>
+      </div>
+    </div>
+
+    <!-- The Diagram -->
+    <div class="editorial-surface rounded p-10 border border-[#D4CFC5]">
+      <div class="flex justify-center">
+        <svg id="ledgers" width="920" height="520" viewBox="0 0 920 520" class="drop-shadow-sm">
+          <defs>
+            <!-- Subtle paper grain -->
+            <pattern id="paper" width="3" height="3" patternUnits="userSpaceOnUse">
+              <path d="M 3 0 L 0 0 0 3" fill="none" stroke="#F5F3EB" stroke-width="0.6" opacity="0.6"/>
+            </pattern>
+
+            <!-- Gradient for healthy connections -->
+            <linearGradient id="healthy" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#2F6B3A" stop-opacity="0.25"/>
+              <stop offset="100%" stop-color="#2F6B3A" stop-opacity="0.12"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Background -->
+          <rect width="920" height="520" fill="url(#paper)"/>
+
+          <!-- Column headers -->
+          <!-- Stripe header -->
+          <g>
+            <rect x="40" y="28" width="360" height="46" rx="2" fill="#F8F6F0" stroke="#D4CFC5"/>
+            <text x="60" y="50" fill="#3D3D85" font-size="13" font-weight="600">STRIPE — source of truth for revenue</text>
+            <text x="60" y="66" fill="#6B6660" font-size="10">events · invoices · subscriptions</text>
+          </g>
+
+          <!-- App DB header -->
+          <g>
+            <rect x="520" y="28" width="360" height="46" rx="2" fill="#F8F6F0" stroke="#D4CFC5"/>
+            <text x="540" y="50" fill="#0E0E0F" font-size="13" font-weight="600">YOUR APP DATABASE</text>
+            <text x="540" y="66" fill="#6B6660" font-size="10">what your code believes is true</text>
+          </g>
+
+          <!-- Driftcheck label (center top) -->
+          <g>
+            <rect x="418" y="28" width="84" height="46" rx="2" fill="#3D3D85"/>
+            <text x="460" y="50" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">DRIFTCHECK</text>
+            <text x="460" y="66" fill="#C5C2E0" font-size="9" text-anchor="middle">RECONCILING</text>
+          </g>
+
+          <!-- === LEDGER ROWS === -->
+
+          <!-- Row 1: Perfect match (cus_1a2b) -->
+          <g id="row1">
+            <!-- Stripe side -->
+            <rect x="40" y="92" width="360" height="52" fill="#fff" stroke="#D4CFC5"/>
+            <text x="52" y="112" fill="#0E0E0F" font-size="11" font-weight="500" class="mono">cus_1a2b3c · pro_monthly</text>
+            <text x="52" y="128" fill="#6B6660" font-size="10" class="mono">invoice.paid · $89 · 2026-02-11</text>
+
+            <!-- Connection (healthy) -->
+            <path id="conn1" d="M 402 118 Q 440 118 518 118" fill="none" stroke="#2F6B3A" stroke-width="1.5" opacity="0.35"/>
+
+            <!-- Match dot -->
+            <circle id="dot1" cx="460" cy="118" r="3.5" fill="#2F6B3A" opacity="0.5"/>
+
+            <!-- App side -->
+            <rect x="520" y="92" width="360" height="52" fill="#fff" stroke="#D4CFC5"/>
+            <text x="532" y="112" fill="#0E0E0F" font-size="11" font-weight="500" class="mono">cus_1a2b3c · pro_monthly</text>
+            <text x="532" y="128" fill="#6B6660" font-size="10" class="mono">status: active · period_end: 2026-03-11</text>
+          </g>
+
+          <!-- Row 2: D1 — Stuck silent event (the big one) -->
+          <g id="row2">
+            <!-- Stripe side (event happened) -->
+            <rect x="40" y="148" width="360" height="52" fill="#fff" stroke="#D4CFC5"/>
+            <text x="52" y="168" fill="#0E0E0F" font-size="11" font-weight="500" class="mono">cus_4f7k9p · starter</text>
+            <text x="52" y="184" fill="#6B6660" font-size="10" class="mono">invoice.paid · $29 · 2025-11-03</text>
+
+            <!-- App side (missing / stale) -->
+            <rect x="520" y="148" width="360" height="52" fill="#fff" stroke="#D4CFC5"/>
+            <text x="532" y="168" fill="#0E0E0F" font-size="11" font-weight="500" class="mono">cus_4f7k9p · starter</text>
+            <text id="row2-app-text" x="532" y="184" fill="#6B6660" font-size="10" class="mono">last_event: 2025-08-12 (stale)</text>
+
+            <!-- Healthy connection that will break -->
+            <path id="conn2" d="M 402 174 Q 440 174 518 174" fill="none" stroke="#2F6B3A" stroke-width="1.5" opacity="0.35"/>
+            <circle id="dot2" cx="460" cy="174" r="3.5" fill="#2F6B3A" opacity="0.5"/>
+          </g>
+
+          <!-- Row 3: D5 Ghost customer -->
+          <g id="row3">
+            <!-- Stripe side only (ghost) -->
+            <rect x="40" y="204" width="360" height="52" fill="#fff" stroke="#D4CFC5"/>
+            <text x="52" y="224" fill="#0E0E0F" font-size="11" font-weight="500" class="mono">cus_9xK3mL · pro_monthly</text>
+            <text x="52" y="240" fill="#6B6660" font-size="10" class="mono">charge.succeeded · $89 · 2026-01-28</text>
+
+            <!-- Empty space on app side -->
+            <rect x="520" y="204" width="360" height="52" fill="#FAF8F3" stroke="#D4CFC5" stroke-dasharray="2 2"/>
+            <text x="532" y="232" fill="#9A9590" font-size="10" font-style="italic">no matching email in CSV</text>
+
+            <!-- No connection initially -->
+            <circle id="dot3" cx="460" cy="230" r="3.5" fill="#D4CFC5" opacity="0.6"/>
+          </g>
+
+          <!-- Row 4: D3 State mismatch -->
+          <g id="row4">
+            <!-- Stripe side -->
+            <rect x="40" y="260" width="360" height="52" fill="#fff" stroke="#D4CFC5"/>
+            <text x="52" y="280" fill="#0E0E0F" font-size="11" font-weight="500" class="mono">cus_7pQ2vR · enterprise</text>
+            <text x="52" y="296" fill="#6B6660" font-size="10" class="mono">subscription: active · $299/mo</text>
+
+            <!-- App side (wrong status) -->
+            <rect x="520" y="260" width="360" height="52" fill="#fff" stroke="#D4CFC5"/>
+            <text x="532" y="280" fill="#0E0E0F" font-size="11" font-weight="500" class="mono">cus_7pQ2vR · enterprise</text>
+            <text id="row4-app-text" x="532" y="296" fill="#6B6660" font-size="10" class="mono">status: canceled · 2025-12-01</text>
+
+            <path id="conn4" d="M 402 286 Q 440 286 518 286" fill="none" stroke="#2F6B3A" stroke-width="1.5" opacity="0.35"/>
+            <circle id="dot4" cx="460" cy="286" r="3.5" fill="#2F6B3A" opacity="0.5"/>
+          </g>
+
+          <!-- Row 5: D7 Trial drift -->
+          <g id="row5">
+            <!-- Stripe side -->
+            <rect x="40" y="316" width="360" height="52" fill="#fff" stroke="#D4CFC5"/>
+            <text x="52" y="336" fill="#0E0E0F" font-size="11" font-weight="500" class="mono">cus_2hM8nT · starter</text>
+            <text x="52" y="352" fill="#6B6660" font-size="10" class="mono">trial_ends: 2026-02-28 (ended)</text>
+
+            <!-- App side (still thinks trialing) -->
+            <rect x="520" y="316" width="360" height="52" fill="#fff" stroke="#D4CFC5"/>
+            <text x="532" y="336" fill="#0E0E0F" font-size="11" font-weight="500" class="mono">cus_2hM8nT · starter</text>
+            <text id="row5-app-text" x="532" y="352" fill="#6B6660" font-size="10" class="mono">status: trialing · ends 2026-03-15</text>
+
+            <path id="conn5" d="M 402 342 Q 440 342 518 342" fill="none" stroke="#2F6B3A" stroke-width="1.5" opacity="0.35"/>
+            <circle id="dot5" cx="460" cy="342" r="3.5" fill="#2F6B3A" opacity="0.5"/>
+          </g>
+
+          <!-- === DRIFT FILAMENTS (animated on trigger) === -->
+          <!-- These are drawn on demand by JS -->
+
+          <!-- Bottom summary bar -->
+          <rect x="40" y="390" width="840" height="68" fill="#F8F6F0" stroke="#D4CFC5"/>
+
+          <text x="56" y="415" fill="#6B6660" font-size="11">TOTAL DIRECTIONAL LEAKAGE (90d)</text>
+
+          <!-- The big number -->
+          <text id="leak-total" x="56" y="446" fill="#A12C2C" font-size="28" font-weight="600" class="mono">$0</text>
+          <text x="185" y="446" fill="#6B6660" font-size="13" class="mono">/ mo across 3 findings</text>
+
+          <!-- Recon progress -->
+          <g>
+            <rect x="520" y="408" width="340" height="6" fill="#EDE9E0" rx="1"/>
+            <rect id="progress-bar" x="520" y="408" width="0" height="6" fill="#3D3D85" rx="1" class="recon-progress"/>
+          </g>
+          <text id="progress-label" x="520" y="432" fill="#6B6660" font-size="10">SCANNING 90-DAY WINDOW…</text>
+        </svg>
+      </div>
+
+      <!-- Controls -->
+      <div class="mt-8 pt-6 border-t border-[#D4CFC5]">
+        <div class="flex items-center gap-x-3 flex-wrap">
+          <button onclick="triggerD1()"
+                  class="px-5 h-10 rounded border border-[#D4CFC5] hover:bg-[#F8F6F0] text-sm font-medium flex items-center gap-x-2 transition-colors">
+            <span class="text-[#A12C2C]">D1</span>
+            <span>Silent webhook (stuck event)</span>
+          </button>
+
+          <button onclick="triggerD5()"
+                  class="px-5 h-10 rounded border border-[#D4CFC5] hover:bg-[#F8F6F0] text-sm font-medium flex items-center gap-x-2 transition-colors">
+            <span class="text-[#A12C2C]">D5</span>
+            <span>Ghost customer</span>
+          </button>
+
+          <button onclick="triggerD3()"
+                  class="px-5 h-10 rounded border border-[#D4CFC5] hover:bg-[#F8F6F0] text-sm font-medium flex items-center gap-x-2 transition-colors">
+            <span class="text-[#A12C2C]">D3</span>
+            <span>State inversion</span>
+          </button>
+
+          <button onclick="triggerD7()"
+                  class="px-5 h-10 rounded border border-[#D4CFC5] hover:bg-[#F8F6F0] text-sm font-medium flex items-center gap-x-2 transition-colors">
+            <span class="text-[#A12C2C]">D7</span>
+            <span>Trial drift</span>
+          </button>
+
+          <div class="flex-1"></div>
+
+          <button onclick="runFullRecon()"
+                  class="px-6 h-10 rounded bg-[#3D3D85] text-white text-sm font-semibold flex items-center gap-x-2 hover:bg-[#2F2F6B] transition-colors">
+            RUN FULL 90-DAY RECONCILIATION
+          </button>
+
+          <button onclick="resetAll()"
+                  class="px-5 h-10 rounded border border-[#D4CFC5] hover:bg-[#F8F6F0] text-sm font-medium text-[#6B6660]">
+            RESET
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Explanation -->
+    <div class="max-w-2xl mt-8 text-[15px] leading-relaxed text-[#6B6660]">
+      Each row is one customer subscription. The left ledger is what Stripe recorded.
+      The right ledger is what your application stored. When the two stop agreeing,
+      Driftcheck draws the red filament, tags the detector, and prices the leakage.
+      No action required from you — the diagram above is exactly what the PDF will show.
+    </div>
+
+  </div>
+
+  <script>
+    // Tailwind script not needed — we use inline styles + CSS vars
+
+    let leakTotal = 0;
+    let findings = 0;
+    const svg = document.getElementById('ledgers');
+
+    function formatUSD(n) {
+      return '$' + n.toLocaleString();
+    }
+
+    function updateLeak(amountAdded, detector) {
+      leakTotal += amountAdded;
+      findings += 1;
+
+      const el = document.getElementById('leak-total');
+      el.textContent = formatUSD(leakTotal);
+      el.style.color = '#A12C2C';
+
+      // subtle flash
+      el.style.transition = 'none';
+      el.style.transform = 'scale(1.06)';
+      setTimeout(() => {
+        el.style.transition = 'color 0.2s ease, transform 0.3s cubic-bezier(0.4,0,0.2,1)';
+        el.style.transform = 'scale(1)';
+      }, 40);
+
+      // update subtitle
+      const sub = document.querySelector('#ledgers text:nth-child(20)'); // rough, we use id instead
+      const progressLabel = document.getElementById('progress-label');
+      progressLabel.textContent = `${findings} FINDINGS · ${formatUSD(leakTotal)}/MO DIRECTIONAL IMPACT`;
+      progressLabel.style.fill = '#A12C2C';
+    }
+
+    function drawDriftThread(x1, y, x2, detectorLabel, rowId) {
+      // Create a red dashed filament from Stripe side to the gap
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", `M ${x1} ${y} Q ${x1 + 38} ${y} ${x2 - 38} ${y}`);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "#A12C2C");
+      path.setAttribute("stroke-width", "1.75");
+      path.setAttribute("stroke-dasharray", "2.5 3");
+      path.setAttribute("opacity", "0.85");
+      path.setAttribute("id", `thread-${rowId}`);
+
+      // animate dash offset for "drawing" feel
+      path.style.strokeDashoffset = "48";
+      path.style.transition = "stroke-dashoffset 1.6s cubic-bezier(0.25, 0.1, 0.25, 1)";
+
+      svg.appendChild(path);
+
+      // trigger draw
+      requestAnimationFrame(() => {
+        path.style.strokeDashoffset = "0";
+      });
+
+      // Add detector tag near the middle
+      const tag = document.createElementNS("http://www.w3.org/2000/svg", "text");
+      tag.setAttribute("x", x1 + 52);
+      tag.setAttribute("y", y - 9);
+      tag.setAttribute("fill", "#A12C2C");
+      tag.setAttribute("font-size", "9");
+      tag.setAttribute("font-weight", "700");
+      tag.setAttribute("letter-spacing", "0.06em");
+      tag.textContent = detectorLabel;
+      tag.setAttribute("id", `tag-${rowId}`);
+      svg.appendChild(tag);
+
+      return path;
+    }
+
+    function breakConnection(dotId, connId) {
+      const dot = document.getElementById(dotId);
+      const conn = document.getElementById(connId);
+      if (dot) {
+        dot.setAttribute("fill", "#A12C2C");
+        dot.setAttribute("opacity", "0.9");
+      }
+      if (conn) {
+        conn.setAttribute("stroke", "#A12C2C");
+        conn.setAttribute("opacity", "0.65");
+      }
+    }
+
+    // === SCENARIO TRIGGERS ===
+
+    function triggerD1() {
+      // Silent webhook — row 2 (cus_4f7k9p)
+      const row2App = document.getElementById('row2-app-text');
+      if (row2App && row2App.textContent.includes('stale')) return; // already triggered
+
+      breakConnection('dot2', 'conn2');
+
+      // Change app text to show contradiction
+      if (row2App) {
+        row2App.textContent = 'no matching invoice.paid row';
+        row2App.setAttribute('fill', '#A12C2C');
+      }
+
+      drawDriftThread(402, 174, 518, 'D1', 'd1');
+
+      // Add $29 × 4 months = $116
+      setTimeout(() => {
+        updateLeak(116, 'D1');
+      }, 420);
+    }
+
+    function triggerD5() {
+      // Ghost customer — row 3 (cus_9xK3mL)
+      const dot = document.getElementById('dot3');
+      if (!dot || dot.getAttribute('fill') === '#A12C2C') return;
+
+      // No healthy connection existed — draw red thread straight to the ghost space
+      drawDriftThread(402, 230, 518, 'D5', 'd5');
+
+      // Tint the ghost row slightly
+      const ghostRect = document.querySelector('#row3 rect[x="40"]');
+      if (ghostRect) ghostRect.setAttribute('fill', '#FFF5F5');
+
+      setTimeout(() => {
+        updateLeak(89, 'D5');
+      }, 380);
+    }
+
+    function triggerD3() {
+      // State mismatch — row 4
+      const row4App = document.getElementById('row4-app-text');
+      if (!row4App || row4App.textContent.includes('canceled')) return;
+
+      breakConnection('dot4', 'conn4');
+
+      row4App.textContent = 'status: canceled · 2025-12-01';
+      row4App.setAttribute('fill', '#A12C2C');
+
+      drawDriftThread(402, 286, 518, 'D3', 'd3');
+
+      setTimeout(() => {
+        updateLeak(299, 'D3'); // high value plan
+      }, 520);
+    }
+
+    function triggerD7() {
+      const row5App = document.getElementById('row5-app-text');
+      if (!row5App || row5App.textContent.includes('ended')) return;
+
+      breakConnection('dot5', 'conn5');
+
+      row5App.textContent = 'still trialing (should be active)';
+      row5App.setAttribute('fill', '#A12C2C');
+
+      drawDriftThread(402, 342, 518, 'D7', 'd7');
+
+      setTimeout(() => {
+        updateLeak(29, 'D7');
+      }, 310);
+    }
+
+    function runFullRecon() {
+      // Orchestrated sequence — the "wow" moment
+      const progress = document.getElementById('progress-bar');
+      const label = document.getElementById('progress-label');
+
+      progress.setAttribute('width', '0');
+      label.textContent = 'PULLING 90 DAYS FROM STRIPE + CSV…';
+      label.style.fill = '#3D3D85';
+
+      // Step 1
+      setTimeout(() => {
+        progress.setAttribute('width', '28');
+        label.textContent = 'RUNNING D1 + D2 (STRIPE-ONLY DETECTORS)…';
+      }, 420);
+
+      // D1 fires
+      setTimeout(() => {
+        triggerD1();
+        progress.setAttribute('width', '52');
+      }, 980);
+
+      // D5
+      setTimeout(() => {
+        triggerD5();
+        progress.setAttribute('width', '71');
+        label.textContent = 'CROSS-CHECKING CSV AGAINST STRIPE (D3–D7)…';
+      }, 1850);
+
+      // D3
+      setTimeout(() => {
+        triggerD3();
+        progress.setAttribute('width', '86');
+      }, 2650);
+
+      // D7 + finish
+      setTimeout(() => {
+        triggerD7();
+        progress.setAttribute('width', '100');
+        label.textContent = 'RECONCILIATION COMPLETE — 4 FINDINGS';
+        label.style.fill = '#A12C2C';
+
+        // Final "PDF sealed" micro-moment
+        setTimeout(() => {
+          const seal = document.createElementNS("http://www.w3.org/2000/svg", "text");
+          seal.setAttribute("x", "780");
+          seal.setAttribute("y", "378");
+          seal.setAttribute("fill", "#3D3D85");
+          seal.setAttribute("font-size", "9");
+          seal.setAttribute("font-weight", "600");
+          seal.textContent = "PDF + EMAIL SENT";
+          svg.appendChild(seal);
+
+          setTimeout(() => {
+            seal.style.transition = "opacity 1.1s ease";
+            seal.style.opacity = "0";
+            setTimeout(() => seal.parentNode?.removeChild(seal), 1200);
+          }, 1600);
+        }, 900);
+      }, 3450);
+    }
+
+    function resetAll() {
+      // Remove all dynamic threads and tags
+      const threads = svg.querySelectorAll('path[id^="thread-"]');
+      threads.forEach(t => t.parentNode.removeChild(t));
+
+      const tags = svg.querySelectorAll('text[id^="tag-"]');
+      tags.forEach(t => t.parentNode.removeChild(t));
+
+      const seals = svg.querySelectorAll('text');
+      seals.forEach(t => {
+        if (t.textContent.includes('PDF') || t.textContent.includes('SENT')) {
+          t.parentNode.removeChild(t);
+        }
+      });
+
+      // Restore dots and connections
+      const dots = ['dot1','dot2','dot3','dot4','dot5'];
+      const conns = ['conn1','conn2','conn3','conn4','conn5'];
+
+      dots.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.setAttribute('fill', id === 'dot3' ? '#D4CFC5' : '#2F6B3A');
+          el.setAttribute('opacity', id === 'dot3' ? '0.6' : '0.5');
+        }
+      });
+
+      conns.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.setAttribute('stroke', '#2F6B3A');
+          el.setAttribute('opacity', '0.35');
+        }
+      });
+
+      // Restore texts
+      const r2 = document.getElementById('row2-app-text');
+      if (r2) { r2.textContent = 'last_event: 2025-08-12 (stale)'; r2.setAttribute('fill', '#6B6660'); }
+
+      const r4 = document.getElementById('row4-app-text');
+      if (r4) { r4.textContent = 'status: canceled · 2025-12-01'; r4.setAttribute('fill', '#6B6660'); }
+
+      const r5 = document.getElementById('row5-app-text');
+      if (r5) { r5.textContent = 'status: trialing · ends 2026-03-15'; r5.setAttribute('fill', '#6B6660'); }
+
+      // Restore ghost rect fill
+      const ghost = document.querySelector('#row3 rect[x="40"]');
+      if (ghost) ghost.setAttribute('fill', '#fff');
+
+      // Reset counters
+      leakTotal = 0;
+      findings = 0;
+      document.getElementById('leak-total').textContent = '$0';
+      document.getElementById('leak-total').style.color = '#A12C2C';
+
+      const progress = document.getElementById('progress-bar');
+      const label = document.getElementById('progress-label');
+      progress.setAttribute('width', '0');
+      label.textContent = 'SCANNING 90-DAY WINDOW…';
+      label.style.fill = '#6B6660';
+    }
+
+    // Keyboard support for demos
+    document.addEventListener('keydown', (e) => {
+      if (e.key.toLowerCase() === 'r') resetAll();
+      if (e.key === '1') triggerD1();
+      if (e.key === '5') triggerD5();
+      if (e.key === '3') triggerD3();
+      if (e.key === '7') triggerD7();
+      if (e.key.toLowerCase() === 'f') runFullRecon();
+    });
+
+    // Boot with a tiny hint in console
+    console.log('%c[Driftcheck] Two Ledgers scenario ready. Keys: 1=D1, 3=D3, 5=D5, 7=D7, F=full recon, R=reset', 'color:#8B8680');
+  </script>
+</body>
+</html>
