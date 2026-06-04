@@ -23,16 +23,38 @@ import {
 import type { AccountSnapshot } from "./account-data";
 import type { DriftFinding, Subscription } from "@/lib/db/schema";
 
-const STATUS_LABEL: Record<Subscription["status"], string> = {
-  trialing: "Trialing",
-  active: "Active",
-  past_due: "Past due",
-  canceled: "Canceled",
-  incomplete: "Incomplete",
-  incomplete_expired: "Incomplete (expired)",
-  unpaid: "Unpaid",
-  paused: "Paused",
-};
+type StatusTone = "good" | "accent" | "critical" | "muted";
+
+/** Status dot color + plain-language headline for the statement header. */
+function subStatusMeta(sub: Subscription | null): {
+  tone: StatusTone;
+  headline: string;
+} {
+  if (!sub) return { tone: "muted", headline: "Setting up your subscription…" };
+  if (sub.cancelAtPeriodEnd)
+    return { tone: "muted", headline: "Canceling at period end." };
+  switch (sub.status) {
+    case "active":
+      return { tone: "good", headline: "Active subscription." };
+    case "trialing":
+      return { tone: "accent", headline: "Trial active." };
+    case "past_due":
+      return { tone: "critical", headline: "Payment past due." };
+    case "unpaid":
+      return { tone: "critical", headline: "Subscription unpaid." };
+    case "canceled":
+      return { tone: "muted", headline: "Subscription canceled." };
+    case "incomplete":
+    case "incomplete_expired":
+      return { tone: "muted", headline: "Subscription incomplete." };
+    case "paused":
+      return { tone: "muted", headline: "Subscription paused." };
+    default: {
+      const _exhaustive: never = sub.status;
+      return { tone: "muted", headline: String(_exhaustive) };
+    }
+  }
+}
 
 export interface AccountViewProps {
   user: { email: string };
@@ -57,6 +79,15 @@ export function AccountView({
   const sub = snapshot.subscription;
   const job = snapshot.lastMonitorJob;
   const findings = snapshot.topFindings;
+  const statusMeta = subStatusMeta(sub);
+  const scanSubLine =
+    job && job.status === "completed"
+      ? `Last scan ${fmtDateTimeUtc(job.createdAt)} — ${
+          job.newFindingsCount === 0
+            ? "clean"
+            : `${job.newFindingsCount} finding${job.newFindingsCount === 1 ? "" : "s"}`
+        }`
+      : "Nightly check · 06:00 UTC";
 
   return (
     <div className="dc-page flex flex-1 flex-col">
@@ -90,7 +121,7 @@ export function AccountView({
                   opacity: 0.5,
                 }}
               >
-                Sign out
+                Sign Out
               </button>
             ) : (
               <form action={signOutAction}>
@@ -104,7 +135,7 @@ export function AccountView({
                     cursor: "pointer",
                   }}
                 >
-                  Sign out
+                  Sign Out
                 </button>
               </form>
             )}
@@ -163,79 +194,87 @@ export function AccountView({
           </div>
         ) : null}
 
-        {sub && sub.status === "active" && !sub.cancelAtPeriodEnd ? (
-          <div className="dc-success-card" role="status">
-            <p className="dc-success-card__eyebrow">
-              <span aria-hidden className="dc-success-card__check">
-                ✓
-              </span>{" "}
-              Active subscription
+        {/* ─── Statement header: subscription status + next scan ──────── */}
+        <section className="dc-acct-statement" aria-label="Monitor status">
+          <div className="dc-acct-statement__main">
+            <p className="dc-acct-statement__eyebrow">Continuous monitor</p>
+            <p className="dc-acct-statement__headline">
+              <span
+                className={`dc-statedot dc-statedot--${statusMeta.tone}`}
+                aria-hidden
+              />
+              {statusMeta.headline}
             </p>
-            <h2 className="dc-success-card__h">
-              You&rsquo;re subscribed to {BRAND_NAME} Monitor.
-            </h2>
-            <p className="dc-success-card__sub">{renderSubLine(sub)}</p>
-          </div>
-        ) : null}
-
-        {/* ─── Subscription ──────────────────────────────────────────── */}
-        <section aria-labelledby="acct-sub-h2" className="dc-block dc-block--account">
-          <div className="dc-block__head">
-            <p className="dc-block__eyebrow">§ 01 · Subscription</p>
-            <h2 id="acct-sub-h2" className="dc-block__h2">
-              {sub
-                ? `${STATUS_LABEL[sub.status]}${sub.cancelAtPeriodEnd ? " · canceling at period end" : ""}`
-                : "Setting up your subscription…"}
-            </h2>
-            <p className="dc-block__sub">
+            <p className="dc-acct-statement__detail">
               {sub
                 ? renderSubLine(sub)
                 : "Stripe hasn't finished propagating your checkout. Refresh in a few seconds."}
             </p>
+            {sub ? (
+              isSandbox ? (
+                <button
+                  type="button"
+                  className="dc-acct-statement__manage"
+                  disabled
+                >
+                  Manage billing →
+                </button>
+              ) : (
+                <form action={openCustomerPortalAction}>
+                  <button type="submit" className="dc-acct-statement__manage">
+                    Manage billing →
+                  </button>
+                </form>
+              )
+            ) : null}
           </div>
 
-          {sub ? (
-            isSandbox ? (
-              <button type="button" className="dc-btn" disabled>
-                Manage billing
-                <span className="dc-btn__arrow" aria-hidden>
-                  →
-                </span>
-              </button>
+          <div className="dc-acct-statement__scan">
+            <p className="dc-acct-statement__scan-lbl">Next scan</p>
+            {snapshot.hasAudit ? (
+              <>
+                <p className="dc-acct-statement__scan-val">
+                  <span className="dc-statedot dc-statedot--armed" aria-hidden />
+                  {fmtDateTimeUtc(snapshot.nextScanAt)}
+                </p>
+                <p className="dc-acct-statement__scan-sub">{scanSubLine}</p>
+                {snapshot.latestAuditRunId ? (
+                  <Link
+                    className="dc-acct-statement__scan-link"
+                    href={`/audits/${snapshot.latestAuditRunId}`}
+                  >
+                    Latest run: open report ↗
+                  </Link>
+                ) : null}
+              </>
             ) : (
-              <form action={openCustomerPortalAction}>
-                <button type="submit" className="dc-btn">
-                  Manage billing
-                  <span className="dc-btn__arrow" aria-hidden>
-                    →
-                  </span>
-                </button>
-              </form>
-            )
-          ) : null}
+              <>
+                <p className="dc-acct-statement__scan-val dc-acct-statement__scan-val--idle">
+                  Not armed
+                </p>
+                <p className="dc-acct-statement__scan-sub">
+                  Run your first audit to start the monitor.
+                </p>
+              </>
+            )}
+          </div>
         </section>
 
-        {/* ─── Scan + re-upload ──────────────────────────────────────── */}
-        <section aria-labelledby="acct-scan-h2" className="dc-block dc-block--account">
+        {/* ─── Update the monitor: CSV re-upload ──────────────────────── */}
+        <section
+          aria-labelledby="acct-monitor-h2"
+          className="dc-block dc-block--account"
+        >
           <div className="dc-block__head">
-            <p className="dc-block__eyebrow">§ 02 · Continuous monitor</p>
-            <h2 id="acct-scan-h2" className="dc-block__h2">
+            <p className="dc-block__eyebrow">§ 01 · Update the monitor</p>
+            <h2 id="acct-monitor-h2" className="dc-block__h2">
               {snapshot.hasAudit
-                ? renderScanHeadline(job, snapshot.nextScanAt)
+                ? "Re-upload your CSV anytime."
                 : "Run your first audit to start the monitor."}
             </h2>
             <p className="dc-block__sub">
               {snapshot.hasAudit ? (
-                snapshot.latestAuditRunId ? (
-                  <>
-                    Latest run:{" "}
-                    <Link href={`/audits/${snapshot.latestAuditRunId}`}>
-                      open report ↗
-                    </Link>
-                  </>
-                ) : (
-                  "Latest run is still processing."
-                )
+                "The monitor re-checks every night and emails you only when something new drifts."
               ) : (
                 <>
                   The monitor scans against the CSV from your most recent
@@ -338,7 +377,7 @@ export function AccountView({
             className="dc-block dc-block--account"
           >
             <div className="dc-block__head">
-              <p className="dc-block__eyebrow">§ 03 · Top findings</p>
+              <p className="dc-block__eyebrow">§ 02 · Top findings</p>
               <h2 id="acct-findings-h2" className="dc-block__h2">
                 {findings.length} unacknowledged
               </h2>
@@ -362,7 +401,7 @@ export function AccountView({
             className="dc-block dc-block--account"
           >
             <div className="dc-block__head">
-              <p className="dc-block__eyebrow">§ 04 · Audit history</p>
+              <p className="dc-block__eyebrow">§ 03 · Audit history</p>
               <h2 id="acct-history-h2" className="dc-block__h2">
                 {snapshot.auditHistory.length === 1
                   ? "1 audit on file"
@@ -373,25 +412,37 @@ export function AccountView({
                 revisit its findings.
               </p>
             </div>
-            <ul className="dc-runlist">
-              {snapshot.auditHistory.map((r) => (
-                <li key={r.id} className="dc-runlist__row">
-                  <span className="dc-runlist__date">{fmtDate(r.createdAt)}</span>
-                  <span className="dc-runlist__meta">
-                    {r.findingsCount}{" "}
-                    {r.findingsCount === 1 ? "finding" : "findings"}
-                    {r.totalLeakageCents > 0
-                      ? ` · $${(r.totalLeakageCents / 100).toLocaleString("en-US", {
-                          maximumFractionDigits: 0,
-                        })} at risk`
-                      : ""}
-                  </span>
-                  <Link className="dc-runlist__link" href={`/audits/${r.id}`}>
-                    open report ↗
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <div className="dc-runlist">
+              <div className="dc-runlist__head" aria-hidden>
+                <span>Date</span>
+                <span>Findings</span>
+                <span className="dc-runlist__col-risk">At risk</span>
+                <span className="dc-runlist__col-report">Report</span>
+              </div>
+              <ul className="dc-runlist__body">
+                {snapshot.auditHistory.map((r) => (
+                  <li key={r.id} className="dc-runlist__row">
+                    <span className="dc-runlist__date">
+                      {fmtDate(r.createdAt)}
+                    </span>
+                    <span className="dc-runlist__count">
+                      {r.findingsCount}{" "}
+                      {r.findingsCount === 1 ? "finding" : "findings"}
+                    </span>
+                    <span className="dc-runlist__risk">
+                      {r.totalLeakageCents > 0
+                        ? `$${(r.totalLeakageCents / 100).toLocaleString("en-US", {
+                            maximumFractionDigits: 0,
+                          })}`
+                        : "—"}
+                    </span>
+                    <Link className="dc-runlist__link" href={`/audits/${r.id}`}>
+                      open report ↗
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </section>
         ) : null}
       </main>
@@ -410,26 +461,6 @@ function renderSubLine(sub: Subscription): string {
     return `Next bill: ${fmtDate(sub.currentPeriodEnd)} — $${MONITOR_PRICE_USD}.`;
   }
   return `$${MONITOR_PRICE_USD}/mo. Cancel any time from the billing portal.`;
-}
-
-function renderScanHeadline(
-  job: { status: string; createdAt: Date; newFindingsCount: number } | null,
-  nextScanAt: Date,
-): string {
-  if (!job) {
-    return `Next scan: ${fmtDateTimeUtc(nextScanAt)}.`;
-  }
-  if (job.status === "completed") {
-    const found = job.newFindingsCount;
-    const last = `Last scan ${fmtDateTimeUtc(job.createdAt)}`;
-    const next = `next ${fmtDateTimeUtc(nextScanAt)}`;
-    if (found === 0) return `${last} — clean. ${next}.`;
-    return `${last} — ${found} finding${found === 1 ? "" : "s"}. ${next}.`;
-  }
-  if (job.status === "failed") {
-    return `Last scan failed. Next attempt: ${fmtDateTimeUtc(nextScanAt)}.`;
-  }
-  return `Scan in progress. Next regular tick: ${fmtDateTimeUtc(nextScanAt)}.`;
 }
 
 const DATE_FMT = new Intl.DateTimeFormat("en-US", {

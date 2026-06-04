@@ -934,31 +934,57 @@ html[data-theme] body { background: var(--dc-bg); }
   border-radius: 2px;
   margin-top: 24px;
 }
-/* Audit-history list (/account §04): hairline-ruled rows — date · meta · link. */
-.dc-runlist {
-  list-style: none;
-  margin: 24px 0 0;
-  padding: 0;
-  border-top: 1px solid var(--dc-hairline);
-}
+/* Audit-history ledger (/account §03): mono column header + tabular rows.
+   Columns: date · findings · at-risk (firebrick, right) · report link. */
+.dc-runlist { margin: 24px 0 0; }
+.dc-runlist__body { list-style: none; margin: 0; padding: 0; }
+.dc-runlist__head,
 .dc-runlist__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 8.5em 1fr auto 7.5em;
   align-items: baseline;
-  gap: 16px;
-  padding: 14px 0;
+  gap: 24px;
+}
+.dc-runlist__head {
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--dc-hairline);
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+}
+.dc-runlist__col-risk { text-align: right; }
+.dc-runlist__col-report { text-align: right; }
+.dc-runlist__row {
+  padding: 13px 0;
   border-bottom: 1px solid var(--dc-hairline);
 }
 .dc-runlist__date {
   font-family: var(--dc-mono);
   font-size: 12px;
   color: var(--dc-text);
-  min-width: 7.5em;
+  font-variant-numeric: tabular-nums;
 }
-.dc-runlist__meta { flex: 1 1 auto; font-size: 13px; color: var(--dc-muted); }
-.dc-runlist__link { flex: none; font-size: 13px; }
+.dc-runlist__count { font-size: 13px; color: var(--dc-muted); }
+.dc-runlist__risk {
+  font-family: var(--dc-mono);
+  font-size: 13px;
+  color: var(--dc-critical);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.dc-runlist__link { font-size: 13px; text-align: right; }
 @media (max-width: 560px) {
-  .dc-runlist__row { flex-wrap: wrap; gap: 4px 12px; }
-  .dc-runlist__meta { order: 3; flex-basis: 100%; }
+  .dc-runlist__head { display: none; }
+  .dc-runlist__row {
+    grid-template-columns: 1fr auto;
+    gap: 2px 12px;
+  }
+  .dc-runlist__date { order: 1; }
+  .dc-runlist__risk { order: 2; }
+  .dc-runlist__count { order: 3; }
+  .dc-runlist__link { order: 4; }
 }
 /* Finding row: type + masked id stacked on the left, dollar impact + severity
    pill anchored right. $0 rows simply omit the amount (no dangling dash). */
@@ -1019,11 +1045,11 @@ html[data-theme] body { background: var(--dc-bg); }
   text-transform: uppercase;
   padding: 3px 8px;
   border: 1px solid currentColor;
-  border-radius: 999px;
+  border-radius: 2px;
   line-height: 1;
 }
 .dc-badge--critical { color: var(--dc-critical); }
-.dc-badge--high { color: #d9756a; }
+.dc-badge--high { color: var(--dc-accent); }
 .dc-badge--medium { color: var(--dc-muted); }
 .dc-badge--low { color: var(--dc-muted); opacity: 0.7; }
 
@@ -2286,52 +2312,146 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-notice--sandbox a:hover { color: var(--dc-accent); }
 
-/* Subscription-active success card on /account. Persistent affirmative
-   indicator that the trial converted to a paid subscription. Hairline
-   indigo accent (matches §01 eyebrow color), no fill, no shadow — same
-   editorial register as everything else. */
-.dc-success-card {
-  border: 1px solid var(--dc-accent);
+/* ─── /account statement header ──────────────────────────────────────────
+   The page's anchor: subscription status (left) + next-scan status (right),
+   read as one forensic "monitor statement". Hairline-ruled, no shadow. */
+.dc-acct-statement {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 44px;
+  align-items: stretch;
+  border: 1px solid var(--dc-hairline);
   border-radius: 2px;
-  padding: 20px 24px;
-  margin: 0 0 32px;
-  background: transparent;
+  padding: 28px 32px;
+  margin: 8px 0 8px;
 }
-.dc-success-card__eyebrow {
-  margin: 0 0 8px;
+@media (max-width: 720px) {
+  .dc-acct-statement {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 22px 20px;
+  }
+}
+.dc-acct-statement__eyebrow {
+  margin: 0 0 14px;
   font-family: var(--dc-mono);
   font-size: 11px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--dc-accent);
+  color: var(--dc-muted);
+}
+.dc-acct-statement__headline {
+  margin: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-.dc-success-card__check {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border: 1px solid var(--dc-accent);
-  border-radius: 50%;
-  font-size: 10px;
-  line-height: 1;
-}
-.dc-success-card__h {
-  margin: 0 0 8px;
+  gap: 12px;
   font-family: var(--dc-serif);
-  font-weight: 500;
-  font-size: 22px;
-  letter-spacing: -0.01em;
+  font-weight: 400;
+  font-size: clamp(22px, 2.6vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -0.014em;
+  font-variation-settings: "opsz" 32;
   color: var(--dc-text);
 }
-.dc-success-card__sub {
-  margin: 0;
-  color: var(--dc-muted);
+.dc-acct-statement__detail {
+  margin: 12px 0 0;
   font-size: 14px;
   line-height: 1.55;
+  color: var(--dc-muted);
+  max-width: 46ch;
+}
+/* Quiet underlined action — indigo is reserved for primary CTAs; billing
+   management is secondary, so it reads as a text link, not a filled button. */
+.dc-page .dc-acct-statement__manage {
+  margin-top: 18px;
+  font-family: var(--dc-sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--dc-text);
+  background: none;
+  border: 0;
+  padding: 4px 0;
+  cursor: pointer;
+  border-bottom: 1px solid var(--dc-hairline);
+  transition: color 150ms ease-out, border-color 150ms ease-out;
+}
+.dc-page .dc-acct-statement__manage:hover,
+.dc-page .dc-acct-statement__manage:focus-visible {
+  color: var(--dc-accent);
+  border-bottom-color: var(--dc-accent);
+}
+.dc-page .dc-acct-statement__manage:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* Right column — next-scan status, hairline-divided from the status side. */
+.dc-acct-statement__scan {
+  border-left: 1px solid var(--dc-hairline);
+  padding-left: 44px;
+  min-width: 230px;
+}
+@media (max-width: 720px) {
+  .dc-acct-statement__scan {
+    border-left: 0;
+    border-top: 1px solid var(--dc-hairline);
+    padding-left: 0;
+    padding-top: 20px;
+    min-width: 0;
+  }
+}
+.dc-acct-statement__scan-lbl {
+  margin: 0 0 10px;
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+}
+.dc-acct-statement__scan-val {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--dc-mono);
+  font-size: clamp(17px, 1.8vw, 20px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--dc-text);
+  font-variant-numeric: tabular-nums;
+}
+.dc-acct-statement__scan-val--idle { color: var(--dc-muted); font-weight: 400; }
+.dc-acct-statement__scan-sub {
+  margin: 8px 0 0;
+  font-family: var(--dc-mono);
+  font-size: 12px;
+  color: var(--dc-muted);
+}
+.dc-acct-statement__scan-link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+/* Status dots — small severity/state markers. Armed dot pulses (2s) to read
+   as "live", reduced-motion-gated per DESIGN.md. */
+.dc-statedot {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--dc-muted);
+}
+.dc-statedot--good { background: var(--dc-good); }
+.dc-statedot--accent { background: var(--dc-accent); }
+.dc-statedot--critical { background: var(--dc-critical); }
+.dc-statedot--muted { background: var(--dc-muted); }
+.dc-statedot--armed {
+  background: var(--dc-accent);
+  animation: dc-pulse 2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-statedot--armed { animation: none; }
 }
 
 .dc-intake-side dl { font-family: var(--dc-sans); margin: 0; }
