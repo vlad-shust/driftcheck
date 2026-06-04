@@ -75,23 +75,23 @@ test.describe("/upgrade page", () => {
 });
 
 test.describe("/upgrade audit_run gate", () => {
-  test("cold /upgrade hit redirects to / with no-audit banner", async ({
+  test("cold /upgrade hit redirects to / without the no-audit banner", async ({
     page,
   }) => {
     await page.goto("/upgrade");
     await expect(page).toHaveURL(/\/\?from=upgrade&reason=no_audit/);
-    await expect(page.getByRole("status")).toContainText(
-      /run your 30-second audit first/i,
-    );
+    await expect(
+      page.getByText(/run your 30-second audit first/i),
+    ).toHaveCount(0);
   });
 
-  test("malformed audit_run on /upgrade redirects to / with no-audit banner", async ({
+  test("malformed audit_run on /upgrade redirects to / without the no-audit banner", async ({
     page,
   }) => {
     await page.goto("/upgrade?audit_run=not-a-uuid");
     await expect(page).toHaveURL(/\/\?from=upgrade&reason=no_audit/);
-    await expect(page.getByRole("status")).toContainText(
-      /run your 30-second audit first/i,
-    );
+    await expect(
+      page.getByText(/run your 30-second audit first/i),
+    ).toHaveCount(0);
   });
 });
