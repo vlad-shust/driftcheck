@@ -264,6 +264,9 @@ export async function runScan(
       });
       findings.push(...d5.findings);
 
+      // D3 needs the created-since pull: its "phantom" direction (Stripe
+      // canceled + CSV active) requires CANCELED subs, which the active-subs
+      // pull excludes. So D3 stays windowed (status=all, created≥90d).
       const d3 = detectD3({
         workspaceId,
         auditRunId,
@@ -272,10 +275,17 @@ export async function runScan(
       });
       findings.push(...d3.findings);
 
+      // D6/D7/D4 compare the CSV against CURRENT subscription state and only
+      // act on non-canceled subs (dunning / period / plan-price). Read them off
+      // the unwindowed active-subs pull so long-standing drift on subs created
+      // before the 90d window is still caught — the activeSubscriptions set is a
+      // superset of what these would have seen in the windowed pull (it drops
+      // only canceled-recent subs, which none of D6/D7/D4 act on). The plan map
+      // is derived from the same set for consistency.
       const d6 = detectD6({
         workspaceId,
         auditRunId,
-        subscriptions,
+        subscriptions: activeSubscriptions,
         indexedCsv,
       });
       findings.push(...d6.findings);
@@ -283,16 +293,16 @@ export async function runScan(
       const d7 = detectD7({
         workspaceId,
         auditRunId,
-        subscriptions,
+        subscriptions: activeSubscriptions,
         indexedCsv,
       });
       findings.push(...d7.findings);
 
-      planMap = derivePlanMap(indexedCsv, subscriptions);
+      planMap = derivePlanMap(indexedCsv, activeSubscriptions);
       const d4 = detectD4({
         workspaceId,
         auditRunId,
-        subscriptions,
+        subscriptions: activeSubscriptions,
         indexedCsv,
         planMap,
       });

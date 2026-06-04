@@ -358,8 +358,9 @@ function CompletedReport({
         </p>
         <h1 className="dc-rpt__h1">No silent leaks found.</h1>
         <p className="dc-rpt__lede">
-          We scanned 90 days of your Stripe data and every webhook, customer,
-          and subscription we checked lined up. Keep it that way &mdash; the
+          We scanned the last 90 days of your Stripe activity plus every active
+          subscription, and everything we checked — webhooks, customers,
+          subscriptions — lined up. Keep it that way &mdash; the
           monitor re-checks automatically and pings you the moment something
           drifts.
         </p>
@@ -390,7 +391,7 @@ function CompletedReport({
             <strong>
               {snapshot.findingsCount} {findingsLabel}
             </strong>{" "}
-            in the last 90 days &middot; directional, severity-weighted
+            across 90 days + active subscriptions &middot; directional, severity-weighted
           </p>
         </div>
         <SeverityDonut

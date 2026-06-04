@@ -576,7 +576,7 @@ describe("runScan", () => {
           mrrCents: 2900,
         }),
       ],
-      subscriptionsCreated: [
+      activeSubscriptions: [
         {
           id: "sub_d6",
           status: "past_due",
@@ -597,6 +597,42 @@ describe("runScan", () => {
     expect(d6.dollarImpactCents).toBe(1885);
   });
 
+  it("catches drift on a sub created BEFORE the 90d window (reads the active-subs pull, not created-since)", async () => {
+    // Regression for the windowing fix: D6/D7/D4 read the unwindowed
+    // active-subscriptions pull, so a sub created >90 days ago — absent from
+    // listSubscriptionsCreatedSince — still gets cross-checked against the CSV.
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({
+          externalCustomerId: "cus_old",
+          email: "old@x.io",
+          status: "active",
+          mrrCents: 2900,
+        }),
+      ],
+      // The windowed pull is EMPTY (sub predates the 90d window); it exists
+      // only in the active-subs pull.
+      subscriptionsCreated: [],
+      activeSubscriptions: [
+        {
+          id: "sub_old",
+          status: "past_due",
+          customer: { id: "cus_old", email: "old@x.io" },
+          created: 1600000000, // ~2020 — far outside any creation window
+        },
+      ],
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    const findings = persist.mock.calls[0]?.[0].findings;
+    const d6 = findings.find((f: { category: string }) => f.category === "D6");
+    expect(d6).toBeDefined();
+    expect(d6.stripeObjectId).toBe("sub_old");
+  });
+
   it("runs D7 end-to-end: trialing sub trial_end drifts >24h from CSV → high finding", async () => {
     const persist = vi.fn().mockResolvedValue(undefined);
     const cpe = new Date("2026-05-01T00:00:00Z");
@@ -612,7 +648,7 @@ describe("runScan", () => {
           mrrCents: 2900,
         }),
       ],
-      subscriptionsCreated: [
+      activeSubscriptions: [
         {
           id: "sub_d7",
           status: "trialing",
@@ -649,7 +685,7 @@ describe("runScan", () => {
           mrrCents: 2900,
         }),
       ],
-      subscriptionsCreated: [
+      activeSubscriptions: [
         {
           id: "sub_aligned",
           status: "active",
@@ -681,7 +717,7 @@ describe("runScan", () => {
           isPaymentFailed: true,
         }),
       ],
-      subscriptionsCreated: [
+      activeSubscriptions: [
         {
           id: "sub_known",
           status: "past_due",
@@ -768,7 +804,7 @@ describe("runScan", () => {
           currentPeriodEnd: new Date("2026-04-28T12:00:00Z"),
         }),
       ],
-      subscriptionsCreated: [
+      activeSubscriptions: [
         {
           id: "sub_dual",
           status: "past_due",
@@ -783,13 +819,16 @@ describe("runScan", () => {
     await runScan(RUN, deps);
     const findings: Finding[] = persist.mock.calls[0]?.[0].findings;
     const onSub = findings.filter((f) => f.stripeObjectId === "sub_dual");
-    // Both D6 and D7 fire.
-    expect(onSub.map((f) => f.category).sort()).toEqual(["D6", "D7"]);
+    // D6 (dunning) + D7 (period) cross-check the CSV; D10 (uncollected) also
+    // fires key-only on the same past_due sub — all three now read the
+    // active-subs pull, and all three are correct, distinct findings. (D10's
+    // impact is $0 here since this fixture carries no price item.)
+    expect(onSub.map((f) => f.category).sort()).toEqual(["D10", "D6", "D7"]);
     const d6Impact = onSub.find((f) => f.category === "D6")!.dollarImpactCents;
     const d7Impact = onSub.find((f) => f.category === "D7")!.dollarImpactCents;
     expect(d6Impact).toBe(Math.round(2900 * 0.65)); // 1885
     expect(d7Impact).toBe(Math.round(2900 * 0.2)); // 580
-    // Leakage rollup: max(1885, 580) === 1885, NOT 1885 + 580.
+    // Leakage rollup: max per stripeObjectId, NOT the sum. max(1885, 580, 0) = 1885.
     expect(persist.mock.calls[0]?.[0].totalLeakageCents).toBe(d6Impact);
     expect(completed.mock.calls[0]?.[1].totalLeakageCents).toBe(d6Impact);
   });
@@ -995,7 +1034,7 @@ describe("runScan", () => {
     const deps = makeDeps({
       csvBlobRef: "csv-uploads/ws/run.csv.enc",
       csvRows: proRows,
-      subscriptionsCreated: subs,
+      activeSubscriptions: subs,
       persistFindings: persist,
       setAuditPlanMap: setMap.mockResolvedValue(true),
     });
@@ -1024,7 +1063,7 @@ describe("runScan", () => {
         row({ externalCustomerId: "cus_a", email: "a@x.io", planCode: "pro" }),
         row({ externalCustomerId: "cus_b", email: "b@x.io", planCode: "pro" }),
       ],
-      subscriptionsCreated: [
+      activeSubscriptions: [
         {
           id: "sub_a",
           status: "active",
@@ -1081,7 +1120,7 @@ describe("runScan", () => {
       csvRows: ["a", "b", "c", "d"].map((id) =>
         row({ externalCustomerId: `cus_${id}`, email: `${id}@x.io`, planCode: "pro" }),
       ),
-      subscriptionsCreated: subs,
+      activeSubscriptions: subs,
       persistFindings: persist,
       markCompleted: completed,
       setAuditPlanMap: setMap,
@@ -1110,7 +1149,7 @@ describe("runScan", () => {
       csvRows: ["a", "b", "c"].map((id) =>
         row({ externalCustomerId: `cus_${id}`, email: `${id}@x.io`, planCode: "pro" }),
       ),
-      subscriptionsCreated: subs,
+      activeSubscriptions: subs,
       persistFindings: vi.fn().mockRejectedValue(new Error("DB write failed")),
       markFailed: failed,
       setAuditPlanMap: setMap,
@@ -1138,7 +1177,7 @@ describe("runScan", () => {
       csvRows: ["a", "b", "c"].map((id) =>
         row({ externalCustomerId: `cus_${id}`, email: `${id}@x.io`, planCode: "pro" }),
       ),
-      subscriptionsCreated: subs,
+      activeSubscriptions: subs,
       markCompleted: completed,
       markFailed: failed,
       setAuditPlanMap: vi.fn().mockRejectedValue(new Error("setAuditPlanMap exploded")),

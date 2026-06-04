@@ -24,7 +24,7 @@ const sourceSerif = Source_Serif_4({
 export const metadata: Metadata = {
   title: BRAND_NAME,
   description:
-    "Read-only, continuous reconciliation between Stripe and your app database. The Stripe Leak Audit emails a PDF of every silent failure, ghost customer, plan mismatch, and dunning miss across 90 days of your account. We detect — you decide.",
+    "Read-only, continuous reconciliation between Stripe and your app database. The Stripe Leak Audit emails a PDF of every silent failure, ghost customer, plan mismatch, and dunning miss across the last 90 days of activity and every active subscription. We detect — you decide.",
 };
 
 // `viewportFit: cover` lets the page paint edge-to-edge on notched phones; the

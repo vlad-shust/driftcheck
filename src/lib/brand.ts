@@ -114,7 +114,7 @@ export const STEP_FIND_VIDEO_URL =
 export const STEP_FIND_POSTER_URL =
   process.env["NEXT_PUBLIC_STEP_FIND_POSTER_URL"] ?? null;
 export const STEP_FIND_CAPTION =
-  "Watch: how Driftcheck scans 90 days of Stripe data.";
+  "Watch: how Driftcheck scans 90 days of activity and your subscriptions.";
 
 export const STEP_REPORT_VIDEO_URL =
   process.env["NEXT_PUBLIC_STEP_REPORT_VIDEO_URL"] ?? null;

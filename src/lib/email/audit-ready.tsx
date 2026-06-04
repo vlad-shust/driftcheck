@@ -95,7 +95,7 @@ export function AuditReadyEmail(props: AuditReadyEmailProps): React.ReactNode {
             ) : null}
 
             <Section style={heroSection}>
-              <Text style={heroLabel}>Estimated leakage · last 90 days</Text>
+              <Text style={heroLabel}>Estimated leakage · 90 days + active subscriptions</Text>
               <Text style={heroValue}>{dollars}</Text>
               <Text style={heroCaveatStyle}>{heroCaveat}</Text>
             </Section>
@@ -211,9 +211,9 @@ function Methodology({ variant }: { variant: AuditReadyVariant }): React.ReactNo
   return (
     <Section style={methodSection}>
       <Text style={methodText}>
-        <strong>How we got the numbers.</strong> We compared 90 days of Stripe
-        activity (events, subscriptions, invoices, webhook endpoints) against
-        the app-DB CSV you uploaded. Findings cover ten kinds of drift —
+        <strong>How we got the numbers.</strong> We compared the last 90 days
+        of your Stripe events and payments — plus every active subscription on
+        your account — against the app-DB CSV you uploaded. Findings cover ten kinds of drift —
         webhook delivery, customer existence, plan drift, trial &amp;
         period-end drift, dunning, subscription state, silent webhooks, expired
         coupons, cards expiring soon, and uncollected subscriptions. Numbers

@@ -132,7 +132,7 @@ function CoverPage(
       <h1 className="cover-title">Stripe Leak Audit</h1>
 
       <div className="hero">
-        <p className="hero-label">Estimated leakage in last 90 days</p>
+        <p className="hero-label">Estimated leakage · 90 days + active subscriptions</p>
         <p className="hero-value">{props.dollars}</p>
         <p className="hero-caveat">
           Directional estimate · severity-weighted · methodology below
@@ -147,8 +147,8 @@ function CoverPage(
         />
         <Cell
           label="Scan window"
-          value="90 days"
-          sub="Stripe API + webhooks"
+          value="90 days + subs"
+          sub="activity + all active subscriptions"
         />
         <Cell
           label="App-DB CSV"
@@ -177,8 +177,8 @@ function CoverPage(
 
       <div className="methodology">
         <strong>Methodology.</strong> We compare the last 90 days of your
-        Stripe API state (events, subscriptions, invoices, webhook endpoints)
-        against your application-DB CSV. Dollar impact is derived per-detector
+        Stripe events and payments — plus every active subscription, however
+        old — against your application-DB CSV. Dollar impact is derived per-detector
         from churn / refund probabilities documented in our public spec.
         Numbers are <em>directional</em>; we never claim accounting precision.
       </div>
@@ -326,7 +326,7 @@ function PerFindingPage({
             <div className="pf-diff-side stripe">
               <h4>
                 <span className="stripe-tag">Stripe</span>{" "}
-                <span className="source-tag">last 90 days</span>
+                <span className="source-tag">as scanned</span>
               </h4>
               {diff.stripe.length > 0 ? (
                 diff.stripe.map((kv, i) => (
@@ -403,9 +403,9 @@ function FindingsPage({
 
       {findings.length === 0 ? (
         <p className="empty">
-          No drift findings in the last 90 days. Either your integration is
-          tight or your scan window is light — re-run after a few weeks of
-          activity.
+          No drift findings across the last 90 days of activity or your active
+          subscriptions. Either your integration is tight or your scan window is
+          light — re-run after a few weeks of activity.
         </p>
       ) : (
         Object.entries(grouped).map(([category, rows]) => (
