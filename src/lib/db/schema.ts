@@ -43,7 +43,7 @@ import type { ColumnMapping } from "@/lib/csv/canonical-fields";
 // ─── Enums ────────────────────────────────────────────────────────────────
 
 export const driftCategory = pgEnum("drift_category", [
-  "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9",
+  "D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9", "D10",
 ]);
 
 export const driftSeverity = pgEnum("drift_severity", [
@@ -430,6 +430,30 @@ export const aiSpendDaily = pgTable(
   (t) => [primaryKey({ columns: [t.spendDate, t.kind] })],
 );
 
+// ─── Passwordless sign-in: email OTP ──────────────────────────────────────
+
+/**
+ * One row per issued 6-digit sign-in code. `codeHash` is sha256(code) — the
+ * plaintext is never stored. Single-use (`consumedAt`) with a per-row attempt
+ * cap; see `src/lib/auth/otp-service.ts`. RLS enabled (no policies) per the
+ * 0006/0011 convention — server paths bypass via the project Postgres role.
+ */
+export const authOtp = pgTable(
+  "auth_otp",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    codeHash: text("code_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    consumedAt: timestamp("consumed_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [index("auth_otp_email_created_idx").on(t.email, t.createdAt)],
+);
+
 // ─── Inferred row types ───────────────────────────────────────────────────
 
 export type User = typeof users.$inferSelect;
@@ -458,3 +482,5 @@ export type MarketingFinding = typeof marketingFindings.$inferSelect;
 export type NewMarketingFinding = typeof marketingFindings.$inferInsert;
 export type AiSpendDaily = typeof aiSpendDaily.$inferSelect;
 export type NewAiSpendDaily = typeof aiSpendDaily.$inferInsert;
+export type AuthOtp = typeof authOtp.$inferSelect;
+export type NewAuthOtp = typeof authOtp.$inferInsert;

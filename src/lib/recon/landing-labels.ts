@@ -25,5 +25,7 @@ export function landingLabel(category: DriftCategory): string {
       return "expired coupon";
     case "D9":
       return "card expiring soon";
+    case "D10":
+      return "past due, not collecting";
   }
 }

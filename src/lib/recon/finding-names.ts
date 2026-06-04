@@ -32,5 +32,7 @@ export function findingTypeName(category: DriftCategory): string {
       return "Expired discount still applied";
     case "D9":
       return "Card expiring soon";
+    case "D10":
+      return "Uncollected subscription";
   }
 }

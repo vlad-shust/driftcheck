@@ -753,7 +753,7 @@ const STAGES: readonly string[] = [
   "Connecting to Stripe",
   "Pulling 90 days of events",
   "Reconciling against your data",
-  "Running the 9 detectors",
+  "Running the 10 detectors",
   "Compiling your report",
 ];
 

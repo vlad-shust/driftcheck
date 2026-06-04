@@ -1,4 +1,4 @@
-// src/components/dc/detector-cards.tsx — §02 proof-grid of all 9 detectors
+// src/components/dc/detector-cards.tsx — §02 proof-grid of all 10 detectors
 // + monitor-roadmap tile. Theme-aware (uses --dc-* tokens), hairline-only
 // borders, no shadows. Server component — copy is hard-coded, no state.
 //
@@ -205,6 +205,25 @@ const CARDS: ReadonlyArray<Card> = [
       </div>
     ),
   },
+  {
+    code: "D10",
+    anchor: "d10",
+    title: "Uncollected subscription",
+    blurb:
+      "A sub Stripe still counts as MRR but isn’t collecting — past due or unpaid. You’re billing it on paper while taking in nothing.",
+    viz: (
+      <div className="dc-det__rows">
+        <div className="dc-det__row">
+          <span className="dc-det__label">SUB</span>
+          <span className="dc-det__mono">MRR counted</span>
+        </div>
+        <div className="dc-det__row">
+          <span className="dc-det__label">PAY</span>
+          <span className="dc-det__mono dc-det__mono--bad">past_due · $0</span>
+        </div>
+      </div>
+    ),
+  },
 ];
 
 export function DetectorCards(): React.ReactNode {
@@ -212,13 +231,13 @@ export function DetectorCards(): React.ReactNode {
     <section className="dc-detectors" aria-labelledby="detectors-h2">
       <div className="dc-container">
         <div className="dc-detectors__head">
-          <p className="dc-detectors__eyebrow">Detectors · D1–D9</p>
+          <p className="dc-detectors__eyebrow">Detectors · D1–D10</p>
           <h2 id="detectors-h2" className="dc-detectors__h2">
             Every silent way Stripe and your DB stop telling each other the truth.
           </h2>
           <p className="dc-detectors__lede">
-            D1, D2, D8 and D9 run from a read-only Stripe key alone. D3 through
-            D7 unlock when you attach a CSV of your subscription table.
+            D1, D2, D8, D9 and D10 run from a read-only Stripe key alone. D3
+            through D7 unlock when you attach a CSV of your subscription table.
           </p>
 
           <dl className="dc-detectors__legend" aria-label="Detector evidence labels">

@@ -75,7 +75,7 @@ describe("AuditReport — cover", () => {
       csvProvided: false,
     });
     expect(html).toContain("Not provided");
-    expect(html).toContain("Key-only checks: D1, D2, D8, D9");
+    expect(html).toContain("Key-only checks: D1, D2, D8, D9, D10");
   });
 
   it("renders empty-state copy when there are no findings", () => {

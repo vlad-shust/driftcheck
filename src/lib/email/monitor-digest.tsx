@@ -13,6 +13,7 @@
 
 import {
   Body,
+  Column,
   Container,
   Head,
   Heading,
@@ -20,6 +21,7 @@ import {
   Html,
   Link,
   Preview,
+  Row,
   Section,
   Text,
 } from "@react-email/components";
@@ -64,6 +66,7 @@ const CATEGORY_LABEL: Record<DriftCategory, string> = {
   D7: "Trial / period-end drift",
   D8: "Expired coupon still applied",
   D9: "Card expiring soon",
+  D10: "Uncollected subscription",
 };
 
 const SEVERITY_LABEL: Record<DriftSeverity, string> = {
@@ -122,12 +125,14 @@ export function MonitorDigestEmail(
               <Hr style={hrStyle} />
               <Section style={listSection}>
                 {top.map((f, i) => (
-                  <div key={`${f.category}-${i}`} style={listRow}>
-                    <Text style={listSeverity(f.severity)}>
+                  <Row key={`${f.category}-${i}`} style={listRow}>
+                    <Column style={listSeverity(f.severity)}>
                       {SEVERITY_LABEL[f.severity]}
-                    </Text>
-                    <Text style={listCategory}>{CATEGORY_LABEL[f.category]}</Text>
-                  </div>
+                    </Column>
+                    <Column style={listCategory}>
+                      {CATEGORY_LABEL[f.category]}
+                    </Column>
+                  </Row>
                 ))}
                 {remaining > 0 ? (
                   <Text style={listMoreText}>
@@ -266,16 +271,17 @@ const hrStyle = {
 };
 
 const listSection = { padding: 0 };
+// Table-based row — Gmail/Outlook strip flexbox + `gap`, which collapsed the
+// severity badge into the category text. Fixed severity column + cell padding
+// keeps the gap; the category column takes the rest.
 const listRow = {
-  display: "flex",
-  alignItems: "baseline",
-  gap: "12px",
-  padding: "8px 0",
+  width: "100%",
   borderBottom: `1px solid ${DC_HAIRLINE}`,
 };
 const listSeverity = (sev: DriftSeverity) => ({
-  margin: 0,
   width: "72px",
+  verticalAlign: "top" as const,
+  padding: "8px 12px 8px 0",
   fontFamily: MONO_STACK,
   fontSize: "11px",
   letterSpacing: "0.08em",
@@ -283,10 +289,10 @@ const listSeverity = (sev: DriftSeverity) => ({
   color: sev === "critical" ? DC_CRITICAL : DC_MUTED,
 });
 const listCategory = {
-  margin: 0,
+  verticalAlign: "top" as const,
+  padding: "8px 0",
   fontSize: "14px",
   color: DC_TEXT,
-  flex: 1,
 };
 const listMoreText = {
   margin: "16px 0 0",

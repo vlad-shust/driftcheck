@@ -41,13 +41,13 @@ npm run db:push           # apply schema to Supabase
   orchestration logic in pure functions.
 - **Vitest tests colocate** (`foo.ts` + `foo.test.ts`).
 - **No commits unless explicitly asked** (per global CLAUDE.md).
-- **Detector run order pinned:** `D2 → D8 → D9 → D5 → D3 → D6 → D7 → D4 → D1`
-  (D2/D8/D9 are key-only and run before the CSV-gated block).
+- **Detector run order pinned:** `D2 → D8 → D9 → D10 → D5 → D3 → D6 → D7 → D4 → D1`
+  (D2/D8/D9/D10 are key-only and run before the CSV-gated block).
 - Always read `DESIGN.md` before any visual/UI decision.
 
 ## What's in V1 (shipped)
 
-### Detectors — 9/9
+### Detectors — 10/10
 | Code | Name | Needs CSV? |
 |---|---|---|
 | D1 | Webhook silent failure | yes (or partial-confidence) |
@@ -59,6 +59,14 @@ npm run db:push           # apply schema to Supabase
 | D7 | Trial / period-end drift | yes |
 | D8 | Expired coupon still applied | no (key-only) |
 | D9 | Card expiring soon (this/next month) | no (key-only) |
+| D10 | Uncollected subscription — past-due / unpaid | no (key-only) |
+
+> **D10 (V1.8)** is the Stripe-only sibling of D6: it flags subscriptions
+> Stripe still counts toward MRR but isn't collecting (`status` `past_due` →
+> high, `unpaid` → critical), straight from the active-subs pull — no CSV
+> needed. Catches the "phantom MRR" miss where a key-only audit returned no
+> findings. **Needs migration `0013_drift_category_d10.sql`** (`ALTER TYPE
+> drift_category ADD VALUE 'D10'`) applied before a live audit can persist it.
 
 ### Pipeline
 intake → encrypt → Supabase Storage upload → audit_run row → Inngest
@@ -142,7 +150,10 @@ workspace binding for one-user/multi-workspace cases.
    - Products → New product "Driftcheck Monitor"
    - Add recurring price: $29/mo, USD. Copy the `price_…` id.
    - Developers → Webhooks → Add endpoint
-     `https://driftcheck.io/api/billing/webhook`. Subscribe to:
+     `https://www.driftcheck.io/api/billing/webhook` (MUST be the `www.`
+     canonical host — the apex `driftcheck.io` 307-redirects to `www` and
+     Stripe does **not** follow redirects, so an apex endpoint fails every
+     delivery). Subscribe to:
      `checkout.session.completed`, `customer.subscription.{created,
      updated,deleted}`, `invoice.payment_failed`. Copy the `whsec_…`
      signing secret.

@@ -142,7 +142,7 @@ export default async function UpgradePage({
 
             <p className="dc-up__lede">
               Your free audit showed what&rsquo;s already there.{" "}
-              {BRAND_NAME}{" "}Monitor runs the same nine detectors every
+              {BRAND_NAME}{" "}Monitor runs the same ten detectors every
               night so the next silent webhook, ghost customer, or stuck
               dunning shows up in your inbox the morning it happens — not
               next quarter, when you reconcile.
@@ -166,7 +166,7 @@ export default async function UpgradePage({
                   <CheckIcon />
                   <span>
                     Nightly reconcile against your audit&rsquo;s CSV — same
-                    9 detectors, same logic
+                    10 detectors, same logic
                   </span>
                 </li>
                 <li>
@@ -337,8 +337,9 @@ export default async function UpgradePage({
                   <li>
                     <CheckIcon />
                     <span>
-                      Same 9 detectors: silent webhook, delivery fail, sub
-                      state, plan / price, ghost, dunning, period drift
+                      Same 10 detectors: silent webhook, delivery fail, sub
+                      state, plan / price, ghost, dunning, period drift,
+                      uncollected subs
                     </span>
                   </li>
                   <li>

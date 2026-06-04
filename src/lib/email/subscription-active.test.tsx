@@ -16,7 +16,7 @@ const baseProps: SubscriptionActiveEmailProps = {
 };
 
 describe("SubscriptionActiveEmail", () => {
-  it("HTML: subscribed headline + first charge date + dashboard CTA", async () => {
+  it("HTML: subscribed headline + next bill date + dashboard CTA", async () => {
     const raw = await render(SubscriptionActiveEmail(baseProps), {
       plainText: false,
     });

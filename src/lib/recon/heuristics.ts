@@ -15,6 +15,9 @@ export const LEAKAGE_PROBS = {
   silentWebhook: 0.3,
   /** D9: probability an expiring card causes involuntary churn if not updated. */
   expiringCard: 0.5,
+  /** D10: probability an `unpaid` sub (retries exhausted) is unrecoverable
+   *  revenue. Higher than `pastDue` — past_due reuses pastDue (still retrying). */
+  unpaidSub: 0.9,
 } as const;
 
 /** D4 plan_code → price_id auto-derivation thresholds (§7.4). */

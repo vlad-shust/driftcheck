@@ -249,6 +249,42 @@ describe("runScan", () => {
     expect(d9?.dollarImpactCents).toBe(1450); // round(2900 * 0.5)
   });
 
+  it("runs D10 key-only (no CSV): past_due + unpaid subs → uncollected findings", async () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const pastDueSub: StripeSubscription = {
+      id: "sub_pastdue",
+      status: "past_due",
+      customer: { id: "cus_pd", email: "pd@b.com" },
+      created: 1700000000,
+      items: { data: [{ price: { id: "price_pd", unit_amount: 2900 } }] },
+    };
+    const unpaidSub: StripeSubscription = {
+      id: "sub_unpaid",
+      status: "unpaid",
+      customer: { id: "cus_up", email: "up@b.com" },
+      created: 1700000000,
+      items: { data: [{ price: { id: "price_up", unit_amount: 10000 } }] },
+    };
+    const deps = makeDeps({
+      scanAt,
+      csvBlobRef: null, // key-only path — no CSV
+      activeSubscriptions: [pastDueSub, unpaidSub],
+      persistFindings: persist,
+    });
+
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+
+    const findings = persist.mock.calls[0]?.[0].findings as Finding[];
+    const pd = findings.find((f) => f.category === "D10" && f.stripeObjectId === "sub_pastdue");
+    const up = findings.find((f) => f.category === "D10" && f.stripeObjectId === "sub_unpaid");
+    expect(pd?.severity).toBe("high");
+    expect(pd?.dollarImpactCents).toBe(1885); // round(2900 * 0.65)
+    expect(up?.severity).toBe("critical");
+    expect(up?.dollarImpactCents).toBe(9000); // round(10000 * 0.9)
+  });
+
   it("short-circuits when markRunning returns false (Inngest retry on terminal state)", async () => {
     const scanAt = new Date("2026-04-28T12:00:00Z");
     const buildClient = vi.fn();

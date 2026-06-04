@@ -8,6 +8,7 @@
 import {
   Body,
   Button,
+  Column,
   Container,
   Head,
   Heading,
@@ -15,6 +16,7 @@ import {
   Html,
   Link,
   Preview,
+  Row,
   Section,
   Text,
 } from "@react-email/components";
@@ -34,7 +36,12 @@ const MONO_STACK =
   "'Geist Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace";
 
 export interface SubscriptionActiveEmailProps {
-  /** Next bill date — from Stripe's `current_period_end`. */
+  /**
+   * Next bill date — from Stripe's `current_period_end`. NOT the first charge:
+   * this email fires on the trial→active (or past_due→active) transition, by
+   * which point the first charge has already occurred, so the forward-looking
+   * date to show is the next renewal.
+   */
   nextBillAt: Date | null;
   /** Absolute URL to /account. Manage Billing is one click from there. */
   accountUrl: string;
@@ -50,7 +57,7 @@ export function SubscriptionActiveEmail(
     <Html lang="en">
       <Head />
       <Preview>
-        You&rsquo;re subscribed to {BRAND_NAME} Monitor. First charge {nextBillLabel}.
+        You&rsquo;re subscribed to {BRAND_NAME} Monitor. Next bill {nextBillLabel}.
       </Preview>
       <Body style={bodyStyle}>
         <Container style={containerStyle}>
@@ -66,24 +73,24 @@ export function SubscriptionActiveEmail(
             <Section>
               <Text style={paragraphStyle}>
                 Card on file. The monitor keeps running nightly at{" "}
-                <strong>06:00 UTC</strong> — same nine detectors, same logic
+                <strong>06:00 UTC</strong> — same ten detectors, same logic
                 as your free audit. Digest emails only when new drift appears.
               </Text>
             </Section>
 
             <Section style={factsSection}>
-              <Text style={factsRow}>
-                <span style={factsLabel}>First charge</span>
-                <span style={factsValue}>{nextBillLabel}</span>
-              </Text>
-              <Text style={factsRow}>
-                <span style={factsLabel}>Price</span>
-                <span style={factsValue}>$29 / month</span>
-              </Text>
-              <Text style={factsRow}>
-                <span style={factsLabel}>Cancel</span>
-                <span style={factsValue}>Any time, via the portal</span>
-              </Text>
+              <Row style={factsRow}>
+                <Column style={factsLabelCol}>Next bill</Column>
+                <Column style={factsValueCol}>{nextBillLabel}</Column>
+              </Row>
+              <Row style={factsRow}>
+                <Column style={factsLabelCol}>Price</Column>
+                <Column style={factsValueCol}>$29 / month</Column>
+              </Row>
+              <Row style={factsRow}>
+                <Column style={factsLabelCol}>Cancel</Column>
+                <Column style={factsValueCol}>Any time, via the portal</Column>
+              </Row>
             </Section>
 
             <Section style={ctaWrap}>
@@ -190,21 +197,29 @@ const factsSection = {
   margin: "16px 0 4px 0",
 } as const;
 
+// Table-based two-column row — flexbox is stripped by Gmail/Outlook, which
+// collapsed the label into the value ("NEXT BILLJul 3"). A fixed-width label
+// column keeps a real gap and aligns every value on one vertical line.
 const factsRow = {
-  margin: "4px 0",
-  fontSize: "13px",
-  fontFamily: MONO_STACK,
-  display: "flex" as const,
-  justifyContent: "space-between" as const,
+  width: "100%",
 } as const;
 
-const factsLabel = {
+const factsLabelCol = {
+  width: "132px",
+  verticalAlign: "top" as const,
+  padding: "3px 0",
+  fontFamily: MONO_STACK,
+  fontSize: "13px",
   color: DC_MUTED,
   textTransform: "uppercase" as const,
   letterSpacing: "0.08em",
 } as const;
 
-const factsValue = {
+const factsValueCol = {
+  verticalAlign: "top" as const,
+  padding: "3px 0",
+  fontFamily: MONO_STACK,
+  fontSize: "13px",
   color: DC_TEXT,
   fontVariantNumeric: "tabular-nums" as const,
 } as const;

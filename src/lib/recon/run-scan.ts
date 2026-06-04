@@ -1,7 +1,7 @@
 // src/lib/recon/run-scan.ts
 //
-// Detector run order pinned (§7.4): D2 → D8 → D9 → D5 → D3 → D6 → D7 → D4 → D1.
-// (D2/D8/D9 are key-only and run before the CSV-gated block.)
+// Detector run order pinned (§7.4): D2 → D8 → D9 → D10 → D5 → D3 → D6 → D7 → D4 → D1.
+// (D2/D8/D9/D10 are key-only and run before the CSV-gated block.)
 
 import type {
   AuditId,
@@ -32,6 +32,7 @@ import { detectD4 } from "./detectors/d4-plan-price";
 import { detectD1 } from "./detectors/d1-webhook-silent-failure";
 import { detectD8 } from "./detectors/d8-expired-coupon";
 import { detectD9 } from "./detectors/d9-card-expiry";
+import { detectD10 } from "./detectors/d10-uncollected-subscription";
 import { derivePlanMap } from "./plan-map";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
@@ -230,6 +231,16 @@ export async function runScan(
       scanAt,
     });
     findings.push(...d9.findings);
+
+    // D10 is key-only too — flags past_due/unpaid subs (uncollected revenue)
+    // straight from the active-subs pull, no CSV needed.
+    const d10 = detectD10({
+      workspaceId,
+      auditRunId,
+      subscriptions: activeSubscriptions,
+      scanAt,
+    });
+    findings.push(...d10.findings);
 
     // D5/D3/D6/D7 require CSV + invoices/subs. Skip silently on partial
     // failure — D2 still produces findings, audit still completes.

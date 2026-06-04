@@ -318,7 +318,7 @@ export function AccountView({
                 <dl>
                   <dt>What scans</dt>
                   <dd>
-                    Same nine detectors as your free audit. Read-only against
+                    Same ten detectors as your free audit. Read-only against
                     your Stripe account — we never write a byte.
                   </dd>
                   <dt>What you get</dt>
@@ -457,6 +457,7 @@ const CATEGORY_LABEL: Record<DriftFinding["category"], string> = {
   D7: "Trial / period drift",
   D8: "Expired coupon still applied",
   D9: "Card expiring soon",
+  D10: "Uncollected subscription",
 };
 function categoryLabel(c: DriftFinding["category"]): string {
   return CATEGORY_LABEL[c];

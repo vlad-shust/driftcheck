@@ -1,4 +1,4 @@
-// src/app/detectors/page.tsx — full reference for all 9 detectors + the
+// src/app/detectors/page.tsx — full reference for all 10 detectors + the
 // monitor roadmap tile. Linked from the landing detector grid via anchors
 // (#d1 … #d7, #monitor). Editorial single-column read.
 
@@ -175,6 +175,23 @@ const DETECTORS: ReadonlyArray<Detector> = [
       ["at_risk", "$29.00/mo"],
     ],
   },
+  {
+    anchor: "d10",
+    code: "D10",
+    title: "Uncollected subscription",
+    catches:
+      "A subscription Stripe still counts toward your MRR but is no longer collecting — status past_due (a payment failed) or unpaid (retries exhausted, service usually still on). It's revenue you're billing on paper while taking in nothing.",
+    mechanism:
+      "Across every non-canceled subscription, flag any whose status is past_due or unpaid — Stripe's own billing status is the truth, so no app DB is needed. past_due is High (still retrying); unpaid is Critical (retries done). At-risk revenue = the item's unit price × a recovery factor. This is the Stripe-only sibling of D6.",
+    inputs: "Stripe subscriptions (key-only — no CSV)",
+    severity: "Critical (unpaid) / High (past due)",
+    example: [
+      ["customer", "cus_Du…60"],
+      ["status", "past_due"],
+      ["latest_invoice", "open · $0 collected"],
+      ["at_risk", "$29.00/period"],
+    ],
+  },
 ];
 
 export default function DetectorsPage(): React.ReactNode {
@@ -208,7 +225,7 @@ export default function DetectorsPage(): React.ReactNode {
             <div className="dc-block__head">
               <p className="dc-block__eyebrow">Reference · Detectors</p>
               <h1 id="detectors-page-h1" className="dc-block__h2 dc-block__h2--mono">
-                Nine checks on the boundary between Stripe and your app DB.
+                Ten checks on the boundary between Stripe and your app DB.
               </h1>
               <p className="dc-block__sub">
                 Every detector below is deterministic — we never invent
@@ -287,7 +304,7 @@ export default function DetectorsPage(): React.ReactNode {
         <section className="dc-block" aria-label="Run an audit">
           <div className="dc-container">
             <div className="dc-detector-cta">
-              <p className="dc-detector-cta__eyebrow">That’s all nine</p>
+              <p className="dc-detector-cta__eyebrow">That’s all ten</p>
               <h2 className="dc-detector-cta__h2">
                 Run the free audit. See where you’re leaking.
               </h2>

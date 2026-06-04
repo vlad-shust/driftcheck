@@ -155,8 +155,8 @@ function CoverPage(
           value={props.csvProvided ? "Provided" : "Not provided"}
           sub={
             props.csvProvided
-              ? "All 9 detectors ran"
-              : "Key-only checks: D1, D2, D8, D9"
+              ? "All 10 detectors ran"
+              : "Key-only checks: D1, D2, D8, D9, D10"
           }
         />
         <Cell
@@ -481,7 +481,7 @@ function CtaPage({ upgradeUrl }: { upgradeUrl: string }): React.ReactNode {
           Catch the next one before it costs you.
         </h2>
         <ul className="cta-value">
-          <li>Nightly scans of the same 9 detectors.</li>
+          <li>Nightly scans of the same 10 detectors.</li>
           <li>Email digest when new findings show up.</li>
           <li>14-day free trial. No card required to start.</li>
         </ul>
@@ -739,7 +739,7 @@ const PDF_CSS = `
   /* Three-row cell: label (top) / value (middle) / sub (bottom).
      Flex column + margin-top:auto on .cell-sub pins the grey caption to
      the bottom regardless of how the value above wraps — so 'across 7
-     detectors', 'Stripe API + webhooks', 'All 9 detectors ran', '1 med ·
+     detectors', 'Stripe API + webhooks', 'All 10 detectors ran', '1 med ·
      0 low' all align on the same baseline across the four cells. */
   .cell {
     background: #FAF8F3;
