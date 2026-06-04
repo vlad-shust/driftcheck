@@ -107,21 +107,15 @@ export function AuditModal(): React.ReactNode {
   }, []);
 
   // Returning from a CANCELED paid-audit checkout: Stripe's cancel_url sends the
-  // user to `/?audit_canceled=1&tier=…`. Reopen the intake modal on that tier
-  // with a "payment canceled" notice (instead of stranding them on the run's
-  // misleading "scanning" status page), then strip the params so a refresh or
-  // Back doesn't reopen it.
+  // user to `/?audit_canceled=1&tier=…`. Strip the params (so a refresh / Back
+  // doesn't reopen) and dispatch the normal open event — the listener above
+  // reopens the modal on that tier with the canceled notice. Dispatching rather
+  // than calling setState here keeps state updates out of this effect's
+  // synchronous body (and reuses the single open path).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (params.get("audit_canceled") !== "1") return;
-    restoreFocusRef.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    setTier(params.get("tier") === "data" ? "data" : "key");
-    setNotice("payment_canceled");
-    setOpenSeq((n) => n + 1);
-    setOpen(true);
+    const tier: AuditTier = params.get("tier") === "data" ? "data" : "key";
     params.delete("audit_canceled");
     params.delete("tier");
     const qs = params.toString();
@@ -129,6 +123,11 @@ export function AuditModal(): React.ReactNode {
       null,
       "",
       window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash,
+    );
+    window.dispatchEvent(
+      new CustomEvent<OpenDetail>(OPEN_EVENT, {
+        detail: { tier, notice: "payment_canceled" },
+      }),
     );
   }, []);
 
