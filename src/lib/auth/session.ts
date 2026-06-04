@@ -104,16 +104,39 @@ export function verifySession(
   return { userId: UserId(parsed.uid) };
 }
 
+export interface SessionCookie {
+  name: string;
+  value: string;
+  options: {
+    httpOnly: true;
+    secure: boolean;
+    sameSite: "lax";
+    path: "/";
+    maxAge: number;
+  };
+}
+
+/** Build the signed session cookie (name/value/options) without writing it.
+ *  Use in Route Handlers that return a NextResponse (`res.cookies.set(...)`);
+ *  `setSessionCookie` is the next/headers variant for Server Actions. */
+export function buildSessionCookie(userId: UserId): SessionCookie {
+  return {
+    name: COOKIE_NAME,
+    value: signSession(userId),
+    options: {
+      httpOnly: true,
+      secure: process.env["NODE_ENV"] === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: COOKIE_MAX_AGE_S,
+    },
+  };
+}
+
 export async function setSessionCookie(userId: UserId): Promise<void> {
-  const value = signSession(userId);
+  const c = buildSessionCookie(userId);
   const store = await cookies();
-  store.set(COOKIE_NAME, value, {
-    httpOnly: true,
-    secure: process.env["NODE_ENV"] === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: COOKIE_MAX_AGE_S,
-  });
+  store.set(c.name, c.value, c.options);
 }
 
 export async function clearSessionCookie(): Promise<void> {

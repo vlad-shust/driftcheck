@@ -89,6 +89,20 @@ export const env = {
       "must be base64 of >= 32 random bytes (run: npm run gen-session-secret)",
     );
   },
+  get GOOGLE_CLIENT_ID(): string {
+    return readKey(
+      "GOOGLE_CLIENT_ID",
+      (v) => v.endsWith(".apps.googleusercontent.com"),
+      "Google OAuth client id (ends with .apps.googleusercontent.com)",
+    );
+  },
+  get GOOGLE_CLIENT_SECRET(): string {
+    return readKey(
+      "GOOGLE_CLIENT_SECRET",
+      (v) => v.length >= 10,
+      "Google OAuth client secret",
+    );
+  },
 };
 
 export type Env = typeof env;

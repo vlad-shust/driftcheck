@@ -100,6 +100,14 @@ export const MAGIC_LINK_IP_BUCKET = createBucket({
   refillPerSec: 50 / 3600,
 });
 
+// OTP verify path: per-IP DoS guard on the (unauthenticated) verify Server
+// Action. Generous (30/hr/IP) so a legit user's retries are never blocked —
+// the real brute-force bound is the per-row 5-attempt cap + 3-codes/hr issuance.
+export const VERIFY_OTP_IP_BUCKET = createBucket({
+  capacity: 30,
+  refillPerSec: 30 / 3600,
+});
+
 // AI column-mapping suggestion (V1.6): 10 / 5min / IP. Each consumed token is
 // one paid AI Gateway call — the exact-match short-circuit never consumes one.
 export const SUGGEST_MAPPING_BUCKET = createBucket({
