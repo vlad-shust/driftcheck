@@ -20,28 +20,6 @@ const SKELETON_ROWS = 6;
 // list. The rotation holds until this finishes.
 const REVEAL_STEP_MS = 480;
 
-// Pre-seeded fallback. Used only when the API hasn't responded yet (cold
-// start, network blip, or pre-migration deploy). 16 rows so the rotation
-// has enough variety to feel alive even without the backend.
-const FALLBACK_FINDINGS: ReadonlyArray<Finding> = [
-  { amount: "$2,317.00", type: "silent webhook fail", age: "38m ago", meta: "acct_1Q••••3K · cus_4f••••7n" },
-  { amount: "$847.00", type: "ghost customer", age: "3h ago", meta: "acct_1L••••8M · cus_9k••••2x" },
-  { amount: "$1,204.00", type: "failed payment, still active", age: "9h ago", meta: "acct_1P••••2N · ch_8t••••5d" },
-  { amount: "$623.00", type: "plan / price drift", age: "yesterday", meta: "acct_1S••••9X · cus_3r••••1q" },
-  { amount: "$3,910.00", type: "trial never converted", age: "yesterday", meta: "acct_1R••••7B · cus_6h••••4p" },
-  { amount: "$412.00", type: "webhook delivery fail", age: "2d ago", meta: "acct_1T••••4P · we_2v••••0w" },
-  { amount: "$1,560.00", type: "sub state mismatch", age: "2d ago", meta: "acct_1U••••6Q · cus_5m••••3y" },
-  { amount: "$298.00", type: "plan / price drift", age: "3d ago", meta: "acct_1V••••8R · cus_7n••••0z" },
-  { amount: "$5,840.00", type: "silent webhook fail", age: "3d ago", meta: "acct_1W••••2J · cus_8p••••1k" },
-  { amount: "$179.50", type: "ghost customer", age: "4d ago", meta: "acct_1X••••5C · cus_2b••••9f" },
-  { amount: "$946.00", type: "failed payment, still active", age: "4d ago", meta: "acct_1Y••••7H · ch_4n••••8s" },
-  { amount: "$2,084.99", type: "trial never converted", age: "5d ago", meta: "acct_1Z••••1D · cus_9q••••3t" },
-  { amount: "$57.10", type: "sub state mismatch", age: "5d ago", meta: "acct_1A••••4F · cus_6l••••5v" },
-  { amount: "$1,128.40", type: "silent webhook fail", age: "6d ago", meta: "acct_1B••••9G · cus_0w••••2y" },
-  { amount: "$364.00", type: "plan / price drift", age: "6d ago", meta: "acct_1C••••6E · cus_3z••••8j" },
-  { amount: "$729.55", type: "ghost customer", age: "7d ago", meta: "acct_1D••••3T · cus_5u••••0m" },
-];
-
 const AT_RISK_USD = new Intl.NumberFormat("en-US", {
   style: "currency",
   currency: "USD",
@@ -56,7 +34,6 @@ function parseAmount(raw: string): number {
 
 export function LedgerPanel(): React.ReactNode {
   const [findings, setFindings] = useState<ReadonlyArray<Finding>>([]);
-  const [usingFallback, setUsingFallback] = useState(false);
   const [start, setStart] = useState(0);
   // Intro reveal: how many rows are currently shown (0 → VISIBLE_COUNT), and
   // whether the staggered build-up has finished (gates the rotation).
@@ -68,12 +45,12 @@ export function LedgerPanel(): React.ReactNode {
   // read a row before it scrolls.
   const pausedRef = useRef(false);
 
-  // Initial fetch + poll. Silent failure — this is a decorative widget.
-  // After a short grace period without successful data we surface the
-  // pre-seeded fallback so the panel never lingers on a skeleton.
+  // Initial fetch + poll. Silent failure — this is a decorative widget, and we
+  // NEVER fall back to seeded/sample rows: the ledger shows real audit findings
+  // or nothing at all. A failed fetch just leaves the skeleton up; the next
+  // poll retries.
   useEffect(() => {
     let cancelled = false;
-    let succeeded = false;
     async function load(): Promise<void> {
       try {
         const res = await fetch("/api/landing/recent-findings", {
@@ -82,25 +59,16 @@ export function LedgerPanel(): React.ReactNode {
         if (!res.ok) return;
         const data = (await res.json()) as Finding[];
         if (!cancelled && Array.isArray(data) && data.length > 0) {
-          succeeded = true;
-          setUsingFallback(false);
           setFindings(data);
         }
       } catch {
-        // ignore — fallback timer will pick up if no success arrives
+        // ignore — the next poll will retry
       }
     }
     void load();
-    const fallbackTimer = setTimeout(() => {
-      if (!cancelled && !succeeded) {
-        setUsingFallback(true);
-        setFindings(FALLBACK_FINDINGS);
-      }
-    }, 1500);
     const pollTimer = setInterval(load, POLL_MS);
     return () => {
       cancelled = true;
-      clearTimeout(fallbackTimer);
       clearInterval(pollTimer);
     };
   }, []);
@@ -177,18 +145,17 @@ export function LedgerPanel(): React.ReactNode {
       }
     }
   }
-  // Avoid unused-state TS6133 if React strict mode trims hooks.
-  void usingFallback;
 
   const renderSkeleton = (key: string): React.ReactNode => (
     <div key={key} className="dc-row dc-row--skeleton" aria-hidden>
       <div className="dc-row__line1">
-        <span className="dc-row__amount dc-skel dc-skel--sm" />
         <span className="dc-row__type dc-skel dc-skel--md" />
-        <span className="dc-row__sep" aria-hidden>·</span>
+        <span className="dc-row__amount dc-skel dc-skel--sm" />
+      </div>
+      <div className="dc-row__line2">
+        <span className="dc-row__ids dc-skel dc-skel--lg" />
         <span className="dc-row__when dc-skel dc-skel--xs" />
       </div>
-      <div className="dc-row__line2 dc-skel dc-skel--lg" />
     </div>
   );
 
@@ -205,23 +172,16 @@ export function LedgerPanel(): React.ReactNode {
     >
       <div className="dc-ledger__header">
         <div className="dc-ledger__head-top">
-          <span className="dc-ledger__title">Recent findings · last 7 days</span>
-          <span className="dc-ledger__live" aria-hidden="true">Live</span>
+          <span className="dc-ledger__title">Recent findings</span>
+          <span className="dc-ledger__count">
+            {loading ? (
+              <span className="dc-skel dc-skel--sm" aria-hidden />
+            ) : (
+              `${leakCount} findings`
+            )}
+          </span>
         </div>
-        <p className="dc-ledger__atrisk">
-          {loading ? (
-            <span className="dc-skel dc-skel--md" aria-hidden />
-          ) : (
-            <>
-              <span>{leakCount} leaks</span>
-              <span className="dc-ledger__atrisk-sep" aria-hidden>
-                ·
-              </span>
-              <span className="dc-ledger__atrisk-sum">{atRiskLabel}</span> at
-              risk
-            </>
-          )}
-        </p>
+        <p className="dc-ledger__sub">Real audits only · never sample data</p>
       </div>
       <div aria-live="polite" aria-atomic="false">
         {loading
@@ -232,17 +192,31 @@ export function LedgerPanel(): React.ReactNode {
               slot ? (
                 <div key={slot.key} className="dc-row dc-ledger__row">
                   <div className="dc-row__line1">
-                    <span className="dc-row__amount">{slot.f.amount}</span>
                     <span className="dc-row__type">{slot.f.type}</span>
-                    <span className="dc-row__sep" aria-hidden="true">·</span>
+                    <span className="dc-row__amount">{slot.f.amount}</span>
+                  </div>
+                  <div className="dc-row__line2">
+                    <span className="dc-row__ids">{slot.f.meta}</span>
                     <span className="dc-row__when">{slot.f.age}</span>
                   </div>
-                  <div className="dc-row__line2">{slot.f.meta}</div>
                 </div>
               ) : (
                 renderSkeleton(`hold-${i}`)
               ),
             )}
+      </div>
+      {/* Bottom line — parallel to the estimator's firebrick total, but
+          subordinate: this is the real sample, the left column is your
+          projection. */}
+      <div className="dc-ledger__total">
+        <span className="dc-ledger__total-lbl">Total at risk</span>
+        <span className="dc-ledger__total-amt">
+          {loading ? (
+            <span className="dc-skel dc-skel--md" aria-hidden />
+          ) : (
+            atRiskLabel
+          )}
+        </span>
       </div>
     </aside>
   );
