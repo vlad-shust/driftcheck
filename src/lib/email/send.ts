@@ -16,7 +16,7 @@
 //      step with exponential backoff (default 4 attempts).
 
 import type { AuditRunId } from "@/lib/types/brand";
-import { AUDITS_FROM_HEADER, SUPPORT_EMAIL } from "@/lib/brand";
+import { AUDITS_FROM_HEADER, BRAND_URL, SUPPORT_EMAIL } from "@/lib/brand";
 import { describeError } from "@/lib/errors/describe";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
 import { appendEmailError } from "@/lib/recon/db-adapters";
@@ -120,7 +120,13 @@ export async function sendAuditEmail(
     );
     return { ok: true, skipped: "no-pdf-url" };
   }
-  const downloadUrl = pdfUrl;
+  // G04: mail the STABLE re-minting route, not the raw 7-day signed URL. The
+  // signed-URL mint above still gates send (null → local-storage mode → skip),
+  // but the link the user clicks is `/api/audit-runs/<id>/pdf`, which mints a
+  // fresh short-lived URL on every click and 302s to it — so the email link
+  // never expires (the PDF blob lives 90 days). The old raw signed URL
+  // dead-ended on a bare Supabase "token expired" page after 7 days.
+  const downloadUrl = `${BRAND_URL}/api/audit-runs/${auditRunId}/pdf`;
 
   const variant = pickVariant({
     findingsCount: ctx.findingsCount,
