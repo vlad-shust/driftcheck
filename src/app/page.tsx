@@ -227,7 +227,7 @@ export default async function Home({
             <div className="dc-hero__masthead">
               <p className="dc-eyebrow">Deep Stripe audit</p>
               <span className="dc-hero__live" aria-hidden="true">
-                Live · 90-day window
+                Live
               </span>
             </div>
             <div className="dc-hero__grid">
