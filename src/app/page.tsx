@@ -15,6 +15,7 @@ import { LeakEstimator } from "@/components/dc/leak-estimator";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { DetectorCards } from "@/components/dc/detector-cards";
 import { FaqAccordion } from "@/components/dc/faq-accordion";
+import { getCurrentUser } from "@/lib/auth/identity";
 import {
   BRAND_NAME,
   BRAND_DOMAIN,
@@ -198,6 +199,10 @@ export default async function Home({
   const sp = await searchParams;
   const bannerCopy =
     sp.from === "upgrade" ? BANNER_COPY[(sp.reason ?? "").toString()] : undefined;
+  // Auth-aware nav: a returning signed-in user gets a one-click path to their
+  // account instead of a "Sign In" link that bounces them through the form.
+  // The page is already force-dynamic, so reading the session cookie is safe.
+  const user = await getCurrentUser();
 
   return (
     <div className="dc-page flex flex-1 flex-col">
@@ -210,7 +215,11 @@ export default async function Home({
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
             <a className="dc-nav__link dc-nav__link--section" href="#pricing">Pricing</a>
-            <Link className="dc-nav__signin" href="/signin">Sign In</Link>
+            {user ? (
+              <Link className="dc-nav__signin" href="/account">Account</Link>
+            ) : (
+              <Link className="dc-nav__signin" href="/signin">Sign In</Link>
+            )}
             <ThemeToggle />
           </nav>
         </div>
