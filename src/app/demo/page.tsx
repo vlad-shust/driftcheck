@@ -38,9 +38,9 @@ export default function DemoPage(): React.ReactNode {
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
-            <a className="dc-nav__link dc-nav__link--section" href="/#pricing">
+            <Link className="dc-nav__link dc-nav__link--section" href="/#pricing">
               Pricing
-            </a>
+            </Link>
             <Link className="dc-nav__signin" href="/#pricing">
               Run your audit
             </Link>
