@@ -57,6 +57,14 @@ export async function createCheckoutSession(
   // pre-live setups working; live mode flips it on after Tax registration.
   const taxEnabled = process.env["STRIPE_AUTOMATIC_TAX"] === "true";
 
+  // A2 — credit the paid audit toward month 1. When a one-time "$20 off"
+  // coupon is configured, apply it to the monitor subscription so the first
+  // post-trial invoice is reduced by the audit price (every caller of this
+  // helper arrives from a paid /upgrade audit_run). Unset → no credit, and we
+  // fall back to letting the user paste a promo code. Stripe Checkout rejects
+  // `discounts` and `allow_promotion_codes` together, so it's strictly one.
+  const firstMonthCoupon = process.env["STRIPE_COUPON_FIRST_MONTH"];
+
   const params: Stripe.Checkout.SessionCreateParams = {
     mode: "subscription",
     line_items: [{ price: args.priceId, quantity: 1 }],
@@ -73,7 +81,9 @@ export async function createCheckoutSession(
     ...(args.auditRunId
       ? { client_reference_id: `audit_run:${args.auditRunId}` }
       : {}),
-    allow_promotion_codes: true,
+    ...(firstMonthCoupon
+      ? { discounts: [{ coupon: firstMonthCoupon }] }
+      : { allow_promotion_codes: true }),
     // EU customers expect VAT computed at checkout + B2B reverse-charge
     // when they supply a VAT ID. Both are env-gated so the flag stays off
     // until Stripe Tax is configured.

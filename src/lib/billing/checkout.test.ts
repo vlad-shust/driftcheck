@@ -53,6 +53,36 @@ describe("createCheckoutSession", () => {
     expect(params.line_items?.[0]?.quantity).toBe(1);
   });
 
+  it("applies the first-month credit coupon when configured (no promo codes)", async () => {
+    const prev = process.env["STRIPE_COUPON_FIRST_MONTH"];
+    process.env["STRIPE_COUPON_FIRST_MONTH"] = "coupon_first_month_20";
+    try {
+      const { stripe, create } = stubStripe();
+      await createCheckoutSession(BASE_ARGS, { stripe });
+      const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+      expect(params.discounts).toEqual([{ coupon: "coupon_first_month_20" }]);
+      expect(params.allow_promotion_codes).toBeUndefined();
+    } finally {
+      if (prev === undefined) delete process.env["STRIPE_COUPON_FIRST_MONTH"];
+      else process.env["STRIPE_COUPON_FIRST_MONTH"] = prev;
+    }
+  });
+
+  it("falls back to promotion codes when no first-month coupon is set", async () => {
+    const prev = process.env["STRIPE_COUPON_FIRST_MONTH"];
+    delete process.env["STRIPE_COUPON_FIRST_MONTH"];
+    try {
+      const { stripe, create } = stubStripe();
+      await createCheckoutSession(BASE_ARGS, { stripe });
+      const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+      expect(params.allow_promotion_codes).toBe(true);
+      expect(params.discounts).toBeUndefined();
+    } finally {
+      if (prev === undefined) delete process.env["STRIPE_COUPON_FIRST_MONTH"];
+      else process.env["STRIPE_COUPON_FIRST_MONTH"] = prev;
+    }
+  });
+
   it("threads audit_run_id into metadata + client_reference_id + cancel_url", async () => {
     const { stripe, create } = stubStripe();
     await createCheckoutSession(
