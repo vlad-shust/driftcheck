@@ -80,6 +80,21 @@ export function AccountView({
   const job = snapshot.lastMonitorJob;
   const findings = snapshot.topFindings;
   const statusMeta = subStatusMeta(sub);
+  // A monitor only exists when there's a subscription Stripe still honors.
+  // canceled / incomplete / paused / null → no live monitor, so we must NOT
+  // render the monitor statement, the "armed" next-scan, or the CSV form.
+  const hasLiveMonitor =
+    sub !== null &&
+    (sub.status === "active" ||
+      sub.status === "trialing" ||
+      sub.status === "past_due" ||
+      sub.status === "unpaid");
+  // The ONLY honest signal of an in-flight checkout is arriving from Stripe's
+  // success redirect (?welcome=1). Only then may we say "setting up…".
+  const pendingCheckout = welcome && sub === null;
+  const monitorHref = snapshot.latestAuditRunId
+    ? `/upgrade?audit_run=${snapshot.latestAuditRunId}&email=${encodeURIComponent(user.email)}`
+    : "/#pricing";
   const scanSubLine =
     job && job.status === "completed"
       ? `Last scan ${fmtDateTimeUtc(job.createdAt)} — ${
@@ -194,6 +209,12 @@ export function AccountView({
           </div>
         ) : null}
 
+        {/* Monitor chrome only when a live subscription exists. Otherwise:
+            a genuine post-checkout race (pendingCheckout) shows "setting up…",
+            and everyone else gets a clear "no monitor — start it" card with a
+            real CTA (never the misleading monitor dashboard). */}
+        {hasLiveMonitor ? (
+        <>
         {/* ─── Statement header: subscription status + next scan ──────── */}
         <section className="dc-acct-statement" aria-label="Monitor status">
           <div className="dc-acct-statement__main">
@@ -369,6 +390,58 @@ export function AccountView({
             </div>
           ) : null}
         </section>
+        </>
+        ) : pendingCheckout ? (
+          <section className="dc-acct-statement" aria-label="Monitor status">
+            <div className="dc-acct-statement__main">
+              <p className="dc-acct-statement__eyebrow">Continuous monitor</p>
+              <p className="dc-acct-statement__headline">
+                <span className="dc-statedot dc-statedot--muted" aria-hidden />
+                Setting up your subscription…
+              </p>
+              <p className="dc-acct-statement__detail">
+                Stripe hasn&rsquo;t finished propagating your checkout. Refresh
+                in a few seconds.
+              </p>
+            </div>
+          </section>
+        ) : (
+          /* No live monitor and not mid-checkout — a clear inactive state with
+             a real CTA (B2/B3), not the monitor dashboard. */
+          <section className="dc-acct-statement" aria-label="Monitor status">
+            <div className="dc-acct-statement__main">
+              <p className="dc-acct-statement__eyebrow">Continuous monitor</p>
+              <p className="dc-acct-statement__headline">
+                <span className="dc-statedot dc-statedot--muted" aria-hidden />
+                Monitor inactive.
+              </p>
+              <p className="dc-acct-statement__detail">
+                {snapshot.hasAudit
+                  ? `You're not subscribed to nightly monitoring. Turn it on to re-check your Stripe every night — $${MONITOR_PRICE_USD}/mo, ${MONITOR_TRIAL_DAYS}-day free trial.`
+                  : "Run your first audit, then switch on nightly monitoring to watch the same account for new drift."}
+              </p>
+              {isSandbox ? (
+                <button type="button" className="dc-btn" disabled>
+                  {snapshot.hasAudit
+                    ? `Start the monitor — $${MONITOR_PRICE_USD}/mo`
+                    : "Run an audit"}
+                  <span className="dc-btn__arrow" aria-hidden>
+                    →
+                  </span>
+                </button>
+              ) : (
+                <Link className="dc-btn" href={snapshot.hasAudit ? monitorHref : "/#pricing"}>
+                  {snapshot.hasAudit
+                    ? `Start the monitor — $${MONITOR_PRICE_USD}/mo`
+                    : "Run an audit"}
+                  <span className="dc-btn__arrow" aria-hidden>
+                    →
+                  </span>
+                </Link>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* ─── Recent findings ───────────────────────────────────────── */}
         {findings.length > 0 ? (
@@ -379,7 +452,9 @@ export function AccountView({
             <div className="dc-block__head">
               <p className="dc-block__eyebrow">§ 02 · Top findings</p>
               <h2 id="acct-findings-h2" className="dc-block__h2">
-                {findings.length} unacknowledged
+                {findings.length === 1
+                  ? "1 open finding"
+                  : `${findings.length} open findings`}
               </h2>
               <p className="dc-block__sub">
                 Ranked by severity. Open the latest report for full detail and
