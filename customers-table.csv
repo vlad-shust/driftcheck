@@ -1,0 +1,13 @@
+external_customer_id,email,plan_code,status,current_period_end,created_at,is_trial,mrr_cents
+usr_1001,drift-1@driftdemo.test,pro,active,2026-09-15,2025-03-01,false,50000
+usr_1002,drift-2@driftdemo.test,pro,active,2026-09-20,2025-02-10,false,40000
+usr_1003,drift-3@driftdemo.test,team,active,2026-10-01,2025-01-15,false,25500
+usr_1004,leaked-1@driftdemo.test,starter,canceled,,2025-04-01,false,
+usr_2001,alice@northwind.test,pro,active,2026-07-01,2025-05-01,false,4900
+usr_2002,ben@contoso.test,starter,active,2026-07-03,2025-05-12,false,1900
+usr_2003,carla@fabrikam.test,team,trialing,2026-06-20,2026-06-06,true,0
+usr_2004,dan@globex.test,pro,active,2026-07-10,2025-04-22,false,4900
+usr_2005,erin@initech.test,scale,active,2026-07-15,2025-03-30,false,9900
+usr_2006,frank@umbrella.test,starter,canceled,,2025-02-15,false,1900
+usr_2007,gita@hooli.test,pro,active,2026-07-08,2025-06-01,false,4900
+usr_2008,hiro@piedpiper.test,team,active,2026-07-12,2025-01-20,false,9900
