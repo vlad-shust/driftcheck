@@ -4373,8 +4373,8 @@ html[data-theme] body { background: var(--dc-bg); }
      and far better than a permanent gap. (Mobile sets an explicit full-screen
      height in the media query below, so the `min-height:100%` fill still works
      there.) */
-  max-height: min(95vh, 880px);
-  max-height: min(95dvh, 880px);
+  max-height: min(96vh, 900px);
+  max-height: min(96dvh, 900px);
   background: var(--dc-surface);
   border: 1px solid var(--dc-hairline);
   /* Sanctioned exception to the 0–2px radius rule (user-approved 2026-06-04):
@@ -4512,15 +4512,15 @@ html[data-theme] body { background: var(--dc-bg); }
    vertical rhythm — scoped to .dc-modal so the /account form keeps its air —
    together with the taller height cap above lets the full tier open without
    scrolling on a laptop. */
-.dc-modal .dc-field { margin-bottom: 10px; }
-.dc-modal .dc-field:last-of-type { margin-bottom: 10px; }
-.dc-modal .dc-help { margin-top: 3px; }
-.dc-modal .dc-help--lead { margin-top: 3px; margin-bottom: 8px; }
+.dc-modal .dc-field { margin-bottom: 16px; }
+.dc-modal .dc-field:last-of-type { margin-bottom: 14px; }
+.dc-modal .dc-help { margin-top: 6px; }
+.dc-modal .dc-help--lead { margin-top: 6px; margin-bottom: 10px; }
 .dc-modal .dc-input { padding-top: 10px; padding-bottom: 10px; }
-.dc-modal .dc-tierseg { margin-bottom: 10px; }
-.dc-modal .dc-tierseg__opt { padding: 9px 14px; }
-.dc-modal .dc-keytrust { margin-bottom: 8px; }
-.dc-modal .dc-keyhelp { margin-top: 8px; }
+.dc-modal .dc-tierseg { margin-bottom: 14px; }
+.dc-modal .dc-tierseg__opt { padding: 10px 14px; }
+.dc-modal .dc-keytrust { margin-bottom: 11px; }
+.dc-modal .dc-keyhelp { margin-top: 11px; }
 .dc-modal .dc-dropzone__empty { min-height: 52px; padding: 10px 20px; }
 .dc-modal .dc-form-foot { margin-top: 8px; }
 
