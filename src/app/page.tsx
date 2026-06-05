@@ -391,6 +391,9 @@ export default async function Home({
                 Pay once for the one-time audit, or subscribe to the nightly
                 monitor.
               </p>
+              <p className="dc-pricing__trust">
+                Read-only key · test-mode runs free to try
+              </p>
             </div>
 
             <div className="dc-pricing__grid">
@@ -402,7 +405,8 @@ export default async function Home({
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker">
                     <span className="dc-pricing__index">01</span>
-                    One-time
+                    <span className="dc-pricing__kicker-sep" aria-hidden="true">|</span>
+                    <span className="dc-pricing__kicker-label">ONE-TIME</span>
                   </p>
                   <h3 className="dc-pricing__tier-name">Audit</h3>
                   <p className="dc-pricing__price">
@@ -414,16 +418,17 @@ export default async function Home({
                   <p className="dc-pricing__note">
                     Stripe key only · no subscription
                   </p>
-                  <p className="dc-pricing__strap">
-                    See what’s leaking from your key alone.
-                  </p>
+                  <div className="dc-pricing__strap-band">
+                    <p className="dc-pricing__strap">
+                      See what’s leaking from your key alone.
+                    </p>
+                  </div>
                 </header>
                 <ul className="dc-pricing__features">
                   <li>5 detectors · 90 days + live subscriptions</li>
                   <li>Dead webhooks, expired coupons, expiring cards</li>
                   <li>Uncollected past-due subscriptions</li>
                   <li>PDF report, ranked by lost revenue</li>
-                  <li>Read-only key · test-mode runs free to try</li>
                   <li>No account needed — sign in later to find it</li>
                 </ul>
                 <span className="dc-pricing__cta">
@@ -446,7 +451,8 @@ export default async function Home({
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker">
                     <span className="dc-pricing__index">02</span>
-                    One-time · most thorough
+                    <span className="dc-pricing__kicker-sep" aria-hidden="true">|</span>
+                    <span className="dc-pricing__kicker-label">ONE-TIME · MOST THOROUGH</span>
                   </p>
                   <h3 className="dc-pricing__tier-name">Audit + Data</h3>
                   <p className="dc-pricing__price">
@@ -456,16 +462,17 @@ export default async function Home({
                     <span className="dc-pricing__cadence">/ once</span>
                   </p>
                   <p className="dc-pricing__note">Stripe key + your customer CSV</p>
-                  <p className="dc-pricing__strap">
-                    Cross-check Stripe against your own database.
-                  </p>
+                  <div className="dc-pricing__strap-band">
+                    <p className="dc-pricing__strap">
+                      Cross-check Stripe against your own database.
+                    </p>
+                  </div>
                 </header>
                 <ul className="dc-pricing__features">
                   <li>All 10 detectors · 90 days + live subscriptions</li>
                   <li>Ghost customers, plan &amp; price drift</li>
                   <li>Dunning gaps and missing charges</li>
                   <li>Everything in Audit, plus a deeper PDF</li>
-                  <li>Read-only key · test-mode runs free to try</li>
                   <li>No account needed — sign in later to find it</li>
                 </ul>
                 <span className="dc-pricing__cta">
@@ -492,7 +499,8 @@ export default async function Home({
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker dc-pricing__kicker--rec">
                     <span className="dc-pricing__index">03</span>
-                    Recommended
+                    <span className="dc-pricing__kicker-sep" aria-hidden="true">|</span>
+                    <span className="dc-pricing__kicker-label">RECOMMENDED</span>
                   </p>
                   <h3 className="dc-pricing__tier-name">Monitor</h3>
                   <p className="dc-pricing__price">
@@ -502,11 +510,13 @@ export default async function Home({
                     <span className="dc-pricing__cadence">/ month</span>
                   </p>
                   <p className="dc-pricing__note">
-                    First audit free · {MONITOR_TRIAL_DAYS}-day trial · no charge today
+                    First audit free · {MONITOR_TRIAL_DAYS}-day trial
                   </p>
-                  <p className="dc-pricing__strap">
-                    Never check manually again.
-                  </p>
+                  <div className="dc-pricing__strap-band">
+                    <p className="dc-pricing__strap">
+                      Never check manually again.
+                    </p>
+                  </div>
                 </header>
                 <ul className="dc-pricing__features">
                   <li>Your first audit, free — all 10 detectors</li>

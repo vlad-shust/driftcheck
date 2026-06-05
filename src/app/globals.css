@@ -1080,6 +1080,16 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-critical);
   font-variant-numeric: tabular-nums;
 }
+/* Ledger line 1: amount (firebrick) · type. Amount-led per DESIGN.md's
+   signature finding row; $0 rows just start at the type. */
+.dc-finding__line1 {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.dc-finding__sep { color: var(--dc-muted); }
 
 /* Severity badge — small mono pill, colored by severity. Editorial
    register: no fill, just a colored ring + label. */
@@ -2437,6 +2447,19 @@ html[data-theme] body { background: var(--dc-bg); }
     padding: 22px 20px;
   }
 }
+/* Non-live monitor states (inactive / pending) have no right-hand scan
+   column, so they collapse to a single column instead of leaving the 2-col
+   `auto` slot empty. The headline row pulls the CTA to the far right and the
+   detail widens, so the card fills its width. */
+.dc-acct-statement--solo { grid-template-columns: 1fr; }
+.dc-acct-statement__headrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.dc-acct-statement--solo .dc-acct-statement__detail { max-width: 62ch; }
 .dc-acct-statement__eyebrow {
   margin: 0 0 14px;
   font-family: var(--dc-mono);
@@ -3956,6 +3979,24 @@ html[data-theme] body { background: var(--dc-bg); }
   font-size: 17px;
   line-height: 1.55;
 }
+/* Shared trust line — lifted out of the Audit/Data feature lists so all three
+   tiers carry the same number of feature rows and their hairlines align. */
+.dc-pricing__trust {
+  margin: 18px 0 0;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--dc-mono);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: var(--dc-muted);
+}
+.dc-pricing__trust::before {
+  content: "";
+  width: 28px;
+  height: 1px;
+  background: var(--dc-hairline);
+}
 .dc-pricing__grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -4004,7 +4045,7 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-pricing__tier--accent,
 .dc-pricing__tier--accent:hover { background: var(--dc-surface); }
 .dc-pricing__tier--accent {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dc-accent) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dc-accent) 30%, transparent);
 }
 .dc-pricing__tier--accent::before {
   content: "";
@@ -4013,28 +4054,47 @@ html[data-theme] body { background: var(--dc-bg); }
   height: 2px;
   background: var(--dc-accent);
 }
-.dc-pricing__tier-head { margin-bottom: 24px; }
-/* Kicker is a ledger caption row: a mono index, a hairline tick, then the
-   label — like a line item in a statement. */
+/* Calm left flag for the recommended column — reads as "selected exhibit" in the
+   forensic grid without shouting. Very low opacity per calm premium. */
+.dc-pricing__tier--accent::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--dc-accent);
+  opacity: 0.12;
+}
+.dc-pricing__tier-head { margin-bottom: 20px; }
+/* Kicker is a ledger caption row: mono index + calm " | " sep + label (uppercase per statement aesthetic). Like a line item in a financial exhibit. */
 .dc-pricing__kicker {
   font-family: var(--dc-mono);
   font-size: 10px;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--dc-muted);
-  margin: 0 0 16px;
+  margin: 0 0 12px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 /* The line-item number. Stays muted on every tier (including the accent one)
-   so the index column reads as one consistent ledger gutter, with a hairline
-   rule separating it from the label. */
+   so the index column reads as one consistent ledger gutter. The " | " + gap
+   provides the calm separator (matching the forensic statement aesthetic). */
 .dc-pricing__index {
   color: var(--dc-muted);
-  padding-right: 10px;
-  border-right: 1px solid var(--dc-hairline);
+  padding-right: 6px;
   letter-spacing: 0.12em;
+}
+.dc-pricing__kicker-sep {
+  color: var(--dc-hairline);
+  font-weight: 400;
+  padding: 0 1px;
+  line-height: 1;
+}
+.dc-pricing__kicker-label {
+  /* color inherits from .dc-pricing__kicker (muted) or .--rec (accent for recommended) */
 }
 /* Recommended tier: the label carries the accent; the index stays muted. */
 .dc-pricing__kicker--rec { color: var(--dc-accent); }
@@ -4094,6 +4154,13 @@ html[data-theme] body { background: var(--dc-bg); }
   margin: 0 0 14px;
 }
 .dc-pricing__tier--accent .dc-pricing__note { color: var(--dc-accent); }
+.dc-pricing__strap-band {
+  min-height: 42px; /* ensures the bottom hairline sits at identical height in every column */
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--dc-hairline);
+  margin-bottom: 12px;
+}
 .dc-pricing__strap {
   margin: 0;
   font-size: 13px;
@@ -4102,7 +4169,7 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-pricing__features {
   list-style: none;
-  margin: 0 0 28px;
+  margin: 0 0 16px;
   padding: 0;
   font-size: 14px;
   line-height: 1.5;
@@ -4126,7 +4193,7 @@ html[data-theme] body { background: var(--dc-bg); }
   justify-content: center;
   gap: 8px;
   width: 100%;
-  padding: 13px 16px;
+  padding: 15px 18px;
   border: 1px solid var(--dc-hairline);
   border-radius: 2px;
   background: transparent;
