@@ -412,7 +412,10 @@ export function AccountView({
         </section>
         </>
         ) : pendingCheckout ? (
-          <section className="dc-acct-statement" aria-label="Monitor status">
+          <section
+            className="dc-acct-statement dc-acct-statement--solo"
+            aria-label="Monitor status"
+          >
             <div className="dc-acct-statement__main">
               <p className="dc-acct-statement__eyebrow">Continuous monitor</p>
               <p className="dc-acct-statement__headline">
@@ -427,38 +430,45 @@ export function AccountView({
           </section>
         ) : (
           /* No live monitor and not mid-checkout — a clear inactive state with
-             a real CTA (B2/B3), not the monitor dashboard. */
-          <section className="dc-acct-statement" aria-label="Monitor status">
+             a real CTA (B2/B3), not the monitor dashboard. Single-column
+             (--solo) with the CTA pulled right on the headline row, so the
+             card fills its width instead of leaving the 2-col scan slot dead. */
+          <section
+            className="dc-acct-statement dc-acct-statement--solo"
+            aria-label="Monitor status"
+          >
             <div className="dc-acct-statement__main">
               <p className="dc-acct-statement__eyebrow">Continuous monitor</p>
-              <p className="dc-acct-statement__headline">
-                <span className="dc-statedot dc-statedot--muted" aria-hidden />
-                Monitor inactive.
-              </p>
+              <div className="dc-acct-statement__headrow">
+                <p className="dc-acct-statement__headline">
+                  <span className="dc-statedot dc-statedot--muted" aria-hidden />
+                  Monitor inactive.
+                </p>
+                {/* CTA only when an audit exists; running an audit is the
+                    top-of-page button, so no duplicate here. */}
+                {snapshot.hasAudit ? (
+                  isSandbox ? (
+                    <button type="button" className="dc-btn" disabled>
+                      Start the monitor — ${MONITOR_PRICE_USD}/mo
+                      <span className="dc-btn__arrow" aria-hidden>
+                        →
+                      </span>
+                    </button>
+                  ) : (
+                    <Link className="dc-btn" href={monitorHref}>
+                      Start the monitor — ${MONITOR_PRICE_USD}/mo
+                      <span className="dc-btn__arrow" aria-hidden>
+                        →
+                      </span>
+                    </Link>
+                  )
+                ) : null}
+              </div>
               <p className="dc-acct-statement__detail">
                 {snapshot.hasAudit
                   ? `You're not subscribed to nightly monitoring. Turn it on to re-check your Stripe every night — $${MONITOR_PRICE_USD}/mo, ${MONITOR_TRIAL_DAYS}-day free trial.`
                   : "Run your first audit, then switch on nightly monitoring to watch the same account for new drift."}
               </p>
-              {/* Monitor CTA only when an audit exists; running an audit is the
-                  top-of-page button, so no duplicate here. */}
-              {snapshot.hasAudit ? (
-                isSandbox ? (
-                  <button type="button" className="dc-btn" disabled>
-                    Start the monitor — ${MONITOR_PRICE_USD}/mo
-                    <span className="dc-btn__arrow" aria-hidden>
-                      →
-                    </span>
-                  </button>
-                ) : (
-                  <Link className="dc-btn" href={monitorHref}>
-                    Start the monitor — ${MONITOR_PRICE_USD}/mo
-                    <span className="dc-btn__arrow" aria-hidden>
-                      →
-                    </span>
-                  </Link>
-                )
-              ) : null}
             </div>
           </section>
         )}
@@ -586,33 +596,51 @@ function fmtDateTimeUtc(d: Date): string {
 function FindingRow({ f }: { f: DriftFinding }): React.ReactNode {
   const hasAmount = f.dollarImpactCents > 0;
   const dollars = (f.dollarImpactCents / 100).toFixed(2);
-  const id =
-    [f.stripeObjectId, f.csvRowExternalId].filter(Boolean).join(" · ") || null;
+  const rawIds = [f.stripeObjectId, f.csvRowExternalId].filter(
+    (v): v is string => Boolean(v),
+  );
+  const maskedIds = rawIds.map(maskId).join("  ·  ");
   return (
     <div className="dc-finding">
       <div className="dc-finding__main">
-        <span className="dc-finding__type">{categoryLabel(f.category)}</span>
-        {id ? (
-          <span className="dc-finding__id" title={id}>
-            {id}
+        <p className="dc-finding__line1">
+          {hasAmount ? (
+            <>
+              <span
+                className="dc-finding__amount"
+                aria-label={`$${dollars} estimated impact`}
+              >
+                ${dollars}
+              </span>
+              <span className="dc-finding__sep" aria-hidden>
+                ·
+              </span>
+            </>
+          ) : null}
+          <span className="dc-finding__type">{categoryLabel(f.category)}</span>
+        </p>
+        {maskedIds ? (
+          <span className="dc-finding__id" title={rawIds.join(" · ")}>
+            {maskedIds}
           </span>
         ) : null}
       </div>
-      <div className="dc-finding__meta">
-        {hasAmount ? (
-          <span
-            className="dc-finding__amount"
-            aria-label={`$${dollars} estimated impact`}
-          >
-            ${dollars}
-          </span>
-        ) : null}
-        <span className={`dc-badge dc-badge--${f.severity}`}>
-          {severityLabel(f.severity)}
-        </span>
-      </div>
+      <span className={`dc-badge dc-badge--${f.severity}`}>
+        {severityLabel(f.severity)}
+      </span>
     </div>
   );
+}
+
+/** Mask the middle of a Stripe-style id (cus_…, in_…, sub_…) for display,
+ *  keeping the prefix + a few leading/trailing chars. Short app ids
+ *  (e.g. usr_1001) are left intact. */
+function maskId(id: string): string {
+  const us = id.indexOf("_");
+  const prefix = us >= 0 ? id.slice(0, us + 1) : "";
+  const base = us >= 0 ? id.slice(us + 1) : id;
+  if (base.length <= 8) return id;
+  return `${prefix}${base.slice(0, 4)}••••${base.slice(-4)}`;
 }
 
 const CATEGORY_LABEL: Record<DriftFinding["category"], string> = {
