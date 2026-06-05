@@ -254,6 +254,27 @@ NOTHING` + Inngest event id `rerun-<sessionId>`).
    `checkout.session.completed` is already subscribed; the handler
    branches payment-mode rerun sessions before the subscription path.
 
+## Onboarding redesign (A+D) — 2026-06-05
+
+Kills the bait-and-switch ($29 Monitor CTA → $20 audit form). Reframes the
+audit as the monitor's first scan, adds a public `/demo` front door, and
+credits the $20 audit toward month 1. See `FLOW_AUDIT.md` (full UX audit) and
+the agent-memory note `project_flow_audit_and_onboarding_redesign`.
+
+- **A1 (shipped):** modal `monitor_intent` notice reframed to "step 1 of 2";
+  Monitor pricing-card CTA → "Run your first scan".
+- **D1 (shipped):** public `/demo` reuses the completed-report UI
+  (`CompletedReport`, now exported) with seeded anonymized data
+  (`src/app/demo/demo-data.ts`); indexable; nav link "Sample".
+- **A2 (code shipped, NEEDS Stripe setup):** `createCheckoutSession` applies a
+  one-time coupon when `STRIPE_COUPON_FIRST_MONTH` is set (mutually exclusive
+  with `allow_promotion_codes`). **Manual step:** Stripe Dashboard → Coupons →
+  create a **$20 off, duration: once** coupon; set
+  `STRIPE_COUPON_FIRST_MONTH=<coupon_id>` in `.env.local` + Vercel. Until then
+  the monitor checkout falls back to promo codes (no credit), and the UI does
+  **not** yet promise the credit — add "credited to month 1" copy once the
+  coupon is live.
+
 ### Product still TODO
 - **D8 metered-usage drift** detector (deferred from V1).
 - **Magic-link email verification** (H3) before workspace mutation.

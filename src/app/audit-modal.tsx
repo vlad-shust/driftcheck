@@ -273,12 +273,13 @@ export function AuditModal(): React.ReactNode {
             {notice === "monitor_intent" ? (
               <div className="dc-modal__notice" role="status">
                 <p className="dc-modal__notice-h">
-                  Monitoring starts with an audit.
+                  Monitoring · step 1 of 2: your first scan
                 </p>
                 <p>
-                  Run the full audit once. From your results you can switch on
-                  the $29/mo monitor — the same 10 detectors, every night, with
-                  a 14-day free trial.
+                  Connect your read-only Stripe key and run your first audit now
+                  — that scan becomes the monitor’s baseline. From the results,
+                  switch on nightly monitoring: the same 10 detectors every
+                  night, 14-day free trial, no card.
                 </p>
               </div>
             ) : null}

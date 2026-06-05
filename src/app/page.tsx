@@ -215,6 +215,7 @@ export default async function Home({
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
             <a className="dc-nav__link dc-nav__link--section" href="#pricing">Pricing</a>
+            <Link className="dc-nav__link dc-nav__link--section" href="/demo">Sample</Link>
             {user ? (
               <Link className="dc-nav__signin" href="/account">Account</Link>
             ) : (
@@ -463,7 +464,7 @@ export default async function Home({
                     <span className="dc-pricing__cadence">/ month</span>
                   </p>
                   <p className="dc-pricing__note">
-                    Billed monthly · cancel anytime
+                    Starts with a ${AUDIT_CSV_PRICE_USD} first scan · cancel anytime
                   </p>
                   <p className="dc-pricing__strap">
                     Never check manually again.
@@ -476,7 +477,7 @@ export default async function Home({
                   <li>{MONITOR_TRIAL_DAYS}-day free trial</li>
                 </ul>
                 <span className="dc-pricing__cta dc-pricing__cta--accent">
-                  Start monitoring
+                  Run your first scan
                   <span aria-hidden="true">→</span>
                 </span>
               </AuditTrigger>
