@@ -16,7 +16,7 @@ import { IntakeForm, type AuditTier } from "./intake-form";
 const OPEN_EVENT = "dc:audit-open";
 
 /** One-off notice surfaced at the top of the modal body. */
-type ModalNotice = "payment_canceled";
+type ModalNotice = "payment_canceled" | "monitor_intent";
 
 interface OpenDetail {
   tier: AuditTier;
@@ -24,10 +24,12 @@ interface OpenDetail {
 }
 
 /** Open the audit modal at a given price tier from any client surface. */
-export function openAuditModal(tier: AuditTier): void {
+export function openAuditModal(tier: AuditTier, notice?: ModalNotice): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
-    new CustomEvent<OpenDetail>(OPEN_EVENT, { detail: { tier } }),
+    new CustomEvent<OpenDetail>(OPEN_EVENT, {
+      detail: notice ? { tier, notice } : { tier },
+    }),
   );
 }
 
@@ -41,15 +43,18 @@ export function AuditTrigger({
   tier,
   className,
   ariaLabel,
+  notice,
   children,
 }: {
   tier: AuditTier;
   className?: string;
   ariaLabel?: string;
+  /** One-off banner shown atop the modal body when opened from this surface. */
+  notice?: ModalNotice;
   children: React.ReactNode;
 }): React.ReactNode {
   function open(): void {
-    openAuditModal(tier);
+    openAuditModal(tier, notice);
   }
   return (
     <div
@@ -262,6 +267,18 @@ export function AuditModal(): React.ReactNode {
                 <p>
                   Your audit hasn’t run yet. Check your details and submit
                   again when you’re ready.
+                </p>
+              </div>
+            ) : null}
+            {notice === "monitor_intent" ? (
+              <div className="dc-modal__notice" role="status">
+                <p className="dc-modal__notice-h">
+                  Monitoring starts with an audit.
+                </p>
+                <p>
+                  Run the full audit once. From your results you can switch on
+                  the $29/mo monitor — the same 10 detectors, every night, with
+                  a 14-day free trial.
                 </p>
               </div>
             ) : null}

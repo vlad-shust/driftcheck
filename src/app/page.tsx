@@ -435,10 +435,11 @@ export default async function Home({
                 </span>
               </AuditTrigger>
 
-              <Link
+              <AuditTrigger
+                tier="data"
+                notice="monitor_intent"
                 className="dc-pricing__tier dc-pricing__tier--accent"
-                href="/upgrade"
-                aria-label={`Monitor — continuous nightly monitoring, $${MONITOR_PRICE_USD} per month`}
+                ariaLabel={`Monitor — $${MONITOR_PRICE_USD}/mo continuous monitoring; starts with a full audit`}
               >
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker dc-pricing__kicker--rec">
@@ -469,7 +470,7 @@ export default async function Home({
                   Start monitoring
                   <span aria-hidden="true">→</span>
                 </span>
-              </Link>
+              </AuditTrigger>
             </div>
           </div>
         </section>
