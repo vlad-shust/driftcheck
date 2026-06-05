@@ -4357,7 +4357,7 @@ html[data-theme] body { background: var(--dc-bg); }
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: 14px;
   background: rgba(14, 14, 15, 0.58);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
@@ -4373,8 +4373,8 @@ html[data-theme] body { background: var(--dc-bg); }
      and far better than a permanent gap. (Mobile sets an explicit full-screen
      height in the media query below, so the `min-height:100%` fill still works
      there.) */
-  max-height: min(86vh, 840px);
-  max-height: min(86dvh, 840px);
+  max-height: min(95vh, 880px);
+  max-height: min(95dvh, 880px);
   background: var(--dc-surface);
   border: 1px solid var(--dc-hairline);
   /* Sanctioned exception to the 0–2px radius rule (user-approved 2026-06-04):
@@ -4398,7 +4398,7 @@ html[data-theme] body { background: var(--dc-bg); }
   /* Don't shrink when the panel scrolls; flows at the top and scrolls away with
      the rest (no longer pinned). */
   flex: none;
-  padding: 22px 56px 18px 28px;
+  padding: 14px 56px 12px 28px;
   border-bottom: 1px solid var(--dc-hairline);
 }
 .dc-modal__eyebrow {
@@ -4407,11 +4407,11 @@ html[data-theme] body { background: var(--dc-bg); }
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--dc-accent);
-  margin: 0 0 8px;
+  margin: 0 0 5px;
 }
 .dc-modal__title {
   font-family: var(--dc-serif);
-  font-size: clamp(22px, 3.4vw, 27px);
+  font-size: clamp(19px, 2.6vw, 22px);
   font-weight: 400;
   letter-spacing: -0.018em;
   line-height: 1.12;
@@ -4448,7 +4448,7 @@ html[data-theme] body { background: var(--dc-bg); }
      submit button reaches the foot on the short tier; on a tall tier its
      content grows the wrapper and the whole panel scrolls. */
   flex: 1 1 auto;
-  padding: 24px 28px 28px;
+  padding: 16px 28px 16px;
 }
 /* Canceled-payment notice surfaced on top of the intake form when the user
    returns from an aborted checkout. Critical-tinted like the report alert. */
@@ -4505,6 +4505,24 @@ html[data-theme] body { background: var(--dc-bg); }
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* ── Compact rhythm inside the modal ───────────────────────────────────────
+   The key+CSV ($20) tier is the tallest intake; at the standalone form's airy
+   spacing it overflowed the panel and opened mid-scroll. Tightening the
+   vertical rhythm — scoped to .dc-modal so the /account form keeps its air —
+   together with the taller height cap above lets the full tier open without
+   scrolling on a laptop. */
+.dc-modal .dc-field { margin-bottom: 10px; }
+.dc-modal .dc-field:last-of-type { margin-bottom: 10px; }
+.dc-modal .dc-help { margin-top: 3px; }
+.dc-modal .dc-help--lead { margin-top: 3px; margin-bottom: 8px; }
+.dc-modal .dc-input { padding-top: 10px; padding-bottom: 10px; }
+.dc-modal .dc-tierseg { margin-bottom: 10px; }
+.dc-modal .dc-tierseg__opt { padding: 9px 14px; }
+.dc-modal .dc-keytrust { margin-bottom: 8px; }
+.dc-modal .dc-keyhelp { margin-top: 8px; }
+.dc-modal .dc-dropzone__empty { min-height: 52px; padding: 10px 20px; }
+.dc-modal .dc-form-foot { margin-top: 8px; }
 
 /* Price-tier segmented toggle (top of the intake form). Two cells split by a
    hairline; the active cell lifts to the surface tone with an indigo top rule

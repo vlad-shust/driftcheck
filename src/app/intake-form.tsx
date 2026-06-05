@@ -736,9 +736,8 @@ export function IntakeForm({
             <span className="dc-field__opt dc-field__opt--req">required</span>
           </label>
           <p className="dc-help dc-help--lead">
-            Cross-checks your own customer data against Stripe to unlock all 10
-            detectors — ghost customers, plan &amp; price drift, and charges
-            that never landed.
+            Cross-checks your customer data against Stripe to unlock all 10
+            detectors — ghost customers, plan drift, uncollected charges.
           </p>
           <div
             className={`dc-dropzone${csvFileName ? " dc-dropzone--chosen" : ""}${
