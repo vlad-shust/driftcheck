@@ -117,6 +117,15 @@ export interface FinalizeDeps {
     email: string | null;
     hasCsv: boolean;
   }) => Promise<{ url: string }>;
+  /** Creates the card-required monitor-trial subscription Checkout for the
+   *  signed-in onboarding flow and returns its URL. Only called when
+   *  `intent.flow === "monitor_trial"`. The deferred first scan fires FREE on
+   *  checkout completion (webhook + success route), so this path never charges
+   *  for the audit. */
+  createMonitorTrialCheckout: (args: {
+    auditRunId: AuditRunId;
+    email: string;
+  }) => Promise<{ url: string }>;
 }
 
 export async function processAuditFinalize(
@@ -234,7 +243,41 @@ export async function processAuditFinalize(
   // has a pipeline in flight, a completed run, or a pending checkout).
   let checkoutUrl: string | null = null;
   if (!runIds.replayed) {
-    if (deps.requiresPayment(intent)) {
+    if (intent.flow === "monitor_trial") {
+      // Monitor-trial onboarding (signed-in): DEFER the first scan behind the
+      // card-required trial subscription. The scan runs FREE on checkout
+      // completion. Fail CLOSED — never fall through to firing a free scan
+      // without a card on file. `email` + a CSV are guaranteed by presign (it
+      // forced the session email and rejects a key-only monitor_trial); the
+      // guards below are belt-and-suspenders invariant checks.
+      if (intent.email === null) {
+        return {
+          kind: "internal",
+          status: 500,
+          detail: "monitor_trial intent carried no email",
+        };
+      }
+      if (csvBlobRef === null) {
+        return {
+          kind: "internal",
+          status: 500,
+          detail: "monitor_trial intent carried no CSV",
+        };
+      }
+      try {
+        const checkout = await deps.createMonitorTrialCheckout({
+          auditRunId: runIds.auditRunId,
+          email: intent.email,
+        });
+        checkoutUrl = checkout.url;
+      } catch (err) {
+        return {
+          kind: "internal",
+          status: 500,
+          detail: `monitor trial checkout failed: ${describeError(err)}`,
+        };
+      }
+    } else if (deps.requiresPayment(intent)) {
       // Live key, not allowlisted: DEFER the pipeline behind payment. Create a
       // Checkout session and hand the URL back; the pipeline fires on
       // /api/billing/audit-success. Fail CLOSED — if checkout creation throws

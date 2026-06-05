@@ -15,6 +15,7 @@ import { LeakEstimator } from "@/components/dc/leak-estimator";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { DetectorCards } from "@/components/dc/detector-cards";
 import { FaqAccordion } from "@/components/dc/faq-accordion";
+import { getCurrentUser } from "@/lib/auth/identity";
 import {
   BRAND_NAME,
   BRAND_DOMAIN,
@@ -190,6 +191,29 @@ const BANNER_COPY: Record<string, string> = {
     "We couldn't match that audit. Run a fresh one below and we'll take it from there.",
 };
 
+/** "Requires sign-in" meta line under the Monitor CTA only — the one-time audit
+ *  cards need no account, so they get an empty height-matched spacer instead
+ *  (see `dc-pricing__cta-spacer`) to keep all three CTAs bottom-aligned. */
+function SignInMeta(): React.ReactNode {
+  return (
+    <p className="dc-pricing__cta-meta">
+      <svg
+        viewBox="0 0 16 16"
+        width="12"
+        height="12"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        aria-hidden="true"
+      >
+        <rect x="3.5" y="7" width="9" height="6.5" rx="1.5" />
+        <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+      </svg>
+      Requires sign-in · email or Google
+    </p>
+  );
+}
+
 export default async function Home({
   searchParams,
 }: {
@@ -198,6 +222,10 @@ export default async function Home({
   const sp = await searchParams;
   const bannerCopy =
     sp.from === "upgrade" ? BANNER_COPY[(sp.reason ?? "").toString()] : undefined;
+  // Auth-aware nav: a returning signed-in user gets a one-click path to their
+  // account instead of a "Sign In" link that bounces them through the form.
+  // The page is already force-dynamic, so reading the session cookie is safe.
+  const user = await getCurrentUser();
 
   return (
     <div className="dc-page flex flex-1 flex-col">
@@ -210,7 +238,12 @@ export default async function Home({
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
             <a className="dc-nav__link dc-nav__link--section" href="#pricing">Pricing</a>
-            <Link className="dc-nav__signin" href="/signin">Sign In</Link>
+            <Link className="dc-nav__link dc-nav__link--section" href="/demo">Sample</Link>
+            {user ? (
+              <Link className="dc-nav__signin" href="/account">Account</Link>
+            ) : (
+              <Link className="dc-nav__signin" href="/signin">Sign In</Link>
+            )}
             <ThemeToggle />
           </nav>
         </div>
@@ -358,10 +391,6 @@ export default async function Home({
                 Pay once for the one-time audit, or subscribe to the nightly
                 monitor.
               </p>
-              <p className="dc-pricing__foot-note">
-                Read-only Stripe key, revocable anytime. Test-mode runs are free
-                to try.
-              </p>
             </div>
 
             <div className="dc-pricing__grid">
@@ -394,11 +423,19 @@ export default async function Home({
                   <li>Dead webhooks, expired coupons, expiring cards</li>
                   <li>Uncollected past-due subscriptions</li>
                   <li>PDF report, ranked by lost revenue</li>
+                  <li>Read-only key · test-mode runs free to try</li>
+                  <li>No account needed — sign in later to find it</li>
                 </ul>
                 <span className="dc-pricing__cta">
                   Run an audit
                   <span aria-hidden="true">→</span>
                 </span>
+                {/* No account needed for the one-time audits — just an empty
+                    height-matched spacer so all three CTAs bottom-align with the
+                    Monitor card's sign-in line. */}
+                {user?.email ? null : (
+                  <p className="dc-pricing__cta-spacer" aria-hidden="true" />
+                )}
               </AuditTrigger>
 
               <AuditTrigger
@@ -428,17 +465,29 @@ export default async function Home({
                   <li>Ghost customers, plan &amp; price drift</li>
                   <li>Dunning gaps and missing charges</li>
                   <li>Everything in Audit, plus a deeper PDF</li>
+                  <li>Read-only key · test-mode runs free to try</li>
+                  <li>No account needed — sign in later to find it</li>
                 </ul>
                 <span className="dc-pricing__cta">
                   Run the full audit
                   <span aria-hidden="true">→</span>
                 </span>
+                {user?.email ? null : (
+                  <p className="dc-pricing__cta-spacer" aria-hidden="true" />
+                )}
               </AuditTrigger>
 
-              <Link
+              {/* Monitor — the one filled CTA (DESIGN.md). Logged-out clicks go
+                  to /signin and return to /?start=monitor (the modal auto-opens
+                  in trial mode); signed-in clicks open the trial modal directly.
+                  Either way the first scan is FREE behind a card-required trial. */}
+              <AuditTrigger
+                tier="data"
+                {...(user?.email
+                  ? { mode: "monitor_trial" as const, email: user.email }
+                  : { href: "/signin?next=/?start=monitor" })}
                 className="dc-pricing__tier dc-pricing__tier--accent"
-                href="/upgrade"
-                aria-label={`Monitor — continuous nightly monitoring, $${MONITOR_PRICE_USD} per month`}
+                ariaLabel={`Monitor — $${MONITOR_PRICE_USD}/mo continuous monitoring; sign in to run your first audit free, then nightly; ${MONITOR_TRIAL_DAYS}-day trial`}
               >
                 <header className="dc-pricing__tier-head">
                   <p className="dc-pricing__kicker dc-pricing__kicker--rec">
@@ -453,23 +502,28 @@ export default async function Home({
                     <span className="dc-pricing__cadence">/ month</span>
                   </p>
                   <p className="dc-pricing__note">
-                    Billed monthly · cancel anytime
+                    First audit free · {MONITOR_TRIAL_DAYS}-day trial · no charge today
                   </p>
                   <p className="dc-pricing__strap">
                     Never check manually again.
                   </p>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>Everything in Audit + Data, nightly</li>
+                  <li>Your first audit, free — all 10 detectors</li>
+                  <li>Then nightly re-checks, automatically</li>
                   <li>Email alert the moment a leak appears</li>
                   <li>Dashboard with full leak history</li>
-                  <li>{MONITOR_TRIAL_DAYS}-day free trial</li>
+                  <li>Read-only key · cancel anytime</li>
                 </ul>
                 <span className="dc-pricing__cta dc-pricing__cta--accent">
-                  Start monitoring
+                  Run your first scan
                   <span aria-hidden="true">→</span>
                 </span>
-              </Link>
+                {/* Sign-in is required to start the monitor (the free scan +
+                    trial bind to an account). Only surfaced when logged out —
+                    a signed-in user goes straight to the trial modal. */}
+                {user?.email ? null : <SignInMeta />}
+              </AuditTrigger>
             </div>
           </div>
         </section>
@@ -513,7 +567,7 @@ export default async function Home({
           </div>
         </div>
       </footer>
-      <AuditModal />
+      <AuditModal {...(user?.email ? { initialEmail: user.email } : {})} />
     </div>
   );
 }

@@ -14,7 +14,12 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { redeemCheckoutSession } from "@/lib/billing/redeem-session";
+import {
+  defaultFulfillMonitorTrialDeps,
+  fulfillMonitorTrialFirstScan,
+} from "@/lib/billing/monitor-trial-fulfillment";
 import { setSessionCookie } from "@/lib/auth/session";
+import { AuditRunId } from "@/lib/types/brand";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
 
 export const runtime = "nodejs";
@@ -46,6 +51,34 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   if (result.kind === "ok") {
     await setSessionCookie(result.userId);
+
+    // MONITOR-TRIAL onboarding fast-path: a card is now on file, so fire the
+    // deferred free first scan synchronously (don't wait on the webhook).
+    // Fail-OPEN — the webhook backstop fires the same run (deduped by the
+    // `monitor-trial-<id>` Inngest id), so a throw here must never block the
+    // redirect to /account.
+    if (result.monitorTrialRunId) {
+      try {
+        await fulfillMonitorTrialFirstScan(
+          {
+            sessionId,
+            auditRunId: AuditRunId(result.monitorTrialRunId),
+          },
+          defaultFulfillMonitorTrialDeps(),
+        );
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.error(
+          "[redeem-success] monitor-trial first scan fire failed — webhook backstop",
+          loggerSafe({
+            message: scrubString(
+              err instanceof Error ? err.message : String(err),
+            ),
+          }),
+        );
+      }
+    }
+
     const target = welcome ? "/account?welcome=1" : "/account";
     return NextResponse.redirect(new URL(target, req.url));
   }

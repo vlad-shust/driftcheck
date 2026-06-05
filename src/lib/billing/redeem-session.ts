@@ -33,6 +33,7 @@ import type { UserId } from "@/lib/types/brand";
 import { resolveUserIdByEmail } from "@/lib/auth/resolve-user";
 import { getStripe } from "./stripe";
 import { scrubString } from "@/lib/log/safe";
+import { monitorTrialRunIdFromSession } from "./monitor-trial-fulfillment";
 
 export interface RedeemArgs {
   /** Raw `?session_id=` value off the /account URL. */
@@ -50,7 +51,16 @@ export interface RedeemDeps {
 }
 
 export type RedeemResult =
-  | { kind: "ok"; userId: UserId; email: string }
+  | {
+      kind: "ok";
+      userId: UserId;
+      email: string;
+      /** Pending audit_run id when this is a MONITOR-TRIAL onboarding session
+       *  (card-required trial just completed) — the success route fires its
+       *  deferred free first scan. Null for every other subscription session
+       *  (e.g. the post-paid-audit `/upgrade` subscribe). */
+      monitorTrialRunId: string | null;
+    }
   | { kind: "invalid_session_id" }
   | { kind: "stripe_error"; message: string }
   | { kind: "wrong_mode" }
@@ -115,7 +125,12 @@ export async function redeemCheckoutSession(
   );
   if (!userId) return { kind: "user_not_found", email };
 
-  return { kind: "ok", userId, email };
+  return {
+    kind: "ok",
+    userId,
+    email,
+    monitorTrialRunId: monitorTrialRunIdFromSession(session),
+  };
 }
 
 async function defaultRetrieveSession(

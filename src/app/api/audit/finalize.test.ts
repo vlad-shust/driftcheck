@@ -62,6 +62,9 @@ function makeDeps(overrides: Partial<FinalizeDeps> = {}): FinalizeDeps {
     createPaidAuditCheckout: vi
       .fn()
       .mockResolvedValue({ url: "https://checkout.stripe.test/cs_test_123" }),
+    createMonitorTrialCheckout: vi
+      .fn()
+      .mockResolvedValue({ url: "https://checkout.stripe.test/cs_test_trial" }),
     ...overrides,
   };
 }
@@ -314,6 +317,64 @@ describe("processAuditFinalize", () => {
     if (out.kind !== "ok") return;
     expect(out.checkoutUrl).toBeNull();
     expect(deps.createPaidAuditCheckout).not.toHaveBeenCalled();
+    expect(deps.fireAuditRequested).not.toHaveBeenCalled();
+  });
+
+  it("monitor_trial defers behind the SUBSCRIPTION checkout, not the $20 paid gate", async () => {
+    const deps = makeDeps({
+      // Even with a live key + payment "required", the monitor-trial branch
+      // takes precedence and routes to the (free-scan) subscription checkout.
+      requiresPayment: vi.fn().mockReturnValue(true),
+    });
+    const out = await processAuditFinalize(
+      { intent: { ...intentWithCsv(), livemode: true, flow: "monitor_trial" } },
+      deps,
+    );
+    expect(out.kind).toBe("ok");
+    if (out.kind !== "ok") return;
+    expect(out.checkoutUrl).toBe("https://checkout.stripe.test/cs_test_trial");
+    expect(deps.createMonitorTrialCheckout).toHaveBeenCalledWith({
+      auditRunId: RUN_ID,
+      email: "v@x.io",
+    });
+    // Neither the free fire nor the paid-audit gate runs.
+    expect(deps.fireAuditRequested).not.toHaveBeenCalled();
+    expect(deps.createPaidAuditCheckout).not.toHaveBeenCalled();
+  });
+
+  it("monitor_trial fails CLOSED when the subscription checkout errors", async () => {
+    const deps = makeDeps({
+      createMonitorTrialCheckout: vi
+        .fn()
+        .mockRejectedValue(new Error("stripe down")),
+    });
+    const out = await processAuditFinalize(
+      { intent: { ...intentWithCsv(), flow: "monitor_trial" } },
+      deps,
+    );
+    expect(out.kind).toBe("internal");
+    expect(deps.fireAuditRequested).not.toHaveBeenCalled();
+  });
+
+  it("monitor_trial with a null-email intent is an internal invariant error", async () => {
+    const deps = makeDeps();
+    const out = await processAuditFinalize(
+      { intent: { ...intentWithCsv(), email: null, flow: "monitor_trial" } },
+      deps,
+    );
+    expect(out.kind).toBe("internal");
+    expect(deps.createMonitorTrialCheckout).not.toHaveBeenCalled();
+    expect(deps.fireAuditRequested).not.toHaveBeenCalled();
+  });
+
+  it("monitor_trial with no CSV is an internal invariant error (never a half baseline)", async () => {
+    const deps = makeDeps();
+    const out = await processAuditFinalize(
+      { intent: { ...intentNoCsv(), flow: "monitor_trial" } },
+      deps,
+    );
+    expect(out.kind).toBe("internal");
+    expect(deps.createMonitorTrialCheckout).not.toHaveBeenCalled();
     expect(deps.fireAuditRequested).not.toHaveBeenCalled();
   });
 });

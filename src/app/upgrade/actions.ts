@@ -17,6 +17,7 @@ import {
   createCheckoutSession,
   createRerunCheckoutSession,
 } from "@/lib/billing/checkout";
+import { getLiveSubscriptionByEmail } from "@/lib/billing/portal";
 import { env } from "@/lib/env";
 import { BRAND_URL } from "@/lib/brand";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
@@ -106,6 +107,32 @@ export async function createCheckoutAction(formData: FormData): Promise<void> {
     // for accounts created via the audit intake (intake validates), but
     // belt-and-suspenders against historical bad rows.
     redirect(`/upgrade?audit_run=${auditRunId}&error=invalid_email`);
+  }
+
+  // G02: never mint a SECOND subscription for an owner who already has a live
+  // one — reopening an old /upgrade link would otherwise double-bill. Read-only
+  // lookup (no user upsert). A lookup failure is non-fatal: fall through to
+  // checkout rather than block a legitimate first-time subscribe on a transient
+  // DB error. We resolve the result first, then `redirect()` OUTSIDE any
+  // try/catch (redirect throws NEXT_REDIRECT and must not be swallowed).
+  const existingSub = await getLiveSubscriptionByEmail(email).catch(
+    (err: unknown) => {
+      // eslint-disable-next-line no-console
+      console.warn(
+        "[upgrade] existing-subscription guard lookup failed — proceeding",
+        loggerSafe({
+          auditRunId,
+          message: scrubString(
+            err instanceof Error ? err.message : String(err),
+          ),
+        }),
+      );
+      return null;
+    },
+  );
+  if (existingSub) {
+    // Already subscribed → manage the existing subscription, don't double-buy.
+    redirect("/account");
   }
 
   const origin = await getOrigin();

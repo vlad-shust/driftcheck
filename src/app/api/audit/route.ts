@@ -16,7 +16,12 @@ import { getDb } from "@/lib/db/client";
 import { audits, auditRuns, users, workspaces } from "@/lib/db/schema";
 import { inngest } from "@/lib/jobs/inngest-client";
 import { env } from "@/lib/env";
-import { createAuditCheckoutSession } from "@/lib/billing/checkout";
+import {
+  createAuditCheckoutSession,
+  createMonitorTrialCheckoutSession,
+} from "@/lib/billing/checkout";
+import { getCurrentUser } from "@/lib/auth/identity";
+import { getLiveSubscriptionByEmail } from "@/lib/billing/portal";
 import { isAlwaysFreeEmail } from "@/lib/billing/free-emails";
 import { loggerSafe } from "@/lib/log/safe";
 import {
@@ -67,6 +72,41 @@ export async function POST(req: NextRequest): Promise<Response> {
       },
       { status: 422 },
     );
+  }
+
+  // Monitor-trial finalize must stay authenticated: re-check the session and
+  // confirm it still matches the email baked into the (presign-authenticated)
+  // intent. Defense-in-depth against a token replayed after sign-out / by a
+  // different session — it would otherwise bind a workspace to the wrong owner.
+  if (intent.flow === "monitor_trial") {
+    const user = await getCurrentUser();
+    if (!user?.email || user.email.toLowerCase() !== intent.email) {
+      return Response.json(
+        {
+          error: {
+            code: "unauthorized",
+            detail: "Sign in to start a monitor trial.",
+          },
+        },
+        { status: 401 },
+      );
+    }
+    // G02: never mint a SECOND subscription for an owner who already has a live
+    // one — a returning subscriber re-clicking "Run your first scan" would
+    // otherwise double-bill (Stripe doesn't dedupe; the webhook would overwrite
+    // the first sub's id and orphan it while it keeps billing). Redirect them to
+    // /account instead. Read-only lookup; a transient failure is non-fatal —
+    // fall through to checkout rather than block a legitimate first subscribe.
+    // Runs BEFORE processAuditFinalize so no orphan audit_run is created.
+    const liveSub = await getLiveSubscriptionByEmail(intent.email).catch(
+      () => null,
+    );
+    if (liveSub) {
+      return Response.json(
+        { ok: true, redirectUrl: "/account?already_monitoring=1" },
+        { status: 202 },
+      );
+    }
   }
 
   const publicKey = process.env["LIBSODIUM_RECIPIENT_PUBLIC_KEY"];
@@ -217,6 +257,13 @@ export async function POST(req: NextRequest): Promise<Response> {
           origin: req.nextUrl.origin,
           auditRunId,
           tier: hasCsv ? "data" : "key",
+        }),
+      createMonitorTrialCheckout: ({ auditRunId, email }) =>
+        createMonitorTrialCheckoutSession({
+          email,
+          priceId: env.STRIPE_PRICE_ID_MONTHLY,
+          origin: req.nextUrl.origin,
+          auditRunId,
         }),
     },
   );

@@ -39,7 +39,7 @@ interface ReportBlock {
   avgSuccessRatio: number | null;
 }
 
-interface RunSnapshot {
+export interface RunSnapshot {
   status: RunStatus;
   findingsCount: number;
   totalLeakageCents: number;
@@ -332,12 +332,16 @@ function StatusView({
 
 // ── Completed dashboard ─────────────────────────────────────────────────────
 
-function CompletedReport({
+export function CompletedReport({
   snapshot,
   runId,
+  demo = false,
 }: {
   snapshot: RunSnapshot;
   runId: string;
+  /** Public /demo mode: swap the PDF/monitor CTAs for a single
+   *  "run this on your own Stripe" call-to-action. */
+  demo?: boolean;
 }): React.ReactNode {
   const animatedCents = useCountUp(snapshot.totalLeakageCents);
   const report = snapshot.report;
@@ -359,7 +363,7 @@ function CompletedReport({
           monitor re-checks automatically and pings you the moment something
           drifts.
         </p>
-        <ReportCtaRow snapshot={snapshot} runId={runId} />
+        <ReportCtaRow snapshot={snapshot} runId={runId} demo={demo} />
       </section>
     );
   }
@@ -439,7 +443,7 @@ function CompletedReport({
         </div>
       ) : null}
 
-      <ReportCtaRow snapshot={snapshot} runId={runId} />
+      <ReportCtaRow snapshot={snapshot} runId={runId} demo={demo} />
 
       {snapshot.partialErrors && snapshot.partialErrors.length > 0 ? (
         <details className="dc-rpt__warn">
@@ -635,10 +639,30 @@ function DetectorBars({
 function ReportCtaRow({
   snapshot,
   runId,
+  demo = false,
 }: {
   snapshot: RunSnapshot;
   runId: string;
+  demo?: boolean;
 }): React.ReactNode {
+  if (demo) {
+    return (
+      <div className="dc-rpt__cta">
+        <div className="dc-rpt__cta-actions">
+          <Link href="/#pricing" className="dc-btn">
+            Run this on your own Stripe
+            <span className="dc-btn__arrow" aria-hidden>
+              →
+            </span>
+          </Link>
+        </div>
+        <p className="dc-rpt__cta-foot">
+          Sample report — anonymized, representative data. Your own audit runs
+          in a couple of minutes against a read-only Stripe key.
+        </p>
+      </div>
+    );
+  }
   return (
     <div className="dc-rpt__cta">
       <div className="dc-rpt__cta-actions">

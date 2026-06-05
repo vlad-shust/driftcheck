@@ -28,6 +28,11 @@ export interface IntentPayload {
    *  audit so the one-free-live-audit gate can tell real runs from sandbox
    *  evaluation. Optional for backward-compat with tokens minted pre-V1.7. */
   livemode?: boolean;
+  /** Intake funnel. `"monitor_trial"` is minted only after presign verified a
+   *  signed-in session — finalize trusts it to DEFER the first scan behind the
+   *  card-required monitor subscription (free) instead of the $20 paid-audit
+   *  gate. Absent → the ordinary one-time audit path. */
+  flow?: "monitor_trial";
   exp: number;
 }
 
@@ -70,6 +75,8 @@ function isIntentPayload(v: unknown): v is IntentPayload {
   if (source !== null && typeof source !== "string") return false;
   const livemode = o["livemode"];
   if (livemode !== undefined && typeof livemode !== "boolean") return false;
+  const flow = o["flow"];
+  if (flow !== undefined && flow !== "monitor_trial") return false;
   if (typeof o["exp"] !== "number" || !Number.isFinite(o["exp"])) return false;
   return true;
 }
@@ -86,6 +93,7 @@ export function signIntent(
     csvBlobRef: payload.csvBlobRef,
     source: payload.source,
     ...(payload.livemode !== undefined ? { livemode: payload.livemode } : {}),
+    ...(payload.flow !== undefined ? { flow: payload.flow } : {}),
     exp: payload.exp ?? now + TTL_MS,
   };
   const payloadB64 = b64urlEncode(Buffer.from(JSON.stringify(full), "utf8"));

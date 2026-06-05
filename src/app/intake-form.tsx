@@ -17,7 +17,11 @@
 
 import { useRef, useState } from "react";
 import { encryptBytesBrowser } from "@/lib/crypto/sealed-box-browser";
-import { AUDIT_PRICE_USD, AUDIT_CSV_PRICE_USD } from "@/lib/brand";
+import {
+  AUDIT_PRICE_USD,
+  AUDIT_CSV_PRICE_USD,
+  MONITOR_TRIAL_CTA,
+} from "@/lib/brand";
 import { MAX_CSV_BYTES } from "@/lib/csv/parser";
 import { probeCsvFile } from "@/lib/csv/probe";
 import { scrubSamples } from "@/lib/csv/scrub-samples";
@@ -35,6 +39,12 @@ import {
 
 /** Which paid audit the user is buying. Drives CSV visibility + price. */
 export type AuditTier = "key" | "data";
+
+/** Intake funnel. `"monitor_trial"` is the signed-in onboarding: key + CSV
+ *  required, no tier toggle, email locked to the session, and submit defers the
+ *  FREE first scan behind a card-required trial subscription instead of a
+ *  one-time charge. */
+export type IntakeMode = "audit" | "monitor_trial";
 
 interface ErrorPayload {
   code: string;
@@ -88,18 +98,34 @@ interface PresignResponse {
 export function IntakeForm({
   initialTier = "key",
   bare = false,
+  initialEmail = "",
+  mode = "audit",
 }: {
   /** Price tier the form opens on (the clicked pricing card). */
   initialTier?: AuditTier;
   /** Drop the form's own card chrome when the modal panel already supplies it. */
   bare?: boolean;
+  /** Prefill the email field — e.g. the signed-in user's address when the
+   *  audit is launched from /account. */
+  initialEmail?: string;
+  /** Intake funnel. `"monitor_trial"` locks the form to key+CSV, hides the tier
+   *  toggle, locks the email to the signed-in session, and submits the
+   *  card-required free-first-scan trial flow. */
+  mode?: IntakeMode;
 } = {}): React.ReactNode {
-  const [tier, setTier] = useState<AuditTier>(initialTier);
+  const monitorTrial = mode === "monitor_trial";
+  // Monitor-trial is always the full key+CSV baseline; ignore any passed tier.
+  const [tier, setTier] = useState<AuditTier>(
+    monitorTrial ? "data" : initialTier,
+  );
   const [state, setState] = useState<SubmitState>({ kind: "idle" });
   // Live validity of the two always-required inputs, so the submit button is
   // disabled-by-default until they're filled — consistently across BOTH tiers
-  // (the $20 tier additionally gates on the CSV below).
-  const [emailValid, setEmailValid] = useState(false);
+  // (the $20 tier additionally gates on the CSV below). Email seeds valid when
+  // prefilled so the button isn't disabled on a launched-with-email audit.
+  const [emailValid, setEmailValid] = useState(() =>
+    /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(initialEmail),
+  );
   const [keyValid, setKeyValid] = useState(false);
   const [csvFileName, setCsvFileName] = useState<string | null>(null);
   // Drives the submit-button price label: rk_live_ pays before the scan runs,
@@ -313,6 +339,7 @@ export function IntakeForm({
           email,
           stripeKey,
           hasCsv: !!file,
+          ...(monitorTrial ? { flow: "monitor_trial" } : {}),
         }),
       });
     } catch (err) {
@@ -422,8 +449,18 @@ export function IntakeForm({
 
     if (finalizeRes.status === 202) {
       const body = (await finalizeRes.json().catch(() => null)) as
-        | { auditRunId?: string; checkoutUrl?: string | null }
+        | {
+            auditRunId?: string;
+            checkoutUrl?: string | null;
+            redirectUrl?: string | null;
+          }
         | null;
+      // Already-subscribed monitor-trial intake: the server refused to mint a
+      // second subscription and sent us to /account instead.
+      if (body?.redirectUrl) {
+        window.location.assign(body.redirectUrl);
+        return;
+      }
       // Live key (paid): finalize created the run but deferred the scan behind
       // payment — go straight to Stripe Checkout. Test-mode / allowlisted runs
       // fire immediately and land on the results page.
@@ -485,8 +522,9 @@ export function IntakeForm({
   // A live audit is paid: $20 for key + CSV (all 10 detectors), $12.99 from
   // the key alone. The price tracks the selected tier, not whether a file is
   // yet attached. Test-mode runs are free; before a key is typed, stay neutral.
-  const submitLabel =
-    keyMode === "live"
+  const submitLabel = monitorTrial
+    ? MONITOR_TRIAL_CTA
+    : keyMode === "live"
       ? csvActive
         ? `Pay $${AUDIT_CSV_PRICE_USD} & run my audit`
         : `Pay $${AUDIT_PRICE_USD.toFixed(2)} & run my audit`
@@ -503,39 +541,42 @@ export function IntakeForm({
       aria-label="Audit intake"
     >
       {/* Price tier — which audit they're buying. Flipping to "key" hides the
-          CSV field; "data" shows it and makes it required. */}
-      <div className="dc-tierseg" role="radiogroup" aria-label="Audit type">
-        <button
-          type="button"
-          role="radio"
-          aria-checked={tier === "key"}
-          className={`dc-tierseg__opt${tier === "key" ? " is-active" : ""}`}
-          onClick={() => setTier("key")}
-          disabled={submitting}
-        >
-          <span className="dc-tierseg__dot" aria-hidden />
-          <span className="dc-tierseg__main">
-            <span className="dc-tierseg__price">
-              ${AUDIT_PRICE_USD.toFixed(2)}
+          CSV field; "data" shows it and makes it required. Hidden in the
+          monitor-trial flow, which is always the full key+CSV baseline. */}
+      {monitorTrial ? null : (
+        <div className="dc-tierseg" role="radiogroup" aria-label="Audit type">
+          <button
+            type="button"
+            role="radio"
+            aria-checked={tier === "key"}
+            className={`dc-tierseg__opt${tier === "key" ? " is-active" : ""}`}
+            onClick={() => setTier("key")}
+            disabled={submitting}
+          >
+            <span className="dc-tierseg__dot" aria-hidden />
+            <span className="dc-tierseg__main">
+              <span className="dc-tierseg__price">
+                ${AUDIT_PRICE_USD.toFixed(2)}
+              </span>
+              <span className="dc-tierseg__desc">Key only · 5 detectors</span>
             </span>
-            <span className="dc-tierseg__desc">Key only · 5 detectors</span>
-          </span>
-        </button>
-        <button
-          type="button"
-          role="radio"
-          aria-checked={tier === "data"}
-          className={`dc-tierseg__opt${tier === "data" ? " is-active" : ""}`}
-          onClick={() => setTier("data")}
-          disabled={submitting}
-        >
-          <span className="dc-tierseg__dot" aria-hidden />
-          <span className="dc-tierseg__main">
-            <span className="dc-tierseg__price">${AUDIT_CSV_PRICE_USD}</span>
-            <span className="dc-tierseg__desc">Key + CSV · 10 detectors</span>
-          </span>
-        </button>
-      </div>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={tier === "data"}
+            className={`dc-tierseg__opt${tier === "data" ? " is-active" : ""}`}
+            onClick={() => setTier("data")}
+            disabled={submitting}
+          >
+            <span className="dc-tierseg__dot" aria-hidden />
+            <span className="dc-tierseg__main">
+              <span className="dc-tierseg__price">${AUDIT_CSV_PRICE_USD}</span>
+              <span className="dc-tierseg__desc">Key + CSV · 10 detectors</span>
+            </span>
+          </button>
+        </div>
+      )}
 
       {state.kind === "error" ? <ErrorBanner state={state} /> : null}
 
@@ -555,13 +596,17 @@ export function IntakeForm({
             inputMode="email"
             spellCheck={false}
             placeholder="founder@yourcompany.com"
+            defaultValue={initialEmail}
+            readOnly={monitorTrial}
             disabled={submitting}
             onChange={(e) => setEmailValid(e.currentTarget.validity.valid)}
           />
           <FieldCheck on={emailValid} />
         </div>
         <p className="dc-help">
-          We email you the PDF report; your results also appear on this page.
+          {monitorTrial
+            ? "Your signed-in account. Reports and nightly alerts go here."
+            : "We email you the PDF report; your results also appear on this page."}
         </p>
       </div>
 

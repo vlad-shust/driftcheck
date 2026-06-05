@@ -50,6 +50,7 @@ interface DepsWithSpies {
     sendSubscriptionActive: ReturnType<typeof vi.fn>;
     fulfillRerun: ReturnType<typeof vi.fn>;
     fulfillPaidAudit: ReturnType<typeof vi.fn>;
+    fulfillMonitorTrialFirstScan: ReturnType<typeof vi.fn>;
   };
 }
 
@@ -99,6 +100,9 @@ function buildDeps(opts: {
   const fulfillPaidAudit = vi.fn(async () => ({
     auditRunId: AuditRunId("paid-run"),
   }));
+  const fulfillMonitorTrialFirstScan = vi.fn(async () => ({
+    auditRunId: AuditRunId("monitor-trial-run"),
+  }));
   const deps: WebhookDeps = {
     tryClaimEvent: tryClaim,
     markEventProcessed: markProcessed,
@@ -111,6 +115,7 @@ function buildDeps(opts: {
     sendSubscriptionActive,
     fulfillRerun,
     fulfillPaidAudit,
+    fulfillMonitorTrialFirstScan,
   };
   return {
     deps,
@@ -125,6 +130,7 @@ function buildDeps(opts: {
       sendSubscriptionActive,
       fulfillRerun,
       fulfillPaidAudit,
+      fulfillMonitorTrialFirstScan,
     },
   };
 }
@@ -339,6 +345,100 @@ describe("handleBillingWebhook — paid entry audit", () => {
   it("marks the event processed after fulfilling", async () => {
     const { deps, spies } = buildDeps();
     await handleBillingWebhook(paidAuditCheckoutEvent(), deps);
+    expect(spies.markProcessed).toHaveBeenCalledTimes(1);
+  });
+});
+
+function monitorTrialCheckoutEvent(overrides: {
+  id?: string;
+  auditRunId?: string;
+  email?: string | null;
+} = {}): Stripe.Event {
+  const arid = overrides.auditRunId ?? "77777777-1234-4234-8234-777777777777";
+  return {
+    id: overrides.id ?? "evt_test_monitor_trial_1",
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        id: "cs_test_monitor_trial",
+        mode: "subscription",
+        metadata: { kind: "monitor_trial", audit_run_id: arid },
+        client_reference_id: `audit_run:${arid}`,
+        customer_details: { email: overrides.email ?? "founder@example.com" },
+        customer: "cus_test_123",
+        subscription: "sub_test_456",
+      },
+    },
+  } as unknown as Stripe.Event;
+}
+
+// A post-paid-audit /upgrade subscribe: subscription mode, but its metadata
+// rides on `subscription_data` only — the top-level `session.metadata` is empty.
+// It must bind like any subscribe yet NEVER re-fire its already-completed audit.
+function upgradeSubscribeEvent(): Stripe.Event {
+  const arid = "88888888-1234-4234-8234-888888888888";
+  return {
+    id: "evt_test_upgrade_sub_1",
+    type: "checkout.session.completed",
+    data: {
+      object: {
+        id: "cs_test_upgrade_sub",
+        mode: "subscription",
+        metadata: null,
+        client_reference_id: `audit_run:${arid}`,
+        customer_details: { email: "founder@example.com" },
+        customer: "cus_test_123",
+        subscription: "sub_test_456",
+      },
+    },
+  } as unknown as Stripe.Event;
+}
+
+describe("handleBillingWebhook — monitor trial first scan", () => {
+  it("binds the subscription AND fires the deferred free first scan", async () => {
+    const { deps, spies } = buildDeps({ bindingVia: "audit_run" });
+    const arid = "77777777-1234-4234-8234-777777777777";
+    const out = await handleBillingWebhook(
+      monitorTrialCheckoutEvent({ auditRunId: arid }),
+      deps,
+    );
+    expect(out.kind).toBe("processed");
+    if (out.kind === "processed") {
+      expect(out.details["monitorTrialFirstScan"]).toBe(true);
+    }
+    // Normal subscription binding still happens.
+    expect(spies.upsert).toHaveBeenCalledTimes(1);
+    expect(spies.setPlan).toHaveBeenCalledWith(WS, "monitor");
+    // AND the deferred free scan fires with the pending run id.
+    expect(spies.fulfillMonitorTrialFirstScan).toHaveBeenCalledTimes(1);
+    const arg = spies.fulfillMonitorTrialFirstScan.mock.calls[0]?.[0] as {
+      sessionId: string;
+      auditRunId: string;
+    };
+    expect(arg.auditRunId).toBe(arid);
+  });
+
+  it("does NOT fire the scan for a plain /upgrade subscribe", async () => {
+    const { deps, spies } = buildDeps({ bindingVia: "audit_run" });
+    const out = await handleBillingWebhook(upgradeSubscribeEvent(), deps);
+    expect(out.kind).toBe("processed");
+    // Still a normal subscribe (binds workspace, sets plan)...
+    expect(spies.upsert).toHaveBeenCalledTimes(1);
+    expect(spies.setPlan).toHaveBeenCalledWith(WS, "monitor");
+    // ...but the already-completed audit is never re-fired.
+    expect(spies.fulfillMonitorTrialFirstScan).not.toHaveBeenCalled();
+  });
+
+  it("stays 'processed' when the scan fire throws (fail-open — no 500/retry/re-mail)", async () => {
+    const { deps, spies } = buildDeps({ bindingVia: "audit_run" });
+    spies.fulfillMonitorTrialFirstScan.mockRejectedValueOnce(
+      new Error("inngest down"),
+    );
+    const out = await handleBillingWebhook(monitorTrialCheckoutEvent(), deps);
+    // A throw must NOT 500 the webhook (which would make Stripe retry and the
+    // non-idempotent trial-welcome email re-send). Swallowed → processed.
+    expect(out.kind).toBe("processed");
+    expect(spies.sendTrialWelcome).toHaveBeenCalledTimes(1);
     expect(spies.markProcessed).toHaveBeenCalledTimes(1);
   });
 });

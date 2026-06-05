@@ -52,6 +52,11 @@ import {
   fulfillPaidAudit,
   paidAuditRunIdFromSession,
 } from "./paid-audit-fulfillment";
+import {
+  defaultFulfillMonitorTrialDeps,
+  fulfillMonitorTrialFirstScan,
+  monitorTrialRunIdFromSession,
+} from "./monitor-trial-fulfillment";
 import { AuditRunId } from "@/lib/types/brand";
 
 export type SubscriptionStatus = Subscription["status"];
@@ -134,6 +139,13 @@ export interface WebhookDeps {
     sessionId: string;
     auditRunId: AuditRunId;
     collectedEmail?: string | null;
+  }) => Promise<{ auditRunId: AuditRunId }>;
+  /** Idempotent backstop for the MONITOR-TRIAL onboarding's free first scan.
+   *  Fires the deferred pipeline once the card-required trial subscription
+   *  completes (same Inngest id as the success route, so no double run). */
+  fulfillMonitorTrialFirstScan: (args: {
+    sessionId: string;
+    auditRunId: AuditRunId;
   }) => Promise<{ auditRunId: AuditRunId }>;
 }
 
@@ -350,12 +362,42 @@ async function handleCheckoutCompleted(
   // (which would cause Stripe to retry and we'd re-mail on success).
   await deps.sendTrialWelcome({ to: email, trialEndsAt: trialEnd });
 
+  // MONITOR-TRIAL onboarding only: a card is now on file, so fire the deferred
+  // free first scan. Returns null for the post-paid-audit `/upgrade` subscribe
+  // (no top-level `kind` metadata) — its audit already ran, never re-fired.
+  // Idempotent with the success-route fast-path via the `monitor-trial-<id>`
+  // Inngest event id.
+  //
+  // Fail-OPEN: this fire makes an external Inngest call AFTER sendTrialWelcome
+  // (which is deliberately non-idempotent). A throw here would 500 the webhook,
+  // Stripe would retry the whole event, and the trial-welcome email would
+  // re-send. The success-route fast-path + the next clean Stripe redelivery both
+  // remain backstops to fire the scan, so swallow and stay `processed`.
+  const monitorTrialRunId = monitorTrialRunIdFromSession(session);
+  if (monitorTrialRunId) {
+    try {
+      await deps.fulfillMonitorTrialFirstScan({
+        sessionId: session.id,
+        auditRunId: AuditRunId(monitorTrialRunId),
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(
+        "[webhook] monitor-trial first scan fire failed — fast-path/retry backstop",
+        loggerSafe({
+          message: scrubString(err instanceof Error ? err.message : String(err)),
+        }),
+      );
+    }
+  }
+
   return {
     kind: "processed",
     eventType: "checkout.session.completed",
     details: {
       workspaceId: binding.workspaceId,
       via: binding.via,
+      ...(monitorTrialRunId ? { monitorTrialFirstScan: true } : {}),
     },
   };
 }
@@ -646,5 +688,7 @@ export function defaultWebhookDeps(): WebhookDeps {
     fulfillRerun: async (args) => fulfillRerun(args, defaultFulfillRerunDeps()),
     fulfillPaidAudit: async (args) =>
       fulfillPaidAudit(args, defaultFulfillPaidAuditDeps()),
+    fulfillMonitorTrialFirstScan: async (args) =>
+      fulfillMonitorTrialFirstScan(args, defaultFulfillMonitorTrialDeps()),
   };
 }
