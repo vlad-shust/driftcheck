@@ -65,6 +65,41 @@ describe("processAuditPresign", () => {
     );
   });
 
+  it("threads flow:monitor_trial into the signed intent", async () => {
+    const deps = makeDeps();
+    await processAuditPresign(
+      {
+        email: "v@x.io",
+        stripeKey: "rk_test_abc",
+        ipAddress: "1.2.3.4",
+        hasCsv: true,
+        flow: "monitor_trial",
+      },
+      deps,
+    );
+    expect(deps.signIntent).toHaveBeenCalledWith(
+      expect.objectContaining({ flow: "monitor_trial" }),
+    );
+  });
+
+  it("422 when a monitor_trial intake omits the required CSV", async () => {
+    const deps = makeDeps();
+    const out = await processAuditPresign(
+      {
+        email: "v@x.io",
+        stripeKey: "rk_test_abc",
+        ipAddress: "1.2.3.4",
+        hasCsv: false,
+        flow: "monitor_trial",
+      },
+      deps,
+    );
+    expect(out.kind).toBe("validation");
+    if (out.kind === "validation") expect(out.status).toBe(422);
+    // Refused before minting a token — no half-baselined monitor.
+    expect(deps.signIntent).not.toHaveBeenCalled();
+  });
+
   it("happy path no CSV skips signed upload mint", async () => {
     const deps = makeDeps();
     const out = await processAuditPresign(

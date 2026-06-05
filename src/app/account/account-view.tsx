@@ -20,6 +20,7 @@ import {
   reuploadCsvAction,
   signOutAction,
 } from "./actions";
+import { AuditModal, AuditTrigger } from "@/app/audit-modal";
 import type { AccountSnapshot } from "./account-data";
 import type { DriftFinding, Subscription } from "@/lib/db/schema";
 
@@ -208,6 +209,25 @@ export function AccountView({
             <code>{user.email}</code>.
           </div>
         ) : null}
+
+        {/* Page header — title left, primary "Run an audit" action right.
+            Opens the same intake modal as the landing, email prefilled. */}
+        <div className="dc-acct-masthead">
+          <h1 className="dc-acct-masthead__title">Your account</h1>
+          {!isSandbox ? (
+            <AuditTrigger
+              tier="key"
+              email={user.email}
+              className="dc-btn"
+              ariaLabel="Run a new audit"
+            >
+              Run an audit
+              <span className="dc-btn__arrow" aria-hidden>
+                →
+              </span>
+            </AuditTrigger>
+          ) : null}
+        </div>
 
         {/* Monitor chrome only when a live subscription exists. Otherwise:
             a genuine post-checkout race (pendingCheckout) shows "setting up…",
@@ -420,25 +440,25 @@ export function AccountView({
                   ? `You're not subscribed to nightly monitoring. Turn it on to re-check your Stripe every night — $${MONITOR_PRICE_USD}/mo, ${MONITOR_TRIAL_DAYS}-day free trial.`
                   : "Run your first audit, then switch on nightly monitoring to watch the same account for new drift."}
               </p>
-              {isSandbox ? (
-                <button type="button" className="dc-btn" disabled>
-                  {snapshot.hasAudit
-                    ? `Start the monitor — $${MONITOR_PRICE_USD}/mo`
-                    : "Run an audit"}
-                  <span className="dc-btn__arrow" aria-hidden>
-                    →
-                  </span>
-                </button>
-              ) : (
-                <Link className="dc-btn" href={snapshot.hasAudit ? monitorHref : "/#pricing"}>
-                  {snapshot.hasAudit
-                    ? `Start the monitor — $${MONITOR_PRICE_USD}/mo`
-                    : "Run an audit"}
-                  <span className="dc-btn__arrow" aria-hidden>
-                    →
-                  </span>
-                </Link>
-              )}
+              {/* Monitor CTA only when an audit exists; running an audit is the
+                  top-of-page button, so no duplicate here. */}
+              {snapshot.hasAudit ? (
+                isSandbox ? (
+                  <button type="button" className="dc-btn" disabled>
+                    Start the monitor — ${MONITOR_PRICE_USD}/mo
+                    <span className="dc-btn__arrow" aria-hidden>
+                      →
+                    </span>
+                  </button>
+                ) : (
+                  <Link className="dc-btn" href={monitorHref}>
+                    Start the monitor — ${MONITOR_PRICE_USD}/mo
+                    <span className="dc-btn__arrow" aria-hidden>
+                      →
+                    </span>
+                  </Link>
+                )
+              ) : null}
             </div>
           </section>
         )}
@@ -521,6 +541,8 @@ export function AccountView({
           </section>
         ) : null}
       </main>
+      {/* Mounted once so the nav + card AuditTriggers have a dialog to open. */}
+      {!isSandbox ? <AuditModal /> : null}
     </div>
   );
 }

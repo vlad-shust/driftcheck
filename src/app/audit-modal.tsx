@@ -11,24 +11,42 @@
 // wrapper is a client island.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { IntakeForm, type AuditTier } from "./intake-form";
+import { IntakeForm, type AuditTier, type IntakeMode } from "./intake-form";
+import {
+  MONITOR_TRIAL_CANCELED,
+  MONITOR_TRIAL_HEADLINE,
+  MONITOR_TRIAL_SUBHEAD,
+} from "@/lib/brand";
 
 const OPEN_EVENT = "dc:audit-open";
 
 /** One-off notice surfaced at the top of the modal body. */
-type ModalNotice = "payment_canceled" | "monitor_intent";
+type ModalNotice = "payment_canceled" | "monitor_trial_canceled";
 
 interface OpenDetail {
   tier: AuditTier;
   notice?: ModalNotice;
+  email?: string;
+  /** Intake funnel for this open. Defaults to the ordinary paid audit. */
+  mode?: IntakeMode;
 }
 
 /** Open the audit modal at a given price tier from any client surface. */
-export function openAuditModal(tier: AuditTier, notice?: ModalNotice): void {
+export function openAuditModal(
+  tier: AuditTier,
+  notice?: ModalNotice,
+  email?: string,
+  mode?: IntakeMode,
+): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(
     new CustomEvent<OpenDetail>(OPEN_EVENT, {
-      detail: notice ? { tier, notice } : { tier },
+      detail: {
+        tier,
+        ...(notice ? { notice } : {}),
+        ...(email ? { email } : {}),
+        ...(mode ? { mode } : {}),
+      },
     }),
   );
 }
@@ -44,6 +62,9 @@ export function AuditTrigger({
   className,
   ariaLabel,
   notice,
+  email,
+  mode,
+  href,
   children,
 }: {
   tier: AuditTier;
@@ -51,10 +72,23 @@ export function AuditTrigger({
   ariaLabel?: string;
   /** One-off banner shown atop the modal body when opened from this surface. */
   notice?: ModalNotice;
+  /** Prefill the intake email — e.g. the signed-in user launching from /account. */
+  email?: string;
+  /** Intake funnel to open in. Defaults to the ordinary paid audit. */
+  mode?: IntakeMode;
+  /** When set, the surface NAVIGATES here instead of opening the modal — used
+   *  for the logged-out monitor card, which must sign the user in first. Kept a
+   *  `role="button"` div (not an `<a>`) because the card body holds flow content
+   *  (`<h3>`, `<ul>`) that isn't valid inside an anchor. */
+  href?: string;
   children: React.ReactNode;
 }): React.ReactNode {
-  function open(): void {
-    openAuditModal(tier, notice);
+  function activate(): void {
+    if (href) {
+      window.location.assign(href);
+      return;
+    }
+    openAuditModal(tier, notice, email, mode);
   }
   return (
     <div
@@ -62,12 +96,12 @@ export function AuditTrigger({
       tabIndex={0}
       className={className}
       aria-label={ariaLabel}
-      aria-haspopup="dialog"
-      onClick={open}
+      aria-haspopup={href ? undefined : "dialog"}
+      onClick={activate}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
           e.preventDefault();
-          open();
+          activate();
         }
       }}
     >
@@ -80,13 +114,22 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** The dialog itself. Mount once near the page root. */
-export function AuditModal(): React.ReactNode {
+export function AuditModal({
+  initialEmail,
+}: {
+  /** Signed-in user's email, threaded into the monitor-trial auto-open (after
+   *  returning from /signin?next=/?start=monitor) so the locked email field is
+   *  prefilled. Undefined for logged-out visitors. */
+  initialEmail?: string;
+} = {}): React.ReactNode {
   const [open, setOpen] = useState(false);
   const [tier, setTier] = useState<AuditTier>("key");
   // Bumped on each open so the form remounts fresh (clears a prior session's
   // typed key/email and resets to the just-clicked tier).
   const [openSeq, setOpenSeq] = useState(0);
   const [notice, setNotice] = useState<ModalNotice | null>(null);
+  const [email, setEmail] = useState<string | null>(null);
+  const [mode, setMode] = useState<IntakeMode>("audit");
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
 
@@ -104,12 +147,50 @@ export function AuditModal(): React.ReactNode {
           : null;
       setTier(detail?.tier === "data" ? "data" : "key");
       setNotice(detail?.notice ?? null);
+      setEmail(detail?.email ?? null);
+      setMode(detail?.mode === "monitor_trial" ? "monitor_trial" : "audit");
       setOpenSeq((n) => n + 1);
       setOpen(true);
     }
     window.addEventListener(OPEN_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_EVENT, onOpen);
   }, []);
+
+  // Returning signed-in from /signin?next=/?start=monitor (or bouncing off a
+  // canceled trial checkout, /?monitor_trial_canceled=1): strip the param so a
+  // refresh / Back doesn't reopen, then open the monitor-trial modal with the
+  // signed-in email prefilled. Mirrors the payment_canceled effect below.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const startMonitor = params.get("start") === "monitor";
+    const trialCanceled = params.get("monitor_trial_canceled") === "1";
+    if (!startMonitor && !trialCanceled) return;
+    // Always strip the params first so a refresh / Back can't reopen or loop.
+    params.delete("start");
+    params.delete("monitor_trial_canceled");
+    const qs = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash,
+    );
+    // No session email → nothing to bind, and the trial form locks the email
+    // field read-only (so an empty one can never be filled → dead modal). This
+    // covers BOTH ?start=monitor (hand-typed while logged out) and a
+    // ?monitor_trial_canceled bounce after the session expired mid-checkout.
+    // Land cleanly on the page instead; a re-auth via the card gets them back.
+    if (!initialEmail) return;
+    window.dispatchEvent(
+      new CustomEvent<OpenDetail>(OPEN_EVENT, {
+        detail: {
+          tier: "data",
+          mode: "monitor_trial",
+          ...(trialCanceled ? { notice: "monitor_trial_canceled" } : {}),
+          ...(initialEmail ? { email: initialEmail } : {}),
+        },
+      }),
+    );
+  }, [initialEmail]);
 
   // Returning from a CANCELED paid-audit checkout: Stripe's cancel_url sends the
   // user to `/?audit_canceled=1&tier=…`. Strip the params (so a refresh / Back
@@ -234,9 +315,13 @@ export function AuditModal(): React.ReactNode {
             header. */}
         <div className="dc-modal__inner">
           <div className="dc-modal__head">
-            <p className="dc-modal__eyebrow">Run your audit</p>
+            <p className="dc-modal__eyebrow">
+              {mode === "monitor_trial" ? "Start monitoring" : "Run your audit"}
+            </p>
             <h2 id="dc-modal-title" className="dc-modal__title">
-              Every silent leak in your Stripe.
+              {mode === "monitor_trial"
+                ? "Your first scan, free."
+                : "Every silent leak in your Stripe."}
             </h2>
             <button
               type="button"
@@ -270,20 +355,28 @@ export function AuditModal(): React.ReactNode {
                 </p>
               </div>
             ) : null}
-            {notice === "monitor_intent" ? (
-              <div className="dc-modal__notice" role="status">
-                <p className="dc-modal__notice-h">
-                  Monitoring · step 1 of 2: your first scan
-                </p>
+            {notice === "monitor_trial_canceled" ? (
+              <div className="dc-modal__notice" role="alert">
+                <p className="dc-modal__notice-h">{MONITOR_TRIAL_CANCELED}</p>
                 <p>
-                  Connect your read-only Stripe key and run your first audit now
-                  — that scan becomes the monitor’s baseline. From the results,
-                  switch on nightly monitoring: the same 10 detectors every
-                  night, 14-day free trial, no card.
+                  Re-enter your key and CSV below, then add a card to start —
+                  your first scan runs the moment it’s on file.
                 </p>
               </div>
             ) : null}
-            <IntakeForm key={openSeq} initialTier={tier} bare />
+            {mode === "monitor_trial" ? (
+              <div className="dc-modal__notice" role="status">
+                <p className="dc-modal__notice-h">{MONITOR_TRIAL_HEADLINE}</p>
+                <p>{MONITOR_TRIAL_SUBHEAD}</p>
+              </div>
+            ) : null}
+            <IntakeForm
+              key={openSeq}
+              initialTier={tier}
+              initialEmail={email ?? ""}
+              mode={mode}
+              bare
+            />
           </div>
         </div>
       </div>

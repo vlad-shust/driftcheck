@@ -443,7 +443,7 @@ export function CompletedReport({
         </div>
       ) : null}
 
-      <ReportCtaRow snapshot={snapshot} runId={runId} />
+      <ReportCtaRow snapshot={snapshot} runId={runId} demo={demo} />
 
       {snapshot.partialErrors && snapshot.partialErrors.length > 0 ? (
         <details className="dc-rpt__warn">

@@ -190,6 +190,80 @@ export async function createAuditCheckoutSession(
   return { url: session.url, sessionId: session.id };
 }
 
+export interface CreateMonitorTrialCheckoutArgs {
+  /** Customer email — prefills Checkout. Always present: presign forces the
+   *  signed-in session email for the monitor-trial flow. */
+  email: string;
+  /** Monitor subscription price id (env.STRIPE_PRICE_ID_MONTHLY). */
+  priceId: string;
+  /** Origin (`https://driftcheck.io`) used to build success/cancel URLs. */
+  origin: string;
+  /** The pending audit_run created at intake finalize, whose first-scan fire was
+   *  deferred behind this card-required trial. Carried so the webhook + success
+   *  route can fire it free on completion. */
+  auditRunId: string;
+}
+
+/**
+ * Build the Checkout Session for the MONITOR-TRIAL onboarding: a signed-in user
+ * who ran the new "Run your first scan" funnel. Unlike `createCheckoutSession`
+ * (the post-paid-audit `/upgrade` subscribe), this one:
+ *   - REQUIRES a card up front (`payment_method_collection: "always"`) — the
+ *     trial only starts once a payment method is on file, so a `complete`
+ *     session is proof a card was attached. Nothing is charged until trial end.
+ *   - tags the SESSION (top-level `metadata.kind = "monitor_trial"`) so the
+ *     webhook / success route fire the deferred free first scan. `/upgrade`
+ *     puts metadata only on `subscription_data`, so it never matches and its
+ *     already-completed audit is never re-fired.
+ *   - applies NO coupon (there is no paid audit to credit; the scan is free).
+ *
+ * Workspace binding is done webhook-side via `client_reference_id`, same as the
+ * other subscription path.
+ */
+export async function createMonitorTrialCheckoutSession(
+  args: CreateMonitorTrialCheckoutArgs,
+  deps: CreateCheckoutDeps = {},
+): Promise<CreateCheckoutResult> {
+  const stripe = deps.stripe ?? getStripe();
+
+  const taxEnabled = process.env["STRIPE_AUTOMATIC_TAX"] === "true";
+
+  const trialMeta = { kind: "monitor_trial", audit_run_id: args.auditRunId };
+
+  const params: Stripe.Checkout.SessionCreateParams = {
+    mode: "subscription",
+    line_items: [{ price: args.priceId, quantity: 1 }],
+    customer_email: args.email,
+    payment_method_collection: "always",
+    subscription_data: {
+      trial_period_days: MONITOR_TRIAL_DAYS,
+      metadata: trialMeta,
+    },
+    metadata: trialMeta,
+    client_reference_id: `audit_run:${args.auditRunId}`,
+    ...(taxEnabled
+      ? {
+          automatic_tax: { enabled: true },
+          tax_id_collection: { enabled: true },
+          customer_update: { address: "auto", name: "auto" },
+        }
+      : {}),
+    // Reuses the subscription success route (sets the session cookie + lands on
+    // /account?welcome=1). The user is already signed in here, so the cookie
+    // re-set is a harmless no-op; the route also fires the first scan fast-path.
+    success_url: `${args.origin}/api/billing/redeem-success?welcome=1&session_id={CHECKOUT_SESSION_ID}`,
+    // Cancel returns to the landing trial modal (NOT /upgrade). The orphan
+    // pending run never fires without a completed subscription — harmless.
+    cancel_url: `${args.origin}/?monitor_trial_canceled=1`,
+  };
+
+  const session = await stripe.checkout.sessions.create(params);
+  if (!session.url) {
+    throw new Error("Stripe Checkout returned no URL");
+  }
+  return { url: session.url, sessionId: session.id };
+}
+
 export interface CreateRerunCheckoutArgs {
   /** Customer email — pre-fills the Stripe Checkout form when known. Re-fetched
    *  from the originating audit_run owner server-side; never trusted from the

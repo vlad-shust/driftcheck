@@ -44,6 +44,34 @@ describe("intent-token", () => {
     expect(verifyIntent(t)?.source).toBeNull();
   });
 
+  it("round-trips the monitor_trial flow flag", () => {
+    const t = signIntent({ ...VALID_PAYLOAD, flow: "monitor_trial" });
+    expect(verifyIntent(t)?.flow).toBe("monitor_trial");
+  });
+
+  it("omits flow when absent (ordinary audit intake)", () => {
+    const t = signIntent(VALID_PAYLOAD);
+    expect(verifyIntent(t)?.flow).toBeUndefined();
+  });
+
+  it("rejects a token whose flow was tampered to an unknown value", () => {
+    // Hand-craft a payload with a bogus flow and a VALID signature for it —
+    // isIntentPayload must still reject it (only "monitor_trial" | undefined).
+    const bogus = { ...VALID_PAYLOAD, flow: "free_forever", exp: Date.now() + 60_000 };
+    const payloadB64 = Buffer.from(JSON.stringify(bogus), "utf8")
+      .toString("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+    const sig = createHmac("sha256", Buffer.from(TEST_SECRET_B64, "base64"))
+      .update(payloadB64)
+      .digest("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+    expect(verifyIntent(`${payloadB64}.${sig}`)).toBeNull();
+  });
+
   it("returns null on tampered payload", () => {
     const t = signIntent(VALID_PAYLOAD);
     const [payload, sig] = t.split(".");

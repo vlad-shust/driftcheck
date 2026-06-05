@@ -64,6 +64,15 @@ export const MONITOR_MONTHLY_PRICE_USD = 100;
 /** Trial length surfaced on /upgrade + email digest copy. */
 export const MONITOR_TRIAL_DAYS = 14;
 
+/** Monitor-trial onboarding copy (landing card 03 → sign-in → trial modal).
+ *  The first scan is free; a card is required to start, but nothing is charged
+ *  until the trial ends. Kept here so all user-visible strings stay centralized. */
+export const MONITOR_TRIAL_HEADLINE = `Start your ${MONITOR_TRIAL_DAYS}-day free trial`;
+export const MONITOR_TRIAL_SUBHEAD = `Your first audit is free. Add a card to begin — nothing is charged for ${MONITOR_TRIAL_DAYS} days, and you can cancel anytime. After the first scan, the monitor re-checks your Stripe every night.`;
+export const MONITOR_TRIAL_CTA = "Continue to add card";
+export const MONITOR_TRIAL_CANCELED =
+  "No card added — your trial hasn't started and nothing was charged.";
+
 /**
  * Conservative share of REVENUE the landing leak estimator models as quietly
  * lost to failed payments + billing drift. Deliberately a modeling assumption,
@@ -75,14 +84,14 @@ export const MONITOR_TRIAL_DAYS = 14;
  *   · Baremetrics — avg subscription business loses ~9% of MRR to failed payments
  *   · MGI Research / EY — revenue leakage ≈ 3–5% of revenue
  * Math: `subscribers × avgPlanUsd × 12 × BILLING_LEAK_RATE` = 5% of ARR
- * (e.g. 1,000 subs × $49 × 12 × 5% = $29,400/yr).
+ * (e.g. 1,000 subs × $12 × 12 × 5% = $7,200/yr).
  */
 export const BILLING_LEAK_RATE = 0.05;
 
 /** Default inputs for the landing leak estimator (the canonical example). */
 export const LEAK_ESTIMATOR_DEFAULTS = {
   subscribers: 1000,
-  avgPlanUsd: 49,
+  avgPlanUsd: 12,
 } as const;
 
 /**

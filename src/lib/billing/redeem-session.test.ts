@@ -40,8 +40,26 @@ describe("redeemCheckoutSession", () => {
       kind: "ok",
       userId: "user-1",
       email: "founder@example.com",
+      monitorTrialRunId: null,
     });
     expect(resolveUserIdByEmail).toHaveBeenCalledWith("founder@example.com");
+  });
+
+  it("surfaces monitorTrialRunId for a monitor-trial onboarding session", async () => {
+    const arid = "11111111-2222-4333-8444-555555555555";
+    const out = await redeemCheckoutSession(
+      { sessionId: "cs_test_abc123" },
+      deps({
+        retrieveSession: vi.fn(async () =>
+          makeSession({
+            metadata: { kind: "monitor_trial", audit_run_id: arid },
+            client_reference_id: `audit_run:${arid}`,
+          } as Partial<Stripe.Checkout.Session>),
+        ),
+      }),
+    );
+    expect(out.kind).toBe("ok");
+    if (out.kind === "ok") expect(out.monitorTrialRunId).toBe(arid);
   });
 
   it("accepts paid sessions too (immediate-charge, no trial)", async () => {
@@ -135,6 +153,7 @@ describe("redeemCheckoutSession", () => {
       kind: "ok",
       userId: "user-1",
       email: "prefilled@example.com",
+      monitorTrialRunId: null,
     });
     expect(resolveUserIdByEmail).toHaveBeenCalledWith("prefilled@example.com");
   });

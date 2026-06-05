@@ -2,7 +2,11 @@
 
 import { describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
-import { createCheckoutSession, createAuditCheckoutSession } from "./checkout";
+import {
+  createCheckoutSession,
+  createAuditCheckoutSession,
+  createMonitorTrialCheckoutSession,
+} from "./checkout";
 
 function stubStripe(
   url: string | null = "https://checkout.stripe.com/c/test_123",
@@ -172,6 +176,67 @@ describe("createAuditCheckoutSession", () => {
     const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
     expect(params.cancel_url).toBe(
       "https://driftcheck.io/?audit_canceled=1&tier=data",
+    );
+  });
+});
+
+describe("createMonitorTrialCheckoutSession", () => {
+  const TRIAL_ARGS = {
+    email: "founder@example.com",
+    priceId: "price_test_monthly",
+    origin: "https://driftcheck.io",
+    auditRunId: "11111111-2222-3333-4444-555555555555",
+  };
+
+  it("is a card-REQUIRED subscription with a 14-day trial", async () => {
+    const { stripe, create } = stubStripe();
+    await createMonitorTrialCheckoutSession(TRIAL_ARGS, { stripe });
+    const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+    expect(params.mode).toBe("subscription");
+    // The whole point: a card must be on file before the trial starts (unlike
+    // /upgrade's `if_required`), so a completed session proves a card attached.
+    expect(params.payment_method_collection).toBe("always");
+    expect(params.subscription_data?.trial_period_days).toBe(14);
+    expect(params.customer_email).toBe("founder@example.com");
+    expect(params.line_items?.[0]?.price).toBe("price_test_monthly");
+  });
+
+  it("tags the SESSION top-level metadata so the webhook fires the free scan", async () => {
+    const { stripe, create } = stubStripe();
+    await createMonitorTrialCheckoutSession(TRIAL_ARGS, { stripe });
+    const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+    expect(params.metadata?.["kind"]).toBe("monitor_trial");
+    expect(params.metadata?.["audit_run_id"]).toBe(TRIAL_ARGS.auditRunId);
+    expect(params.subscription_data?.metadata?.["kind"]).toBe("monitor_trial");
+    expect(params.client_reference_id).toBe(
+      `audit_run:${TRIAL_ARGS.auditRunId}`,
+    );
+  });
+
+  it("applies NO coupon and NO promo codes (the first scan is already free)", async () => {
+    const prev = process.env["STRIPE_COUPON_FIRST_MONTH"];
+    process.env["STRIPE_COUPON_FIRST_MONTH"] = "coupon_first_month_20";
+    try {
+      const { stripe, create } = stubStripe();
+      await createMonitorTrialCheckoutSession(TRIAL_ARGS, { stripe });
+      const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+      expect(params.discounts).toBeUndefined();
+      expect(params.allow_promotion_codes).toBeUndefined();
+    } finally {
+      if (prev === undefined) delete process.env["STRIPE_COUPON_FIRST_MONTH"];
+      else process.env["STRIPE_COUPON_FIRST_MONTH"] = prev;
+    }
+  });
+
+  it("success lands on redeem-success; cancel reopens the landing trial modal", async () => {
+    const { stripe, create } = stubStripe();
+    await createMonitorTrialCheckoutSession(TRIAL_ARGS, { stripe });
+    const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+    expect(params.success_url).toBe(
+      "https://driftcheck.io/api/billing/redeem-success?welcome=1&session_id={CHECKOUT_SESSION_ID}",
+    );
+    expect(params.cancel_url).toBe(
+      "https://driftcheck.io/?monitor_trial_canceled=1",
     );
   });
 });

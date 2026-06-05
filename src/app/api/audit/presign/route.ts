@@ -4,6 +4,7 @@ import { probeRestrictedKey } from "@/lib/stripe/probe";
 import { AUDIT_BUCKET, SIGNUP_BUCKET } from "@/lib/rate-limit/token-bucket";
 import { getCsvSignedUploadUrl } from "@/lib/storage/csv-signed-upload";
 import { signIntent } from "@/lib/auth/intent-token";
+import { getCurrentUser } from "@/lib/auth/identity";
 import { getClientIp } from "@/lib/http/client-ip";
 import { loggerSafe } from "@/lib/log/safe";
 import { AuditId as toAuditId } from "@/lib/types/brand";
@@ -43,14 +44,38 @@ export async function POST(req: NextRequest): Promise<Response> {
     stripeKey?: unknown;
     source?: unknown;
     hasCsv?: unknown;
+    flow?: unknown;
   };
+
+  // Monitor-trial onboarding is gated behind sign-in: the free first scan and
+  // the card-required trial both bind to the signed-in user. Authenticate here
+  // and use the SESSION email as the canonical owner — the client-supplied
+  // email is never trusted to set this flow (it bypasses the $20 paid gate).
+  const isMonitorTrial = input.flow === "monitor_trial";
+  let email = typeof input.email === "string" ? input.email : "";
+  if (isMonitorTrial) {
+    const user = await getCurrentUser();
+    if (!user?.email) {
+      return Response.json(
+        {
+          error: {
+            code: "unauthorized",
+            detail: "Sign in to start a monitor trial.",
+          },
+        },
+        { status: 401 },
+      );
+    }
+    email = user.email;
+  }
 
   const outcome = await processAuditPresign(
     {
-      email: typeof input.email === "string" ? input.email : "",
+      email,
       stripeKey: typeof input.stripeKey === "string" ? input.stripeKey : "",
       ...(typeof input.source === "string" ? { source: input.source } : {}),
       hasCsv: input.hasCsv === true,
+      ...(isMonitorTrial ? { flow: "monitor_trial" as const } : {}),
       ipAddress: getClientIp(req),
     },
     {

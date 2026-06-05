@@ -26,6 +26,11 @@ export const PresignSchema = z.object({
   stripeKey: restrictedKeySchema,
   source: sourceSchema,
   hasCsv: z.boolean(),
+  // Funnel marker. `"monitor_trial"` defers finalize behind the card-required
+  // monitor subscription (free first scan) instead of the $20 paid-audit gate.
+  // The ROUTE authenticates this flow and overrides `email` with the session
+  // email before calling us — the client value is never trusted to set it.
+  flow: z.enum(["monitor_trial"]).optional(),
 });
 
 export type PresignInput = z.infer<typeof PresignSchema> & {
@@ -77,6 +82,7 @@ export async function processAuditPresign(
     stripeKey: input.stripeKey,
     source: input.source,
     hasCsv: input.hasCsv,
+    flow: input.flow,
   });
   if (!parsed.success) {
     return {
@@ -89,6 +95,18 @@ export async function processAuditPresign(
   // report and any later re-run receipt are delivered here.
   const email = parsed.data.email;
   const source = parsed.data.source?.trim() ?? null;
+
+  // The monitor-trial first scan is sold as the full 10-detector baseline, so a
+  // CSV is mandatory. The client enforces this (locked data tier), but the token
+  // minted here is the trust boundary — refuse a key-only monitor_trial so a
+  // crafted client can't seed the monitor with a half audit.
+  if (parsed.data.flow === "monitor_trial" && !parsed.data.hasCsv) {
+    return {
+      kind: "validation",
+      status: 422,
+      detail: "A customer CSV is required to start monitoring.",
+    };
+  }
 
   // IP bucket runs first (anyone can fake an email).
   if (!deps.rateLimitAudit.tryConsume(input.ipAddress)) {
@@ -168,6 +186,7 @@ export async function processAuditPresign(
     csvBlobRef,
     source,
     livemode,
+    ...(parsed.data.flow ? { flow: parsed.data.flow } : {}),
   });
 
   return {
