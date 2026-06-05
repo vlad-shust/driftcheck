@@ -543,6 +543,51 @@ html[data-theme] body { background: var(--dc-bg); }
   opacity: 1;
 }
 .dc-btn--block { width: 100%; justify-content: center; padding: 16px 20px; }
+/* Intake submit button: validate → ready → beam loader. Scoped to
+   `.dc-btn--submit` so the hero/upgrade buttons are untouched. */
+.dc-btn--submit { position: relative; overflow: hidden; }
+/* Arrow eases in only once the form is valid (the "ready" moment). */
+.dc-btn--submit .dc-btn__arrow {
+  opacity: 0;
+  transform: translateX(-4px);
+  transition: opacity 200ms ease-out, transform 200ms ease-out;
+}
+.dc-btn--submit.dc-btn--ready .dc-btn__arrow { opacity: 0.85; transform: none; }
+/* Sweeping beam along the bottom edge while submitting — a light gradient on
+   the indigo fill, reusing the results-page scan motif. No spinner. */
+.dc-btn__beam {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 34%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.92),
+    transparent
+  );
+  opacity: 0;
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.dc-btn--submit.dc-btn--loading .dc-btn__beam {
+  opacity: 1;
+  animation: dc-beam-sweep 1400ms cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes dc-beam-sweep {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(360%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-btn--submit .dc-btn__arrow { transition: opacity 120ms ease-out; }
+  .dc-btn--submit.dc-btn--loading .dc-btn__beam {
+    animation: none;
+    width: 100%;
+    opacity: 0.45;
+    transform: none;
+  }
+}
 /* Hero CTA — the single dominant indigo object above the fold. Larger tap
    target + type so nothing else competes for the first click. */
 .dc-page .dc-btn--hero {
@@ -1748,6 +1793,38 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-input:focus { border-color: var(--dc-accent); }
 .dc-input::placeholder { color: var(--dc-muted); opacity: 0.8; }
+/* Field + green "acknowledged" check. The input reserves right padding so a
+   long value never slides under the check. */
+.dc-field__row { position: relative; display: flex; align-items: center; }
+.dc-field__row .dc-input { padding-right: 40px; }
+.dc-field__check {
+  position: absolute;
+  right: 12px;
+  display: inline-flex;
+  color: var(--dc-good);
+  opacity: 0;
+  transform: scale(0.6);
+  pointer-events: none;
+}
+.dc-field__check.is-on {
+  opacity: 1;
+  transform: scale(1);
+  transition: opacity 160ms ease-out,
+    transform 200ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.dc-field__check path { stroke-dasharray: 17; stroke-dashoffset: 17; }
+.dc-field__check.is-on path {
+  animation: dc-check-draw 260ms ease-out 60ms forwards;
+}
+@keyframes dc-check-draw { to { stroke-dashoffset: 0; } }
+/* Valid field gets a quiet green border to match the check. */
+.dc-field__row:has(.dc-field__check.is-on) .dc-input {
+  border-color: color-mix(in srgb, var(--dc-good) 55%, var(--dc-hairline));
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-field__check.is-on { transition: opacity 120ms ease-out; transform: none; }
+  .dc-field__check.is-on path { animation: none; stroke-dashoffset: 0; }
+}
 /* iOS Safari auto-zooms the page when a focused field is < 16px. Bump the
    intake inputs to 16px on phones to kill that jump; desktop keeps the 14px
    editorial size. Same guard repeated for the /upgrade email field below. */

@@ -41,9 +41,20 @@ interface ErrorPayload {
   detail?: string;
 }
 
+// Staged loader labels track the real async steps so the button narrates what
+// it's doing rather than spinning. Key-only audits skip straight to "queueing"
+// (no CSV to encrypt/upload).
+type SubmitPhase = "encrypting" | "uploading" | "queueing";
+
+const SUBMIT_PHASE_LABEL: Record<SubmitPhase, string> = {
+  encrypting: "Encrypting your CSV…",
+  uploading: "Uploading securely…",
+  queueing: "Queueing your audit…",
+};
+
 type SubmitState =
   | { kind: "idle" }
-  | { kind: "submitting" }
+  | { kind: "submitting"; phase: SubmitPhase }
   | { kind: "error"; error: ErrorPayload; status: number };
 
 // Column-mapping flow, driven by the attached CSV. "none" covers both no
@@ -291,7 +302,7 @@ export function IntakeForm({
       return;
     }
 
-    setState({ kind: "submitting" });
+    setState({ kind: "submitting", phase: file ? "encrypting" : "queueing" });
 
     let presignRes: Response;
     try {
@@ -345,6 +356,7 @@ export function IntakeForm({
         const blob = new Blob([new Uint8Array(cipher)], {
           type: "application/octet-stream",
         });
+        setState({ kind: "submitting", phase: "uploading" });
         const putRes = await fetch(presign.signedUpload.url, {
           method: presign.signedUpload.local ? "POST" : "PUT",
           body: blob,
@@ -378,6 +390,8 @@ export function IntakeForm({
         return;
       }
     }
+
+    setState({ kind: "submitting", phase: "queueing" });
 
     let finalizeRes: Response;
     try {
@@ -447,6 +461,8 @@ export function IntakeForm({
   }
 
   const submitting = state.kind === "submitting";
+  const submitPhase: SubmitPhase =
+    state.kind === "submitting" ? state.phase : "queueing";
   // $20 tier requires a CSV; until one is attached we block submit and offer a
   // one-click switch down to the $12.99 key-only audit.
   const csvMissing = csvActive && csvFileName === null;
@@ -527,20 +543,23 @@ export function IntakeForm({
         <label className="dc-field__lbl" htmlFor="email">
           Email <span className="dc-field__opt dc-field__opt--req">required</span>
         </label>
-        <input
-          className="dc-input"
-          id="email"
-          name="email"
-          type="email"
-          required
-          maxLength={254}
-          autoComplete="email"
-          inputMode="email"
-          spellCheck={false}
-          placeholder="founder@yourcompany.com"
-          disabled={submitting}
-          onChange={(e) => setEmailValid(e.currentTarget.validity.valid)}
-        />
+        <div className="dc-field__row">
+          <input
+            className="dc-input"
+            id="email"
+            name="email"
+            type="email"
+            required
+            maxLength={254}
+            autoComplete="email"
+            inputMode="email"
+            spellCheck={false}
+            placeholder="founder@yourcompany.com"
+            disabled={submitting}
+            onChange={(e) => setEmailValid(e.currentTarget.validity.valid)}
+          />
+          <FieldCheck on={emailValid} />
+        </div>
         <p className="dc-help">
           We email you the PDF report; your results also appear on this page.
         </p>
@@ -575,30 +594,33 @@ export function IntakeForm({
         <label className="dc-field__lbl" htmlFor="stripeKey">
           Stripe restricted key (read-only scopes) <span className="dc-field__opt dc-field__opt--req">required</span>
         </label>
-        <input
-          className="dc-input"
-          id="stripeKey"
-          name="stripeKey"
-          type="password"
-          required
-          maxLength={256}
-          pattern="^rk_(live|test)_.+"
-          placeholder="rk_live_•••"
-          autoComplete="off"
-          spellCheck={false}
-          disabled={submitting}
-          onChange={(e) => {
-            const v = e.target.value;
-            setKeyMode(
-              v.startsWith("rk_live_")
-                ? "live"
-                : v.startsWith("rk_test_")
-                  ? "test"
-                  : "unknown",
-            );
-            setKeyValid(e.currentTarget.validity.valid);
-          }}
-        />
+        <div className="dc-field__row">
+          <input
+            className="dc-input"
+            id="stripeKey"
+            name="stripeKey"
+            type="password"
+            required
+            maxLength={256}
+            pattern="^rk_(live|test)_.+"
+            placeholder="rk_live_•••"
+            autoComplete="off"
+            spellCheck={false}
+            disabled={submitting}
+            onChange={(e) => {
+              const v = e.target.value;
+              setKeyMode(
+                v.startsWith("rk_live_")
+                  ? "live"
+                  : v.startsWith("rk_test_")
+                    ? "test"
+                    : "unknown",
+              );
+              setKeyValid(e.currentTarget.validity.valid);
+            }}
+          />
+          <FieldCheck on={keyValid} />
+        </div>
         <p className="dc-help">
           Read-only scopes only — see the 30-second setup below.
         </p>
@@ -754,28 +776,54 @@ export function IntakeForm({
 
       <button
         type="submit"
-        className="dc-btn dc-btn--block"
+        className={`dc-btn dc-btn--block dc-btn--submit${
+          submitting ? " dc-btn--loading" : ""
+        }${!submitDisabled ? " dc-btn--ready" : ""}`}
         disabled={submitDisabled}
       >
         {submitting ? (
-          <>
-            <span aria-hidden className="dc-spinner dc-spinner--on-accent" />
-            <span>Queueing your audit…</span>
-          </>
+          <span className="dc-btn__label">
+            {SUBMIT_PHASE_LABEL[submitPhase]}
+          </span>
         ) : (
           <>
-            {submitLabel}
+            <span className="dc-btn__label">{submitLabel}</span>
             <span className="dc-btn__arrow" aria-hidden>
               →
             </span>
           </>
         )}
+        {/* Sweeping beam loader (reuses the results-page scan motif); only
+            animates while submitting, replaces the generic spinner. */}
+        <span className="dc-btn__beam" aria-hidden />
       </button>
       <p className="dc-form-foot">
         We never see card data; the key is encrypted before it reaches our
         worker. Delete the workspace anytime — 7-day hard purge.
       </p>
     </form>
+  );
+}
+
+/** Green "acknowledged" check that strokes in once a field validates. Green
+ *  lives at the field level (per DESIGN.md it's an acknowledged-state color,
+ *  never a CTA color). Mirrors the CSV dropzone's existing check. */
+function FieldCheck({ on }: { on: boolean }): React.ReactNode {
+  return (
+    <span className={`dc-field__check${on ? " is-on" : ""}`} aria-hidden>
+      <svg
+        viewBox="0 0 16 16"
+        width="15"
+        height="15"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 8.5l3.5 3.5L13 5" />
+      </svg>
+    </span>
   );
 }
 
