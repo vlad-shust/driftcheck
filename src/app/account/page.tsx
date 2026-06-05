@@ -23,6 +23,7 @@ import {
   NoWorkspaceError,
 } from "./account-data";
 import { AccountView } from "./account-view";
+import { signOutAction } from "./actions";
 
 type SearchParams = Promise<{
   welcome?: string;
@@ -56,6 +57,13 @@ const ERROR_COPY: Record<string, string> = {
     "Stripe is still propagating your checkout. Refresh in a few seconds.",
 };
 
+// Errors set by the post-checkout redeem route (which may land here WITHOUT a
+// session cookie). These must be shown — not swallowed by the sign-in bounce.
+const POST_CHECKOUT_ERRORS = new Set([
+  "session_redeem_failed",
+  "webhook_pending",
+]);
+
 export const metadata = {
   title: `Account — ${BRAND_NAME}`,
   description: `Your ${BRAND_NAME} monitor — subscription, last scan, recent findings.`,
@@ -71,6 +79,63 @@ export default async function AccountPage({
   // ── require authenticated user ──────────────────────────────────────────
   const user = await getCurrentUser();
   if (!user) {
+    // G03: a paying user whose post-checkout redemption failed lands here with
+    // no session cookie but a recognized ?error. Redirecting to /signin drops
+    // that error and dumps a just-charged user on a blank sign-in screen. For
+    // those post-checkout errors, show the copy + recovery instead of bouncing.
+    const errKey = (sp.error ?? "").toString();
+    if (POST_CHECKOUT_ERRORS.has(errKey)) {
+      const emailHint = (sp.email ?? "").toString();
+      const signinHref = emailHint
+        ? `/signin?next=/account&email=${encodeURIComponent(emailHint)}`
+        : "/signin?next=/account";
+      return (
+        <div className="dc-page flex flex-1 flex-col">
+          <main
+            className="dc-container"
+            style={{ paddingTop: 96, paddingBottom: 96 }}
+          >
+            <section className="dc-block">
+              <div className="dc-block__head">
+                <p className="dc-block__eyebrow">§ Checkout</p>
+                <h2 className="dc-block__h2">
+                  We hit a snag confirming your checkout.
+                </h2>
+                <p className="dc-block__sub">{ERROR_COPY[errKey]}</p>
+                <div
+                  style={{
+                    display: "flex",
+                    gap: 12,
+                    marginTop: 20,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <Link className="dc-btn" href="/account">
+                    Try again
+                    <span className="dc-btn__arrow" aria-hidden>
+                      →
+                    </span>
+                  </Link>
+                  <Link className="dc-btn dc-btn--ghost" href={signinHref}>
+                    Sign in
+                  </Link>
+                </div>
+                <p className="dc-block__sub" style={{ marginTop: 20 }}>
+                  Charged but stuck? Email{" "}
+                  <Link
+                    className="dc-inline-link"
+                    href={`mailto:${SUPPORT_EMAIL}`}
+                  >
+                    {SUPPORT_EMAIL}
+                  </Link>{" "}
+                  — we&rsquo;ll sort it.
+                </p>
+              </div>
+            </section>
+          </main>
+        </div>
+      );
+    }
     // No session (e.g. a dashboard email opened on a new device). Send to
     // sign-in, preserving where to return + an email hint to prefill.
     const params = new URLSearchParams({ next: "/account" });
@@ -98,24 +163,73 @@ export default async function AccountPage({
   }
 
   if (noWorkspace) {
+    // A no-workspace user is EITHER mid-checkout (Stripe webhook still
+    // propagating — only honestly signalled by ?welcome=1) OR signed in with
+    // an email that owns nothing (e.g. a typo'd address). The old screen
+    // assumed the former for everyone and offered only a support mailto — a
+    // permanent "refresh forever" trap. Distinguish the two and ALWAYS give an
+    // exit: run an audit, or sign out and use a different email.
+    const pendingCheckout = sp.welcome === "1";
     return (
       <div className="dc-page flex flex-1 flex-col">
         <main className="dc-container" style={{ paddingTop: 96, paddingBottom: 96 }}>
           <section className="dc-block">
             <div className="dc-block__head">
-              <p className="dc-block__eyebrow">§ Setting up</p>
-              <h2 className="dc-block__h2">Your trial is starting…</h2>
-              <p className="dc-block__sub">
-                Stripe is propagating your checkout to {BRAND_NAME}. This
-                usually takes a few seconds. Refresh in a moment.
+              <p className="dc-block__eyebrow">
+                § {pendingCheckout ? "Setting up" : "No account yet"}
               </p>
+              <h2 className="dc-block__h2">
+                {pendingCheckout
+                  ? "Your trial is starting…"
+                  : "Nothing here yet."}
+              </h2>
               <p className="dc-block__sub">
-                If this page still says &ldquo;starting&rdquo; after a minute,
-                email{" "}
+                {pendingCheckout ? (
+                  <>
+                    Stripe is propagating your checkout to {BRAND_NAME}. This
+                    usually takes a few seconds. Refresh in a moment.
+                  </>
+                ) : (
+                  <>
+                    We don&rsquo;t see an audit or subscription for{" "}
+                    <code>{user.email}</code> yet. Run an audit to get started —
+                    or if you signed in with the wrong address, switch accounts.
+                  </>
+                )}
+              </p>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  marginTop: 20,
+                  flexWrap: "wrap",
+                }}
+              >
+                <Link className="dc-btn" href="/#pricing">
+                  Run an audit
+                  <span className="dc-btn__arrow" aria-hidden>
+                    →
+                  </span>
+                </Link>
+                <form action={signOutAction}>
+                  <button type="submit" className="dc-btn dc-btn--ghost">
+                    Sign out
+                  </button>
+                </form>
+              </div>
+              <p className="dc-block__sub" style={{ marginTop: 20 }}>
+                {pendingCheckout ? (
+                  <>
+                    If this page still says &ldquo;starting&rdquo; after a
+                    minute, email{" "}
+                  </>
+                ) : (
+                  <>Trouble? Email{" "}</>
+                )}
                 <Link className="dc-inline-link" href={`mailto:${SUPPORT_EMAIL}`}>
                   {SUPPORT_EMAIL}
-                </Link>{" "}
-                — we&rsquo;ll sort it out.
+                </Link>
+                {pendingCheckout ? <> — we&rsquo;ll sort it out.</> : <>.</>}
               </p>
             </div>
           </section>
