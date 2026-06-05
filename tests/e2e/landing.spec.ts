@@ -28,7 +28,7 @@ test.describe("Landing page", () => {
       "Your Stripe is leaking money.",
     );
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /you just don.t see it/i,
+      /you just can.t see it/i,
     );
   });
 
