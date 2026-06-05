@@ -270,12 +270,13 @@ export default async function Home({
                       alone on line 2; rag settles to "Your Stripe is /
                       leaking money." at every width. */}
                   {"Your Stripe is leaking money."}
-                  <span className="dc-display__accent">You just don’t see it.</span>
+                  <span className="dc-display__accent">You just can’t see it.</span>
                 </h1>
                 <p className="dc-lede">
                   Failed payments, expired cards, plan drift, dead webhooks,
-                  stale coupons — the silent leaks that never show up in your
-                  MRR. <strong>We surface every one.</strong>
+                  stale coupons. Each one is revenue you earned but never
+                  collected. None of it shows up in your MRR.{" "}
+                  <strong>We surface it all.</strong>
                 </p>
                 <LeakEstimator />
                 <div className="dc-cta-row">

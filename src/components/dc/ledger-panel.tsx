@@ -2,53 +2,41 @@
 
 import { useEffect, useRef, useState } from "react";
 
-interface Finding {
+// One real audit's worth of findings + its TRUE total. The panel shows a single
+// audit at a time and rotates through the (content-distinct) real audits, so the
+// rows and the "At risk" figure always belong to one account and cohere. See
+// `src/lib/recon/landing-ledger.ts` for the grouping/dedupe/diversity logic.
+interface LedgerRow {
   amount: string;
   type: string;
-  age: string;
   meta: string;
 }
-
-const VISIBLE_COUNT = 6;
-// Unhurried cadence — one new row eases in at the top every 7s. Slower than
-// a live feed; this is quiet evidence, not a stock ticker.
-const TICK_MS = 7000;
-const POLL_MS = 30_000;
-const SKELETON_ROWS = 6;
-// Staggered intro: once the first batch lands, rows reveal one at a time
-// (top-down) so the ledger visibly "fills in" instead of snapping to a full
-// list. The rotation holds until this finishes.
-const REVEAL_STEP_MS = 480;
-
-const AT_RISK_USD = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-
-// "$2,317.00" → 2317. Tolerant of the masked/formatted strings the feed ships.
-function parseAmount(raw: string): number {
-  const n = Number.parseFloat(raw.replace(/[^0-9.]/g, ""));
-  return Number.isNaN(n) ? 0 : n;
+interface LedgerAudit {
+  count: number;
+  totalAtRisk: string;
+  age: string;
+  findings: ReadonlyArray<LedgerRow>;
 }
 
+// Unhurried cadence — swap to the next real audit every 12s. Long enough to
+// read an audit; this is quiet evidence, not a stock ticker.
+const ROTATE_MS = 12_000;
+const POLL_MS = 60_000;
+const SKELETON_ROWS = 6;
+
 export function LedgerPanel(): React.ReactNode {
-  const [findings, setFindings] = useState<ReadonlyArray<Finding>>([]);
-  const [start, setStart] = useState(0);
-  // Intro reveal: how many rows are currently shown (0 → VISIBLE_COUNT), and
-  // whether the staggered build-up has finished (gates the rotation).
-  const [revealCount, setRevealCount] = useState(0);
-  const [introDone, setIntroDone] = useState(false);
-  const introStartedRef = useRef(false);
-  const reducedMotionRef = useRef(false);
-  // Pause the rotation while the reader is hovering, so they can actually
-  // read a row before it scrolls.
+  const [audits, setAudits] = useState<ReadonlyArray<LedgerAudit>>([]);
+  const [idx, setIdx] = useState(0);
+  // Bumped on a manual arrow click to restart the auto-rotation timer, so the
+  // audit a reader navigates to gets a fresh 12s before it advances on its own.
+  const [navTick, setNavTick] = useState(0);
+  // Pause rotation while hovered so a reader can finish an audit before it swaps.
   const pausedRef = useRef(false);
 
   // Initial fetch + poll. Silent failure — this is a decorative widget, and we
   // NEVER fall back to seeded/sample rows: the ledger shows real audit findings
-  // or nothing at all. A failed fetch just leaves the skeleton up; the next
-  // poll retries.
+  // or nothing at all. A failed fetch just leaves the skeleton up; the next poll
+  // retries.
   useEffect(() => {
     let cancelled = false;
     async function load(): Promise<void> {
@@ -57,9 +45,11 @@ export function LedgerPanel(): React.ReactNode {
           cache: "no-store",
         });
         if (!res.ok) return;
-        const data = (await res.json()) as Finding[];
+        const data = (await res.json()) as LedgerAudit[];
         if (!cancelled && Array.isArray(data) && data.length > 0) {
-          setFindings(data);
+          setAudits(data);
+          // Keep the current audit in range if the pool shrank on refetch.
+          setIdx((i) => (i < data.length ? i : 0));
         }
       } catch {
         // ignore — the next poll will retry
@@ -73,78 +63,28 @@ export function LedgerPanel(): React.ReactNode {
     };
   }, []);
 
-  // Staggered intro — runs exactly once, when the first batch of findings
-  // arrives. Reveals rows top-down so the panel fills in. Under reduced
-  // motion we skip straight to the full list.
+  // Rotation between audits. Off under reduced motion and when there's only one
+  // real audit to show (thin data) — in both cases the single audit stays put.
   useEffect(() => {
-    if (introStartedRef.current) return;
-    if (findings.length === 0) return;
-    introStartedRef.current = true;
-    const target = Math.min(VISIBLE_COUNT, findings.length);
-    const reduce = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    // Self-scheduling timer. The first row lands on the 0ms kick, the rest
-    // every REVEAL_STEP_MS. All setState happens inside timer callbacks (never
-    // synchronously in the effect body) so it doesn't cascade renders.
-    let timer: ReturnType<typeof setTimeout>;
-    let n = 0;
-    const step = (): void => {
-      n += 1;
-      setRevealCount(reduce ? target : n);
-      if (reduce || n >= target) {
-        setIntroDone(true);
-        return;
-      }
-      timer = setTimeout(step, REVEAL_STEP_MS);
-    };
-    timer = setTimeout(step, 0);
-    return () => clearTimeout(timer);
-  }, [findings.length]);
-
-  // Visual rotation between fetches so the feed feels alive. Held until the
-  // intro reveal has finished so the two animations don't fight.
-  useEffect(() => {
-    reducedMotionRef.current = window.matchMedia(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (reducedMotionRef.current) return;
-    if (!introDone) return;
-    if (findings.length === 0) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || audits.length <= 1) return;
     const id = setInterval(() => {
-      // Monotonic decrement: the window slides so a new finding appears at the
-      // TOP and the rest shift down. Keys (start + i) stay stable for carried
-      // rows, so only the freshly-mounted top row runs its fade-in.
-      if (!pausedRef.current) setStart((s) => s - 1);
-    }, TICK_MS);
+      if (!pausedRef.current) setIdx((i) => (i + 1) % audits.length);
+    }, ROTATE_MS);
     return () => clearInterval(id);
-  }, [findings.length, introDone]);
+    // navTick restarts the timer after a manual nav so the picked audit holds.
+  }, [audits.length, navTick]);
 
-  const loading = findings.length === 0;
-  // Running "at risk" tally across the whole feed (not just the visible
-  // window) — the firebrick number that makes the ledger read as money on the
-  // line, per the DESIGN.md loss-is-firebrick rule.
-  const leakCount = findings.length;
-  const atRiskLabel = AT_RISK_USD.format(
-    Math.round(findings.reduce((acc, f) => acc + parseAmount(f.amount), 0)),
-  );
-  // Always lay out VISIBLE_COUNT slots so the panel height is stable. During
-  // the intro, the first `shown` slots hold real rows (each animating in) and
-  // the rest stay as skeleton placeholders that get filled top-down.
-  const shown = introDone ? VISIBLE_COUNT : revealCount;
-  const slots: Array<{ f: Finding; key: number } | null> = [];
-  if (!loading) {
-    const n = findings.length;
-    for (let i = 0; i < VISIBLE_COUNT; i++) {
-      if (i < shown) {
-        const idx = (((start + i) % n) + n) % n;
-        const f = findings[idx];
-        slots.push(f ? { f, key: start + i } : null);
-      } else {
-        slots.push(null);
-      }
-    }
-  }
+  // Manual prev/next. Wraps around; also resets the rotation clock (navTick).
+  const go = (delta: number): void => {
+    if (audits.length <= 1) return;
+    setIdx((i) => (i + delta + audits.length) % audits.length);
+    setNavTick((t) => t + 1);
+  };
+
+  const loading = audits.length === 0;
+  const current = loading ? null : audits[idx % audits.length];
+  const rows = current ? current.findings : [];
 
   const renderSkeleton = (key: string): React.ReactNode => (
     <div key={key} className="dc-row dc-row--skeleton" aria-hidden>
@@ -154,7 +94,6 @@ export function LedgerPanel(): React.ReactNode {
       </div>
       <div className="dc-row__line2">
         <span className="dc-row__ids dc-skel dc-skel--lg" />
-        <span className="dc-row__when dc-skel dc-skel--xs" />
       </div>
     </div>
   );
@@ -162,7 +101,7 @@ export function LedgerPanel(): React.ReactNode {
   return (
     <aside
       className="dc-ledger"
-      aria-label="Recent findings ledger"
+      aria-label="Recent findings from a real audit"
       onMouseEnter={() => {
         pausedRef.current = true;
       }}
@@ -177,44 +116,98 @@ export function LedgerPanel(): React.ReactNode {
             {loading ? (
               <span className="dc-skel dc-skel--sm" aria-hidden />
             ) : (
-              `${leakCount} findings`
+              `${current!.count} findings`
             )}
           </span>
         </div>
-        <p className="dc-ledger__sub">Real audits only · never sample data</p>
+        {/* Conveys the volume of REAL audits behind the rotation (not just the
+            one on screen) — each row set + total still belongs to that single
+            audit, but the "N of M" makes the body of real data visible. The
+            chevrons let a reader page through manually; auto-rotation continues. */}
+        <div className="dc-ledger__sub-row">
+          <p className="dc-ledger__sub">
+            {loading
+              ? "Real audits · anonymized"
+              : `Audit ${(idx % audits.length) + 1} of ${audits.length} real audits · ${current!.age}`}
+          </p>
+          {!loading && audits.length > 1 ? (
+            <div className="dc-ledger__nav">
+              <button
+                type="button"
+                className="dc-ledger__nav-btn"
+                aria-label="Previous audit"
+                onClick={() => go(-1)}
+              >
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  <path
+                    d="M10 3.5 5.5 8 10 12.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="dc-ledger__nav-btn"
+                aria-label="Next audit"
+                onClick={() => go(1)}
+              >
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  <path
+                    d="M6 3.5 10.5 8 6 12.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            </div>
+          ) : null}
+        </div>
       </div>
-      <div aria-live="polite" aria-atomic="false">
+      {/* Scrollable findings list — shows the whole audit; a half-row peeks
+          under the fold when there's more, hinting it scrolls. Re-keyed per
+          audit so the list re-mounts (scroll resets to top, rows fade in
+          staggered) on every swap. Not an aria-live region: a decorative widget
+          that auto-rotates shouldn't re-announce itself every 12s. */}
+      <div
+        key={loading ? "sk" : `audit-${idx % audits.length}`}
+        className="dc-ledger__rows"
+      >
         {loading
           ? Array.from({ length: SKELETON_ROWS }).map((_, i) =>
               renderSkeleton(`sk-${i}`),
             )
-          : slots.map((slot, i) =>
-              slot ? (
-                <div key={slot.key} className="dc-row dc-ledger__row">
-                  <div className="dc-row__line1">
-                    <span className="dc-row__type">{slot.f.type}</span>
-                    <span className="dc-row__amount">{slot.f.amount}</span>
-                  </div>
-                  <div className="dc-row__line2">
-                    <span className="dc-row__ids">{slot.f.meta}</span>
-                    <span className="dc-row__when">{slot.f.age}</span>
-                  </div>
+          : rows.map((f, i) => (
+              <div
+                key={`${idx}-${i}`}
+                className="dc-row dc-ledger__row"
+                style={{ ["--row-i"]: i } as React.CSSProperties}
+              >
+                <div className="dc-row__line1">
+                  <span className="dc-row__type">{f.type}</span>
+                  <span className="dc-row__amount">{f.amount}</span>
                 </div>
-              ) : (
-                renderSkeleton(`hold-${i}`)
-              ),
-            )}
+                <div className="dc-row__line2">
+                  <span className="dc-row__ids">{f.meta}</span>
+                </div>
+              </div>
+            ))}
       </div>
-      {/* Bottom line — parallel to the estimator's firebrick total, but
-          subordinate: this is the real sample, the left column is your
-          projection. */}
+      {/* Bottom line — the audit's TRUE total (sum of exactly these rows), not a
+          cross-audit aggregate. Firebrick per the DESIGN.md loss rule. */}
       <div className="dc-ledger__total">
-        <span className="dc-ledger__total-lbl">Total at risk</span>
+        <span className="dc-ledger__total-lbl">At risk · this audit</span>
         <span className="dc-ledger__total-amt">
           {loading ? (
             <span className="dc-skel dc-skel--md" aria-hidden />
           ) : (
-            atRiskLabel
+            current!.totalAtRisk
           )}
         </span>
       </div>

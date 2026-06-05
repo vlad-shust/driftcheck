@@ -478,19 +478,33 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 
 .dc-lede {
-  /* Geist Mono to rhyme with the pricing foot-note ("Read-only Stripe key…").
-     Mono runs visually larger/wider than sans, so the size steps down from the
-     old 17–19px sans and the column widens to ~52ch to keep a 2-line rag. */
-  font-family: var(--dc-mono);
-  font-size: clamp(14px, 1.15vw, 15.5px);
-  line-height: 1.5;
+  /* Lede = editorial standfirst/deck. Geist Sans (the body face) at the
+     DESIGN.md `lede` token (19px). A 28-word prose paragraph is body copy, not
+     data: set in Geist Mono under the Source Serif 4 opsz-60 display it read as
+     terminal output and was the one un-editorial element above the fold. Mono is
+     reclaimed for data only — the eyebrow caps, LIVE chip, estimator $ figures,
+     ledger Stripe IDs, and the meta line under the CTA — restoring serif=display
+     / sans=prose / mono=data discipline. Emphasis is value, not color: muted
+     body, one near-black weight-600 closer. No indigo, no firebrick in the deck.
+     line-height 1.6 = standfirst "air" that separates the deck from the dense
+     serif above; 32px margin opens a beat of silence after the italic close-out
+     so the signature lands before the prose resumes. */
+  font-family: var(--dc-sans);
+  font-size: clamp(17px, 1.4vw, 19px);
+  line-height: 1.6;
   color: var(--dc-muted);
-  margin-top: 24px;
-  max-width: 52ch;
+  margin-top: 32px;
+  /* 60ch (within the ~65ch body cap) keeps the deck to a tight rag in the
+     ~660px hero column so the emphasized closer "We surface it all." lands as
+     its own beat rather than stranding a 2-word orphan mid-line. */
+  max-width: 60ch;
   text-wrap: pretty;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.006em;
 }
-.dc-lede strong { color: var(--dc-text); font-weight: 500; }
+/* Keep the emphasized closer whole so it resolves to its own line as a
+   deliberate "stamped conclusion" beat rather than stranding a 2-word orphan
+   ("it all.") — width-independent, unlike tuning the measure. */
+.dc-lede strong { color: var(--dc-text); font-weight: 600; white-space: nowrap; }
 
 .dc-cta-row {
   display: flex;
@@ -842,6 +856,41 @@ html[data-theme] body { background: var(--dc-bg); }
   letter-spacing: 0.01em;
   color: var(--dc-muted);
 }
+/* Sub line shares its row with the prev/next audit chevrons. */
+.dc-ledger__sub-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.dc-ledger__nav { display: flex; gap: 2px; flex: none; }
+/* Quiet chevrons — muted ink, hairline only on hover (no indigo: it stays
+   reserved for the page's primary actions). Scoped under .dc-ledger so the
+   `.dc-page button { color: inherit }` rule doesn't override the muted color. */
+.dc-ledger .dc-ledger__nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  color: var(--dc-muted);
+  cursor: pointer;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+.dc-ledger .dc-ledger__nav-btn:hover {
+  color: var(--dc-text);
+  border-color: var(--dc-hairline);
+  background: color-mix(in srgb, var(--dc-text) 4%, transparent);
+}
+.dc-ledger .dc-ledger__nav-btn:focus-visible {
+  outline: 2px solid var(--dc-accent);
+  outline-offset: 2px;
+}
+.dc-ledger__nav-btn svg { display: block; }
 .dc-ledger__title {
   font-family: var(--dc-mono);
   font-size: 11px;
@@ -878,8 +927,16 @@ html[data-theme] body { background: var(--dc-bg); }
 /* Each newly-mounted ledger row eases in (the carried rows keep their key, so
    only the fresh top row animates). Disabled under reduced motion, where the
    rotation itself is also off. */
+/* On each audit swap the whole row set re-mounts and fills in top-down — the
+   per-row --row-i index staggers the fade so the panel "builds" rather than
+   snapping. Disabled under reduced motion (where the rotation is also off). */
 @media (prefers-reduced-motion: no-preference) {
-  .dc-ledger__row { animation: dcLedgerRowIn 220ms ease-out both; }
+  .dc-ledger__row {
+    animation: dcLedgerRowIn 220ms ease-out both;
+    /* Stagger the first few rows for a "fills in" feel; cap it so rows below the
+       scroll fold (7+) all settle quickly rather than lagging seconds behind. */
+    animation-delay: calc(min(var(--row-i, 0), 5) * 55ms);
+  }
 }
 @keyframes dcLedgerRowIn {
   from { opacity: 0; transform: translateY(-6px); }
@@ -891,6 +948,32 @@ html[data-theme] body { background: var(--dc-bg); }
   border-bottom: 1px solid color-mix(in oklab, var(--dc-hairline) 55%, transparent);
 }
 .dc-row:last-child { border-bottom: none; }
+/* Scrollable findings viewport — clips at ~6.5 rows (row pitch 65px) so a half
+   row peeks under the fold as a quiet "scroll for more" affordance; shorter
+   audits just show their rows. scrollbar-gutter keeps the right edge steady
+   between scrolling and non-scrolling audits on rotation. */
+.dc-ledger__rows {
+  max-height: calc(6.5 * 65px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* Full-bleed to the panel's right edge, then re-inset the rows by the same
+     26px. This parks the scrollbar in a clear gutter to the RIGHT of the
+     amounts (instead of overlaying them) while keeping the row amounts aligned
+     with the pinned "At risk" total below. */
+  margin-right: -26px;
+  padding-right: 26px;
+  scrollbar-width: thin; /* Firefox */
+  scrollbar-color: color-mix(in srgb, var(--dc-muted) 38%, transparent) transparent;
+}
+.dc-ledger__rows::-webkit-scrollbar { width: 6px; }
+.dc-ledger__rows::-webkit-scrollbar-track { background: transparent; }
+.dc-ledger__rows::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--dc-muted) 38%, transparent);
+  border-radius: 2px;
+}
+.dc-ledger__rows::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--dc-muted) 60%, transparent);
+}
 /* type left, amount right-aligned into a clean firebrick money column — reads
    as a ledger you can scan down for "how much," like a statement. */
 .dc-row__line1 {
