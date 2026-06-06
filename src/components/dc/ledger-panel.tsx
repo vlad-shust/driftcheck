@@ -101,7 +101,7 @@ export function LedgerPanel(): React.ReactNode {
   return (
     <aside
       className="dc-ledger"
-      aria-label="Recent findings from a real audit"
+      aria-label="Recent findings from a live customer audit"
       onMouseEnter={() => {
         pausedRef.current = true;
       }}
@@ -127,8 +127,8 @@ export function LedgerPanel(): React.ReactNode {
         <div className="dc-ledger__sub-row">
           <p className="dc-ledger__sub">
             {loading
-              ? "Real audits · anonymized"
-              : `Audit ${(idx % audits.length) + 1} of ${audits.length} real audits · ${current!.age}`}
+              ? "Live customer data · anonymized"
+              : `Audit ${(idx % audits.length) + 1} of ${audits.length} · live customer data · ${current!.age}`}
           </p>
           {!loading && audits.length > 1 ? (
             <div className="dc-ledger__nav">
