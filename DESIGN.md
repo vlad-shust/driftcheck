@@ -70,7 +70,7 @@ claim outcomes.
 | Token | Size | Usage |
 |---|---|---|
 | `caps` | 11px / 0.16em tracking, uppercase | Section eyebrows, table headers, ledger captions |
-| `caption` | 12px | Footer-note, doc-meta strip |
+| `caption` | 12px | Footer-note |
 | `small` | 14px | Tight UI labels, audit table cells |
 | `body` | 16px | Default paragraphs |
 | `lede` | 19–20px | Hero sub-paragraph |
@@ -149,8 +149,7 @@ Single restrained palette. Indigo means *meaningful*; firebrick means
   feature grids, centered-everything, bubble-radius UIs, hero
   illustrations or mascots.
 - **Encouraged:** hairline-divided proof bars, ledger-style finding
-  rows, tabular numeric tables, doc-meta strips at top of pages,
-  small-caps section eyebrows.
+  rows, tabular numeric tables, small-caps section eyebrows.
 
 ### Sanctioned exception: results-dashboard data-viz
 
@@ -212,16 +211,14 @@ acct_1Q••••3K · cus_4f••••7n
 - **Marketing landing (`/`):** hero (split: serif headline + **audit-statement
   leak estimator** + CTA, with the live ledger panel right) → proof bar
   (3 hairline-divided cells) → how-it-works → pricing → intake form → FAQ →
-  footer note. (The top doc-meta strip was removed from the landing 2026-06-03;
-  it still chromes the audit/expired pages.)
-- **Audit results (`/audits/[runId]`):** doc-meta strip with run ID +
-  date + 90d window → display-size summary line ("12 findings ·
-  $9,313.00 total directional impact") → ghost button "Download PDF" →
-  full audit table (severity pill · type · stripe object · app user ·
-  age · impact). Table style: hairline rows, monospace IDs,
-  tabular-nums amounts, firebrick on impact column.
-- **Expired (`/audits/expired`):** same chrome, single centered
-  display-size sentence, single ghost button.
+  footer note. (Top-of-page doc-meta strip removed entirely 2026-06.)
+- **Audit results (`/audits/[runId]`):** sticky nav (wordmark + actions) →
+  display-size summary line ("12 findings · $9,313.00 total directional impact") →
+  ghost button "Download PDF" → full audit table (severity pill · type ·
+  stripe object · app user · age · impact). Table style: hairline rows,
+  monospace IDs, tabular-nums amounts, firebrick on impact column.
+- **Expired (`/audits/expired`):** same nav + single centered display-size
+  sentence + single ghost button.
 - **PDF surface:** same palette, denser spacing, paper texture
   acceptable here only. Headers in Fraunces, body in Geist Sans,
   every numeric column in Geist Mono.
@@ -284,6 +281,7 @@ acct_1Q••••3K · cus_4f••••7n
 | 2026-06-03 | Hero leak estimator + count-up | Interactive worksheet (subscribers × avg plan × 12 × 5% → firebrick "$X/yr likely leaking") answers "how much can I save?" in the first viewport. The count-up is the only new landing motion; it is reduced-motion-gated (snaps to value), so "documents do not animate" still holds for motion-sensitive users. The looping scan demo was deliberately NOT shipped — the Motion section is unchanged. Leak rate centralised as `BILLING_LEAK_RATE` in `brand.ts`. |
 | 2026-06-03 | Hero headline opsz fix | The hero `.dc-display` was stuck at `opsz 48` (section-h2 scale) while its italic accent line was `opsz 60` — so the two lines were different optical cuts of Source Serif 4 and read as disjointed ("something doesn't click"). Set the upright to `opsz 60` to match the accent (one cohesive display cut), size `clamp(40px,5vw,64px)`, line-height 1.06, tracking -0.021em. Note: capped at 64px (below the 72–80px ideal) because the italic close-out "You just don't see it." must stay on one line inside the 60/40 hero column. |
 | 2026-06-03 | Estimator → audit-statement; doc-meta strip dropped | "Generic calculator box" felt un-elite. Re-rendered the hero estimator as a line from a forensic audit statement: mono-caps header with a fill-rule, dot-leader line items with inline-editable figures (`.dc-stmt-*`), a firebrick total band ruled in ink, and a bare "Sources · Stripe · Baremetrics · Paddle" line (references only — the prose disclosure was cut). It now rhymes with the live ledger panel opposite. Also removed the top doc-meta strip from the landing (user request) — the nav is now the top edge. |
+| 2026-06   | Full removal of doc-meta strip | User request: the thin uppercase meta strip (BRAND | PAGE TITLE) above the sticky nav is removed from *all* pages for a cleaner, more elite top edge. Landing/signin never had it; audits, upgrade, demo, detectors, account, and error boundaries now start directly with the nav. |
 | 2026-06-03 | Honest sourcing of the landing numbers | Source-verification sweep found NO published source for "5% of webhooks fail silently" — every "~20% of webhooks fail" stat online is fabricated/misattributed, and the only real measured figure is ~0.3% (Dodo Payments), ~16× below our claim. Fix: (a) the estimator's 5% is reframed as a CONSERVATIVE share-of-revenue modeling assumption (5% of ARR sits below the cited 3–9% billing-leak range), labeled as ours, with a "How we estimate this" disclosure citing Stripe / Baremetrics / Paddle; (b) the proof-bar "5%" cell is replaced with Stripe's own primary stat — "25% of lapsed subscriptions are purely payment failures" — linked to [stripe.com/blog/how-we-built-it-smart-retries]. Rule going forward: never present an unsourced rate as fact on marketing; cite a primary source or label it our estimate. |
 | 2026-06-04 | Audit intake moved to a modal + rounded panel | The inline "§ 01 · Run your audit" landing section was removed; the intake form (`IntakeForm`) now lives in `<AuditModal>` (`src/app/audit-modal.tsx`), opened from the pricing cards with a `$12.99 / $20` tier toggle (key-only hides the CSV field; key+CSV makes it required). The Monitor card links to `/upgrade`. **Sanctioned radius exception (user-approved):** `.dc-modal` uses `border-radius: 14px` (vs the 0–2px rule) — the dialog reads as a window, not a document. Scoped to the modal panel only; inner controls keep their 2px radius. Do NOT flag this in QA. |
 | 2026-06-04 | Estimator declutter + hero lede → mono (user request) | Hero felt cluttered. (a) Dropped the estimator's **dot-leaders** and the **header fill-rule** (`.dc-stmt__head-rule`, `.dc-stmt__leader` removed); rows are now label-left / mono-figure-right via `justify-content: space-between`. The audit-statement identity is preserved by the mono-caps header, right-aligned tabular figures, the ink-ruled firebrick total band, and the Sources citation (all kept — Sources stays per the 2026-06-03 honest-sourcing rule). This walks back the dot-leader motif from 2026-06-03 in favor of restraint. (b) The hero lede (`.dc-lede`, "Failed payments, expired cards…") switched from Geist Sans to **Geist Mono** to rhyme with the pricing foot-note ("Read-only Stripe key…"); size stepped down to clamp(14–15.5px) since mono runs larger/wider, column widened to 52ch. |

@@ -197,15 +197,6 @@ const DETECTORS: ReadonlyArray<Detector> = [
 export default function DetectorsPage(): React.ReactNode {
   return (
     <div className="dc-page flex flex-1 flex-col">
-      <div className="dc-doc-meta" aria-label="Document meta">
-        <span>
-          {BRAND_NAME}
-          <span className="dc-doc-meta__sep" aria-hidden />
-          {BRAND_DOMAIN}
-        </span>
-        <span>Detector reference</span>
-      </div>
-
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>

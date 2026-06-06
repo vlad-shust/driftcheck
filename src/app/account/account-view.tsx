@@ -10,7 +10,6 @@
 import Link from "next/link";
 import {
   BRAND_NAME,
-  BRAND_DOMAIN,
   MONITOR_PRICE_USD,
   MONITOR_TRIAL_DAYS,
   SUPPORT_EMAIL,
@@ -107,13 +106,6 @@ export function AccountView({
 
   return (
     <div className="dc-page flex flex-1 flex-col">
-      <div className="dc-doc-meta" aria-label="Document meta">
-        <span>
-          {BRAND_NAME} · {BRAND_DOMAIN}
-        </span>
-        <span>Account{isSandbox ? " · sandbox preview" : ""}</span>
-      </div>
-
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>

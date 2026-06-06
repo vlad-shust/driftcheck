@@ -4,7 +4,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuditStatus } from "./audit-status";
-import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+import { BRAND_NAME } from "@/lib/brand";
 
 // Results pages render a user's own (masked) Stripe findings, reachable by an
 // unguessable run UUID. Keep them out of search indexes.
@@ -41,11 +41,6 @@ export default async function AuditStatusPage({
 
   return (
     <div className="dc-page flex flex-1 flex-col">
-      <div className="dc-doc-meta" aria-label="Document meta">
-        <span>{BRAND_NAME} · {BRAND_DOMAIN}</span>
-        <span>Audit run</span>
-      </div>
-
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>

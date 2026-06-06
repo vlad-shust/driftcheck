@@ -17,7 +17,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { BRAND_NAME, BRAND_DOMAIN, SUPPORT_EMAIL } from "@/lib/brand";
+import { BRAND_NAME, SUPPORT_EMAIL } from "@/lib/brand";
 import { loggerSafe, scrubString } from "@/lib/log/safe";
 
 interface ErrorBoundaryProps {
@@ -41,13 +41,6 @@ export default function AuditErrorBoundary({
 
   return (
     <div className="dc-page flex flex-1 flex-col">
-      <div className="dc-doc-meta" aria-label="Document meta">
-        <span>
-          {BRAND_NAME} &middot; {BRAND_DOMAIN}
-        </span>
-        <span>Audit interrupted</span>
-      </div>
-
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link

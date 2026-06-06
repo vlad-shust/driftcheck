@@ -1,10 +1,9 @@
 // src/app/upgrade/page.tsx — pricing + Stripe Checkout handoff.
 //
-// Editorial pricing page (approved mockup, 2026-05-18). Single-column
-// reading rhythm: hero (eyebrow + serif couplet + lede) → pricing card
-// (the focal point: $29 / month, features, inline form) → mock email
-// preview (what arrives in inbox) → comparison grid (what runs / what
-// we never do).
+// Editorial pricing page. Single-column reading rhythm: hero (eyebrow +
+// serif couplet + lede) → pricing statement (borderless, hairline-divided
+// focal block) → mock email preview → comparison grid. Elite/minimal
+// treatment: no card chrome, no top accent bar, internal hairlines only.
 //
 // Form posts to the Server Action in ./actions.ts which creates a
 // Checkout Session and 302s the browser to Stripe. The Server Action
@@ -15,7 +14,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   BRAND_NAME,
-  BRAND_DOMAIN,
   MONITOR_PRICE_USD,
   MONITOR_TRIAL_DAYS,
 } from "@/lib/brand";
@@ -86,13 +84,6 @@ export default async function UpgradePage({
 
   return (
     <div className="dc-page dc-up">
-      <div className="dc-doc-meta" aria-label="Document meta">
-        <span>
-          {BRAND_NAME}<span className="dc-dot"></span>{BRAND_DOMAIN}
-        </span>
-        <span>Monitor — pricing &amp; trial</span>
-      </div>
-
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link
@@ -128,7 +119,7 @@ export default async function UpgradePage({
           </div>
         ) : null}
 
-        {/* §01 — Hero: editorial couplet + lede + pricing card. */}
+        {/* §01 — Hero: editorial couplet + lede + pricing statement. */}
         <section className="dc-up__hero" aria-labelledby="upgrade-h2">
           <div className="dc-container">
             <span className="dc-up__eyebrow">

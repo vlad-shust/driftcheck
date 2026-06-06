@@ -9,7 +9,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CompletedReport } from "@/app/audits/[runId]/audit-status";
 import { demoSnapshot } from "./demo-data";
-import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+import { BRAND_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: `Sample audit — ${BRAND_NAME}`,
@@ -24,13 +24,6 @@ export default function DemoPage(): React.ReactNode {
   const snapshot = demoSnapshot();
   return (
     <div className="dc-page flex flex-1 flex-col">
-      <div className="dc-doc-meta" aria-label="Document meta">
-        <span>
-          {BRAND_NAME} · {BRAND_DOMAIN}
-        </span>
-        <span>Sample audit</span>
-      </div>
-
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>

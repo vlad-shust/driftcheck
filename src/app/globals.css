@@ -190,28 +190,6 @@ html[data-theme] body { background: var(--dc-bg); }
   }
 }
 
-/* doc meta strip */
-.dc-doc-meta {
-  font-family: var(--dc-mono);
-  font-size: 11px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--dc-muted);
-  padding: 12px 32px;
-  border-bottom: 1px solid var(--dc-hairline);
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  /* width:100% + max-width keeps the strip stretched to the container
-     bounds (was shrinking to content because `margin: 0 auto` on a
-     column-flex child with no explicit width consumes available space
-     via auto margins). gap prevents the two spans from touching when
-     the strip is full-width on narrow viewports. */
-  width: 100%;
-  max-width: var(--dc-container);
-  margin: 0 auto;
-}
-
 /* Smooth in-page scroll for the header section links. Respect users who
    ask for reduced motion. The 96px offset keeps section headings clear of
    the sticky nav when an anchor lands. */
@@ -1316,27 +1294,7 @@ html[data-theme] body { background: var(--dc-bg); }
   margin: 0 0.7em -0.04em;
   opacity: 0.3;
 }
-.dc-doc-meta .dc-dot, .dc-foot .dc-dot { opacity: 0.4; }
-
-/* doc-meta separator — middle-dot character, properly sized + spaced */
-.dc-doc-meta__sep::before {
-  content: "";
-  display: inline-block;
-  width: 1px;
-  height: 0.85em;
-  background: currentColor;
-  margin: 0 14px;
-  opacity: 0.4;
-  vertical-align: middle;
-}
-@media (max-width: 640px) {
-  .dc-doc-meta__sep::before { margin: 0 10px; }
-  /* Match the page gutter (was a heavy 32px on phones) + clear side notches. */
-  .dc-doc-meta {
-    padding-left: max(20px, env(safe-area-inset-left));
-    padding-right: max(20px, env(safe-area-inset-right));
-  }
-}
+.dc-foot .dc-dot { opacity: 0.4; }
 
 /* ─── /upgrade ──────────────────────────────────────────────────────────
    Editorial pricing page (approved 2026-05-18). Centered single-column
@@ -1411,82 +1369,84 @@ html[data-theme] body { background: var(--dc-bg); }
   letter-spacing: -0.003em;
 }
 
-/* The pricing card — focal point. Left-aligned inside (overrides hero
-   center), top accent gradient. */
+/* Pricing statement — borderless, hairline-divided, document-like.
+   No card chrome, no enclosing border, no top accent bar (per elite/minimal
+   direction). Internal hairlines + typography do the work. */
 .dc-up__pricing {
-  max-width: 640px;
-  margin: 40px auto 0;
-  background: var(--dc-surface);
-  border: 1px solid var(--dc-hairline);
-  border-radius: 4px;
-  padding: 40px;
+  max-width: 580px;
+  margin: 32px auto 0;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
   text-align: left;
-  position: relative;
-  overflow: hidden;
 }
+/* Quiet top hairline to set the statement block off from the lede above. */
 .dc-up__pricing::before {
   content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 2px;
-  background: var(--dc-accent);
-  opacity: 0.8;
+  display: block;
+  height: 1px;
+  background: var(--dc-hairline);
+  margin-bottom: 20px;
+  opacity: 0.55;
 }
 .dc-up__price {
   display: flex;
   align-items: baseline;
   gap: 8px;
   font-family: var(--dc-serif);
-  margin: 0;
+  margin: 0 0 2px;
 }
 .dc-up__price-amount {
-  font-size: 64px;
+  font-size: 60px;
   font-weight: 400;
   letter-spacing: -0.022em;
   line-height: 1;
   color: var(--dc-text);
-  font-variation-settings: "opsz" 64;
+  font-variation-settings: "opsz" 60;
 }
 .dc-up__price-cadence {
-  font-size: 24px;
+  font-size: 20px;
   font-weight: 400;
   font-style: italic;
   letter-spacing: -0.01em;
   color: var(--dc-muted);
-  font-variation-settings: "opsz" 24;
+  font-variation-settings: "opsz" 20;
 }
 .dc-up__strap {
-  margin: 16px 0 0;
+  margin: 2px 0 0;
   font-family: var(--dc-mono);
-  font-size: 12px;
-  letter-spacing: 0.06em;
+  font-size: 10px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--dc-muted);
+  opacity: 0.75;
 }
 .dc-up__features {
   list-style: none;
-  margin: 32px 0 0;
-  padding: 28px 0 0;
+  margin: 18px 0 0;
+  padding: 14px 0 0;
   border-top: 1px solid var(--dc-hairline);
   display: grid;
-  gap: 14px;
+  gap: 10px;
 }
 .dc-up__features li {
   display: grid;
-  grid-template-columns: 20px 1fr;
-  gap: 14px;
+  grid-template-columns: 18px 1fr;
+  gap: 12px;
   align-items: start;
-  font-size: 15px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.5;
   color: var(--dc-text);
 }
 .dc-up__features li svg {
-  margin-top: 5px;
-  color: var(--dc-accent);
+  margin-top: 2px;
+  color: var(--dc-muted);
+  opacity: 0.65;
 }
 .dc-up__form {
-  margin: 32px 0 0;
-  padding: 28px 0 0;
+  margin: 18px 0 0;
+  padding: 14px 0 0;
   border-top: 1px solid var(--dc-hairline);
 }
 .dc-up__form-label {
@@ -1496,7 +1456,7 @@ html[data-theme] body { background: var(--dc-bg); }
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--dc-muted);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .dc-up__form-row {
   display: grid;
@@ -1507,10 +1467,10 @@ html[data-theme] body { background: var(--dc-bg); }
   .dc-up__form-row { grid-template-columns: 1fr; }
 }
 .dc-up__form-input {
-  background: var(--dc-bg);
+  background: var(--dc-surface);
   border: 1px solid var(--dc-hairline);
-  border-radius: 3px;
-  padding: 13px 14px;
+  border-radius: 2px;
+  padding: 11px 12px;
   font-family: var(--dc-sans);
   font-size: 15px;
   color: var(--dc-text);
@@ -1538,8 +1498,8 @@ html[data-theme] body { background: var(--dc-bg); }
   background: var(--dc-accent);
   color: #fff;
   border: 0;
-  border-radius: 3px;
-  padding: 13px 22px;
+  border-radius: 2px;
+  padding: 11px 18px;
   font-family: var(--dc-sans);
   font-size: 14px;
   font-weight: 500;
@@ -1550,12 +1510,13 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-up__form-btn:hover { filter: brightness(1.08); }
 .dc-up__form-foot {
-  margin: 14px 0 0;
+  margin: 10px 0 0;
   font-family: var(--dc-mono);
-  font-size: 11px;
-  line-height: 1.6;
+  font-size: 10px;
+  line-height: 1.55;
   color: var(--dc-muted);
   letter-spacing: 0.01em;
+  opacity: 0.85;
 }
 
 /* §02 — What lands in your inbox. Flat editorial ledger: no email-client
