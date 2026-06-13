@@ -436,7 +436,7 @@ export default async function Home({
               <div className="dc-exhibit__copy">
                 <p className="dc-exhibit__eyebrow">Where it hides</p>
                 <h2 id="exhibit-h2" className="dc-exhibit__h2">
-                  Stripe charged for Pro. Your app still serves Starter.
+                  The gap Stripe can’t show you.
                 </h2>
                 <p className="dc-exhibit__body">
                   Stripe bills <b>$99</b>. Your app provisions <b>$39</b>.
@@ -457,7 +457,7 @@ export default async function Home({
 
               <figure className="dc-exhibit__fig">
                 <figcaption className="dc-exhibit__cap">
-                  Exhibit · Stripe vs your records
+                  Example · Stripe vs your records
                 </figcaption>
                 {/* role="img" prunes the subtree for assistive tech — the
                     aria-label IS the exhibit's accessible content. */}

@@ -3893,13 +3893,15 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-how__h2 {
   font-family: var(--dc-serif);
-  font-size: clamp(28px, 3.6vw, 42px);
+  /* Canonical section-headline ramp (DESIGN.md opsz 48); shared with
+     .dc-pricing__h2 and .dc-exhibit__h2 so every section title is one size. */
+  font-size: clamp(32px, 4.4vw, 48px);
   font-weight: 400;
   letter-spacing: -0.018em;
-  line-height: 1.12;
-  font-variation-settings: "opsz" 42;
+  line-height: 1.08;
+  font-variation-settings: "opsz" 48;
   margin: 0;
-  max-width: 24ch;
+  max-width: 22ch;
 }
 /* Full-width hairline-ruled rows (the statement/ledger idiom) instead of a
    3-up grid: each step gets a real-size video, and the "1 video now, 2 later"
@@ -4749,15 +4751,15 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-exhibit__h2 {
   font-family: var(--dc-serif);
-  font-size: clamp(28px, 3.6vw, 42px);
+  /* Canonical section-headline ramp (DESIGN.md opsz 48); shared with
+     .dc-pricing__h2 and .dc-how__h2 so every section title is one size. */
+  font-size: clamp(32px, 4.4vw, 48px);
   font-weight: 400;
   letter-spacing: -0.018em;
-  line-height: 1.12;
-  font-variation-settings: "opsz" 42;
+  line-height: 1.08;
+  font-variation-settings: "opsz" 48;
   margin: 0;
-  /* 20ch + balance settles the rag to "Your dashboard says / everything is
-     fine." — 16ch orphaned "fine." on its own line. */
-  max-width: 20ch;
+  max-width: 22ch;
   text-wrap: balance;
 }
 .dc-exhibit__body {
