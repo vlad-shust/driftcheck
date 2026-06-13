@@ -21,6 +21,7 @@ import {
   Text,
 } from "@react-email/components";
 import { BRAND_NAME, SUPPORT_EMAIL } from "@/lib/brand";
+import { EmailWordmark } from "./email-wordmark";
 
 const DC_BG = "#FAF8F3";
 const DC_PAGE = "#EFEAE0";
@@ -62,7 +63,7 @@ export function SubscriptionActiveEmail(
       <Body style={bodyStyle}>
         <Container style={containerStyle}>
           <Section style={wordmarkSection}>
-            <Text style={wordmarkText}>{BRAND_NAME}</Text>
+            <EmailWordmark textStyle={wordmarkText} />
           </Section>
 
           <Section style={cardSection}>

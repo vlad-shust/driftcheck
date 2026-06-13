@@ -25,7 +25,8 @@ import {
   Section,
   Text,
 } from "@react-email/components";
-import { ACCOUNT_URL, BRAND_NAME, SUPPORT_EMAIL } from "@/lib/brand";
+import { ACCOUNT_URL, SUPPORT_EMAIL } from "@/lib/brand";
+import { EmailWordmark } from "./email-wordmark";
 import type { DriftCategory, DriftSeverity } from "@/lib/types/brand";
 
 // DC tokens — mirror audit-ready.tsx so the two emails feel like one product.
@@ -101,7 +102,7 @@ export function MonitorDigestEmail(
       <Body style={bodyStyle}>
         <Container style={containerStyle}>
           <Section style={wordmarkSection}>
-            <Text style={wordmarkText}>{BRAND_NAME}</Text>
+            <EmailWordmark textStyle={wordmarkText} />
             <Text style={metaText}>Nightly monitor · {formatDate(scanAt)}</Text>
           </Section>
 

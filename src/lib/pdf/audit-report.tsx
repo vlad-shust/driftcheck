@@ -11,6 +11,7 @@
 // D1..D7 codes never reach user-visible copy.
 
 import { BRAND_NAME, BRAND_URL } from "@/lib/brand";
+import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
 import { findingTypeName } from "@/lib/recon/finding-names";
 import type { Finding } from "@/lib/recon/types";
 
@@ -121,7 +122,10 @@ function CoverPage(
   return (
     <section className="page cover">
       <header className="cover-header">
-        <span className="wordmark">{BRAND_NAME}</span>
+        <span className="wordmark">
+          <img className="wordmark-mark" src={BRAND_MARK_DATA_URI} alt="" />
+          {BRAND_NAME}
+        </span>
         <span className="meta">
           {props.scanAt.toISOString().slice(0, 10)} ·{" "}
           {props.workspaceDisplayName ?? "Workspace"} · acct ****
@@ -277,7 +281,10 @@ function PerFindingPage({
       id={`finding-${index + 1}`}
     >
       <header className="pf-header">
-        <span className="wordmark">{BRAND_NAME}</span>
+        <span className="wordmark">
+          <img className="wordmark-mark" src={BRAND_MARK_DATA_URI} alt="" />
+          {BRAND_NAME}
+        </span>
         <span className="meta">
           {scanAt.toISOString().slice(0, 10)} · acct ****
           {stripeAccountIdLast4} · finding {index + 1} of {total}
@@ -686,6 +693,13 @@ const PDF_CSS = `
     color: ${BRAND_COLOR};
     font-weight: 600;
     letter-spacing: 0.02em;
+  }
+  .wordmark-mark {
+    height: 13pt;
+    width: 13pt;
+    border-radius: 3pt;
+    vertical-align: -2.5pt;
+    margin-right: 5pt;
   }
   .meta {
     font-variant-numeric: tabular-nums;
