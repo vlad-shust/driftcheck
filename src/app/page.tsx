@@ -9,7 +9,6 @@
 // (<AuditTrigger/>), not an inline section.
 
 import type { Metadata } from "next";
-import { Fragment } from "react";
 import Link from "next/link";
 import { AuditModal, AuditTrigger } from "./audit-modal";
 import { LedgerPanel } from "@/components/dc/ledger-panel";
@@ -277,56 +276,6 @@ function StripeMark({ size = 18 }: { size?: number }): React.ReactNode {
   );
 }
 
-// Stripe-dashboard exhibit (Marc Lou feedback, 2026-06-10): a recreated
-// Billing → Subscriptions view so a visitor instantly recognizes the surface
-// this product reads. A labeled depiction, not a screenshot — the system-ui
-// font and Stripe's own badge colors inside `.dc-shot` are quoting Stripe's
-// UI, not our type system (sanctioned exception, see DESIGN.md). The past-due
-// row is the wedge: Stripe still counts it toward MRR while collecting $0.
-const EXHIBIT_ROWS: ReadonlyArray<{
-  customer: string;
-  status: "active" | "past_due" | "trialing";
-  plan: string;
-  started: string;
-}> = [
-  {
-    customer: "mia@solstice.app",
-    status: "active",
-    plan: "Pro · $99/mo",
-    started: "Mar 14, 2026",
-  },
-  {
-    customer: "dev@northwind.io",
-    status: "past_due",
-    plan: "Pro · $99/mo",
-    started: "Sep 2, 2025",
-  },
-  {
-    customer: "billing@archway.co",
-    status: "active",
-    plan: "Starter · $39/mo",
-    started: "Jan 8, 2026",
-  },
-  {
-    customer: "ana@lumen.dev",
-    status: "trialing",
-    plan: "Pro · $99/mo",
-    started: "Jun 3, 2026",
-  },
-  {
-    customer: "team@quill.so",
-    status: "active",
-    plan: "Pro · $99/mo",
-    started: "May 2, 2026",
-  },
-];
-
-const EXHIBIT_STATUS_LABEL = {
-  active: "Active",
-  past_due: "Past due",
-  trialing: "Trialing",
-} as const satisfies Record<(typeof EXHIBIT_ROWS)[number]["status"], string>;
-
 /** "Requires sign-in" meta line under the Monitor CTA only — the one-time audit
  *  cards need no account, so they get an empty height-matched spacer instead
  *  (see `dc-pricing__cta-spacer`) to keep all three CTAs bottom-aligned. */
@@ -476,153 +425,106 @@ export default async function Home({
           </div>
         </section>
 
-        {/* Stripe-dashboard exhibit — where the lost money hides in a screen
-            that looks healthy. See EXHIBIT_ROWS for the depiction rules. */}
+        {/* "Where it hides" exhibit — one real drift (D4 plan drift) rendered
+            as a forensic reconciliation: Stripe's record vs the app's, with the
+            single mismatched field redlined. Replaces the old Stripe-dashboard
+            screenshot (2026-06-13). The plate is OUR surface, so it re-themes in
+            dark mode (the old hardcoded-white depiction glared). */}
         <section className="dc-exhibit" aria-labelledby="exhibit-h2">
           <div className="dc-container">
             <div className="dc-exhibit__grid">
               <div className="dc-exhibit__copy">
                 <p className="dc-exhibit__eyebrow">Where it hides</p>
                 <h2 id="exhibit-h2" className="dc-exhibit__h2">
-                  Your dashboard says everything is fine.
+                  Stripe charged for Pro. Your app still serves Starter.
                 </h2>
                 <p className="dc-exhibit__body">
-                  Stripe reports statuses, not what they cost you. The
-                  past-due subscription below has collected nothing for three
-                  months, yet Stripe still counts every cent of it in your
-                  MRR — and a webhook your app missed never appears on this
-                  screen at all.
+                  Stripe bills <b>$99</b>. Your app provisions <b>$39</b>.
+                  Neither reads the other — so the <b>$60</b> gap renews every
+                  month and never shows up in your MRR.
                 </p>
-                <p className="dc-exhibit__body">
-                  That gap is what the audit reads: your Stripe account
-                  against your own records, line by line.
+                <p className="dc-exhibit__note">
+                  Just one example — every audit checks ten kinds of drift, from
+                  ghost customers to dead webhooks.
                 </p>
+                <div className="dc-atrisk">
+                  <span className="dc-atrisk__num">$2,184.00</span>
+                  <p className="dc-atrisk__cap">
+                    Underbilled 23 months — found in one audit.
+                  </p>
+                </div>
               </div>
 
               <figure className="dc-exhibit__fig">
                 <figcaption className="dc-exhibit__cap">
-                  Exhibit · Stripe Dashboard → Subscriptions
+                  Exhibit · Stripe vs your records
                 </figcaption>
                 {/* role="img" prunes the subtree for assistive tech — the
                     aria-label IS the exhibit's accessible content. */}
                 <div
-                  className="dc-shot"
+                  className="dc-plate"
                   role="img"
-                  aria-label="Recreation of the Stripe dashboard subscriptions page in a browser window. Five subscriptions; one reads Past due. A Driftcheck annotation marks it: $297.00 uncollected over 3 months, still counted in MRR."
+                  aria-label="Reconciliation exhibit for one customer, detector D4 plan drift, status mismatch. Customer and active status match between both ledgers; the plan does not. Per Stripe: Pro at $99.00 a month. Per your records: Starter at $39.00 a month. Driftcheck redline: $60.00 a month underbilled since July 2024, still renewing."
                 >
-                  {/* Browser title bar — the strongest "this is a screenshot"
-                      cue: traffic lights + the dashboard.stripe.com URL. */}
-                  <div className="dc-shot__titlebar">
-                    <span className="dc-shot__dots">
-                      <i />
-                      <i />
-                      <i />
+                  {/* Slim meta bar: detector left, status right. */}
+                  <div className="dc-plate__meta">
+                    <span className="dc-plate__meta-k">
+                      <b>D4</b> · plan drift
                     </span>
-                    <span className="dc-shot__url">
-                      <svg
-                        viewBox="0 0 10 12"
-                        width="9"
-                        height="11"
-                        aria-hidden="true"
-                      >
-                        <rect
-                          x="0.5"
-                          y="5"
-                          width="9"
-                          height="6.5"
-                          rx="1.2"
-                          fill="currentColor"
-                        />
-                        <path
-                          d="M2.5 5V3.5a2.5 2.5 0 0 1 5 0V5"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.3"
-                        />
-                      </svg>
-                      dashboard.stripe.com/subscriptions
-                    </span>
+                    <span className="dc-plate__meta-status">Mismatch</span>
                   </div>
-                  {/* Stripe page chrome: title + actions, then filter tabs.
-                      "Past due 1" sits quietly in the tab row — the dashboard
-                      knows, it just doesn't say what it costs. */}
-                  <div className="dc-shot__head">
-                    <span className="dc-shot__head-brand">
-                      <StripeMark size={18} />
-                      <span className="dc-shot__head-title">Subscriptions</span>
-                    </span>
-                    <span className="dc-shot__head-actions">
-                      <span className="dc-shot__btn">Export</span>
-                      <span className="dc-shot__btn dc-shot__btn--primary">
-                        + New
-                      </span>
-                    </span>
-                  </div>
-                  <div className="dc-shot__tabs">
-                    <span className="dc-shot__tab dc-shot__tab--on">
-                      All <em>128</em>
-                    </span>
-                    <span className="dc-shot__tab">
-                      Active <em>124</em>
-                    </span>
-                    <span className="dc-shot__tab">
-                      Past due <em>1</em>
-                    </span>
-                    <span className="dc-shot__tab">
-                      Trialing <em>3</em>
-                    </span>
-                  </div>
-                  <table className="dc-shot__table">
+                  {/* Two-source diff: two muted matching rows + one firebrick
+                      mismatch. The Δ gutter glyph carries the compare, so we
+                      never pair red with green. */}
+                  <table className="dc-diff">
                     <thead>
                       <tr>
-                        <th>Customer</th>
-                        <th>Status</th>
-                        <th>Plan</th>
-                        <th>Created</th>
+                        <th aria-hidden="true" />
+                        <th>Field</th>
+                        <th>Per Stripe</th>
+                        <th>Per your records</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {EXHIBIT_ROWS.map((row) => (
-                        <Fragment key={row.customer}>
-                          <tr
-                            className={
-                              row.status === "past_due"
-                                ? "dc-shot__row--flag"
-                                : undefined
-                            }
-                          >
-                            <td>{row.customer}</td>
-                            <td>
-                              <span
-                                className={`dc-shot__badge dc-shot__badge--${row.status}`}
-                              >
-                                {EXHIBIT_STATUS_LABEL[row.status]}
-                              </span>
-                            </td>
-                            <td>{row.plan}</td>
-                            <td>{row.started}</td>
-                          </tr>
-                          {row.status === "past_due" ? (
-                            /* The audit's annotation, stitched onto the
-                               screenshot: paper bg + mono + firebrick — our
-                               layer, visibly not Stripe's UI. */
-                            <tr className="dc-shot__annot">
-                              <td colSpan={4}>
-                                <span className="dc-shot__annot-brand">
-                                  Driftcheck
-                                </span>
-                                <span className="dc-shot__annot-amt">
-                                  $297.00
-                                </span>{" "}
-                                uncollected · 3 months past due · still counted
-                                in MRR
-                              </td>
-                            </tr>
-                          ) : null}
-                        </Fragment>
-                      ))}
+                      <tr>
+                        <td className="dc-diff__gut" aria-hidden="true" />
+                        <td className="dc-diff__src">Customer</td>
+                        <td className="dc-diff__val dc-diff__val--muted">
+                          cus_4f••7n
+                        </td>
+                        <td className="dc-diff__amt dc-diff__amt--muted">
+                          cus_4f••7n
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="dc-diff__gut" aria-hidden="true" />
+                        <td className="dc-diff__src">Status</td>
+                        <td className="dc-diff__val dc-diff__val--muted">
+                          active
+                        </td>
+                        <td className="dc-diff__amt dc-diff__amt--muted">
+                          active
+                        </td>
+                      </tr>
+                      <tr className="dc-diff__row--db">
+                        <td className="dc-diff__gut">Δ</td>
+                        <td className="dc-diff__src">Plan</td>
+                        <td className="dc-diff__val dc-diff__val--miss">
+                          Pro · $99.00
+                        </td>
+                        <td className="dc-diff__amt">Starter · $39.00</td>
+                      </tr>
                     </tbody>
                   </table>
+                  {/* Our annotation layer — the auditor's redline in OUR type
+                      system (paper bg + mono + firebrick), one short line. */}
+                  <div className="dc-redline">
+                    <span className="dc-redline__pen">Driftcheck</span>
+                    <span className="dc-redline__txt">
+                      <b>$60.00/mo</b> underbilled since Jul 2024 — still
+                      renewing.
+                    </span>
+                  </div>
                 </div>
               </figure>
             </div>

@@ -34,15 +34,18 @@ test.describe("Landing page", () => {
     );
   });
 
-  test("Stripe-dashboard exhibit renders with one flagged past-due row", async ({
+  test('"Where it hides" reconciliation exhibit renders the flagged drift row', async ({
     page,
   }) => {
     await page.goto("/");
     await expect(page.locator(".dc-exhibit")).toBeVisible();
-    // Exactly one row carries the firebrick annotation rule, with the
-    // Driftcheck annotation band stitched beneath it inside the table.
-    await expect(page.locator(".dc-shot__row--flag")).toHaveCount(1);
-    await expect(page.locator(".dc-shot__annot")).toContainText("$297.00");
+    // The two-source diff carries exactly one mismatch row (the plan drift),
+    // the meta bar reads "Mismatch", and our redline names the $60/mo gap.
+    await expect(page.locator(".dc-diff__row--db")).toHaveCount(1);
+    await expect(page.locator(".dc-plate__meta-status")).toContainText(
+      "Mismatch",
+    );
+    await expect(page.locator(".dc-redline")).toContainText("$60.00");
   });
 
   test("intake form has all 3 fields with correct names", async ({ page }) => {

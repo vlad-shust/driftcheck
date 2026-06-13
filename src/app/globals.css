@@ -4705,14 +4705,13 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-sources a:focus-visible { color: var(--dc-text); }
 
 /* ============================================================ */
-/* Stripe mark + dashboard exhibit (Marc Lou feedback, 2026-06-10)
-   The mark is Stripe's third-party logo: it keeps its native rounded
-   square + #635BFF (exempt from the radius/palette rules — logged in
-   DESIGN.md). `.dc-shot` is a labeled DEPICTION of the Stripe
-   dashboard, so system-ui type, Stripe's badge colors, and rounded
-   chips inside it are quoting Stripe's UI, not our type system. Our
-   own annotation layer (caption, firebrick row rule, note) stays in
-   the editorial system. */
+/* Stripe mark + "Where it hides" exhibit.
+   The Stripe mark (.dc-stripe-mark / .dc-eyebrow--stripe) is Stripe's
+   third-party logo, still used in the hero eyebrow: it keeps its native
+   rounded square + #635BFF (exempt from the radius/palette rules — logged
+   in DESIGN.md). The exhibit itself was reworked 2026-06-13 from a depicted
+   Stripe screenshot into a forensic reconciliation plate (.dc-plate, below)
+   that lives entirely in our editorial type system and re-themes in dark. */
 
 .dc-eyebrow--stripe { gap: 10px; }
 /* The mark replaces the hairline tick — one opener, not two. */
@@ -4726,7 +4725,7 @@ html[data-theme] body { background: var(--dc-bg); }
 @media (max-width: 768px) { .dc-exhibit { padding: 64px 0; } }
 .dc-exhibit__grid {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   gap: 64px;
   align-items: center;
 }
@@ -4764,10 +4763,11 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-exhibit__body {
   color: var(--dc-muted);
   margin: 16px 0 0;
-  max-width: 46ch;
+  max-width: 42ch;
   font-size: 17px;
   line-height: 1.6;
 }
+.dc-exhibit__body b { color: var(--dc-text); font-weight: 600; }
 
 .dc-exhibit__fig { margin: 0; min-width: 0; }
 .dc-exhibit__cap {
@@ -4779,205 +4779,140 @@ html[data-theme] body { background: var(--dc-bg); }
   margin-bottom: 12px;
 }
 
-/* The depicted Stripe screen, framed as a macOS browser window. Every color
-   in here is HARDCODED light-mode: a screenshot is a fixed artifact and must
-   not re-theme in dark mode (only its outer border adapts). The window
-   radius, traffic lights, pill badges, and purple button are quoting
-   browser + Stripe UI — sanctioned depiction scope (DESIGN.md 2026-06-10). */
-.dc-shot {
-  background: #ffffff;
+/* The reconciliation plate — OUR document, on var(--dc-surface), so it
+   re-themes in dark mode (the old hardcoded-light screenshot glared). One
+   real drift rendered as a two-source diff: Per Stripe vs Per your records,
+   with the single mismatched field redlined. No browser chrome, no Stripe
+   UI quote — purely the editorial type system. */
+.dc-plate {
+  background: var(--dc-surface);
   border: 1px solid var(--dc-hairline);
-  border-radius: 10px;
-  overflow: hidden;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-variant-numeric: normal;
-  color: #30313d;
+  border-radius: 2px;
 }
 
-/* Browser title bar: traffic lights left, centered URL pill. */
-.dc-shot__titlebar {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 40px;
-  padding: 0 14px;
-  background: #eceef1;
-  border-bottom: 1px solid #e0e2e6;
-}
-.dc-shot__dots {
-  position: absolute;
-  left: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
-  gap: 7px;
-}
-.dc-shot__dots i {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-}
-.dc-shot__dots i:nth-child(1) { background: #ec6a5e; }
-.dc-shot__dots i:nth-child(2) { background: #f5bf4f; }
-.dc-shot__dots i:nth-child(3) { background: #61c554; }
-.dc-shot__url {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  max-width: 62%;
-  padding: 4px 14px;
-  background: #ffffff;
-  border-radius: 99px;
-  font-size: 12px;
-  color: #5f6368;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.dc-shot__url svg { flex: none; opacity: 0.65; }
-
-/* Stripe page head: brand + title left, Export / + New right. */
-.dc-shot__head {
+/* Slim meta bar: detector left, status right. Replaces the old tombstone +
+   object line + tally (cut for density per 2026-06-13 declutter). */
+.dc-plate__meta {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px 12px;
+  gap: 14px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--dc-hairline);
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
-.dc-shot__head-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.dc-shot__head-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: #1a1b25;
-}
-.dc-shot__head-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: none;
-}
-.dc-shot__btn {
-  display: inline-block;
-  padding: 4px 10px;
-  border: 1px solid #d8dbe0;
-  border-radius: 6px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: #474e5a;
-  background: #ffffff;
-}
-.dc-shot__btn--primary {
-  background: #635bff;
-  border-color: #635bff;
-  color: #ffffff;
-}
+.dc-plate__meta-k { color: var(--dc-muted); }
+.dc-plate__meta-k b { color: var(--dc-text); font-weight: 500; }
+.dc-plate__meta-status { color: var(--dc-critical); font-weight: 500; }
 
-/* Filter tabs — "Past due 1" sits right there; the dashboard knows,
-   it just doesn't say what it costs. */
-.dc-shot__tabs {
-  display: flex;
-  gap: 18px;
-  padding: 0 16px;
-  border-bottom: 1px solid #e6e6e9;
-  font-size: 13px;
-  color: #687385;
-  overflow-x: auto;
-}
-.dc-shot__tab {
-  padding: 6px 0 8px;
-  border-bottom: 2px solid transparent;
-  white-space: nowrap;
-}
-.dc-shot__tab em {
-  font-style: normal;
-  color: #99a0ab;
-  margin-left: 2px;
-}
-.dc-shot__tab--on {
-  color: #635bff;
-  font-weight: 500;
-  border-bottom-color: #635bff;
-}
-.dc-shot__tab--on em { color: #8f8aff; }
-
-.dc-shot__table {
+/* Two-source diff: two muted matching rows + one firebrick mismatch. The Δ
+   gutter glyph carries the compare so red is never paired with green. */
+.dc-diff {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13.5px;
+  font-family: var(--dc-mono);
+  font-size: 13px;
 }
-.dc-shot__table th {
+.dc-diff thead th {
   text-align: left;
-  font-size: 12px;
-  font-weight: 600;
-  color: #687385;
-  background: #f6f8fa;
-  padding: 9px 16px;
-  border-bottom: 1px solid #e6e6e9;
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  font-weight: 500;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--dc-hairline);
 }
-.dc-shot__table td {
-  padding: 11px 16px;
-  border-bottom: 1px solid #edeef1;
-  white-space: nowrap;
+.dc-diff thead th:last-child { text-align: right; }
+.dc-diff td {
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--dc-hairline);
+  vertical-align: baseline;
 }
-.dc-shot__table tr:last-child td { border-bottom: 0; }
-.dc-shot__badge {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 4px;
-  font-size: 12px;
+.dc-diff tbody tr:last-child td { border-bottom: 0; }
+.dc-diff__gut {
+  width: 20px;
+  color: var(--dc-muted);
+  padding-right: 0 !important;
+  text-align: center;
+}
+.dc-diff__src {
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+}
+.dc-diff__val { color: var(--dc-text); }
+.dc-diff__amt { text-align: right; color: var(--dc-text); }
+.dc-diff__val--muted,
+.dc-diff__amt--muted { color: var(--dc-muted); }
+/* The one mismatch — firebrick on the Stripe side only. */
+.dc-diff__val--miss { color: var(--dc-critical); font-weight: 500; }
+.dc-diff tr.dc-diff__row--db .dc-diff__gut {
+  color: var(--dc-critical);
   font-weight: 500;
 }
-.dc-shot__badge--active { background: #d7f7c2; color: #05690d; }
-.dc-shot__badge--past_due { background: #ffe7eb; color: #b3093c; }
-.dc-shot__badge--trialing { background: #cff5f6; color: #0055bc; }
 
-/* Our annotation layer, stitched onto the screenshot: the firebrick rule
-   around the row Stripe renders without alarm, and the paper-bg mono note
-   hanging from it. Hardcoded #A12C2C/#FAF8F3 (the artifact never re-themes).
-   Cell borders, not tr outline — tr outlines paint inconsistently. */
-.dc-shot__row--flag td {
-  border-top: 1px solid #a12c2c;
-  border-bottom: 1px solid #a12c2c;
-  background: rgba(161, 44, 44, 0.04);
+/* The auditor's redline — our annotation layer (paper bg + mono + firebrick),
+   one short line with a single firebrick left rule. Pure CSS, no JS. */
+.dc-redline {
+  display: flex;
+  align-items: baseline;
+  gap: 11px;
+  padding: 13px 16px;
+  border-top: 1px solid var(--dc-hairline);
+  border-left: 1px solid var(--dc-critical);
+  background: var(--dc-bg);
 }
-.dc-shot__row--flag td:first-child { border-left: 1px solid #a12c2c; }
-.dc-shot__row--flag td:last-child { border-right: 1px solid #a12c2c; }
-.dc-shot__annot td {
-  background: #faf8f3;
+.dc-redline__pen {
+  flex: none;
+  font-family: var(--dc-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--dc-critical);
+}
+.dc-redline__txt {
   font-family: var(--dc-mono);
   font-size: 12px;
-  letter-spacing: 0.01em;
-  color: #a12c2c;
-  padding: 8px 16px;
-  border-left: 1px solid #a12c2c;
-  border-right: 1px solid #a12c2c;
-  border-bottom: 1px solid #a12c2c;
-  white-space: normal;
+  line-height: 1.5;
+  color: var(--dc-text);
 }
-.dc-shot__annot-brand {
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  margin-right: 12px;
-}
-.dc-shot__annot-amt { font-weight: 700; }
+.dc-redline__txt b { color: var(--dc-critical); font-weight: 500; }
 
-@media (max-width: 640px) {
-  .dc-shot__table th:nth-child(4),
-  .dc-shot__table td:nth-child(4) { display: none; }
-  .dc-shot__btn { display: none; }
-  .dc-shot__btn--primary { display: inline-block; }
+/* Left column: the "just one example" note + the oversized firebrick at-risk
+   figure (number-as-typography). */
+.dc-exhibit__note {
+  color: var(--dc-muted);
+  margin: 16px 0 0;
+  max-width: 42ch;
+  font-size: 14px;
+  line-height: 1.55;
 }
-/* Phone: Customer + Status only — the in-table annotation carries the
-   plan/$ story, so the table never has to scroll. */
-@media (max-width: 480px) {
-  .dc-shot__table th:nth-child(3),
-  .dc-shot__table td:nth-child(3) { display: none; }
-  .dc-shot__url { max-width: 70%; }
+.dc-atrisk { margin-top: 40px; }
+.dc-atrisk__num {
+  display: block;
+  font-family: var(--dc-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  color: var(--dc-critical);
+  font-size: clamp(48px, 6vw, 70px);
+  line-height: 0.96;
+  letter-spacing: -0.02em;
+}
+.dc-atrisk__cap {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  margin-top: 14px;
+}
+
+/* Phone: let the source labels stack so the diff never has to scroll. */
+@media (max-width: 520px) {
+  .dc-diff__src { display: block; }
 }
