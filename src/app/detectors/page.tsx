@@ -2,9 +2,17 @@
 // monitor roadmap tile. Linked from the landing detector grid via anchors
 // (#d1 … #d7, #monitor). Editorial single-column read.
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+
+export const metadata: Metadata = {
+  title: `All 10 detectors — ${BRAND_NAME}`,
+  description:
+    "How Driftcheck detects silent Stripe billing leaks — webhook delivery & silent failures, subscription state mismatch, plan & price drift, ghost customers, dunning gaps, trial drift, expired coupons, expiring cards, and uncollected subscriptions.",
+  alternates: { canonical: "/detectors" },
+};
 
 interface Detector {
   anchor: string;

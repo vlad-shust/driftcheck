@@ -321,7 +321,7 @@ export function AuditModal({
             <h2 id="dc-modal-title" className="dc-modal__title">
               {mode === "monitor_trial"
                 ? "Your first scan, free."
-                : "Every silent leak in your Stripe."}
+                : "Every dollar your Stripe is silently losing."}
             </h2>
             <button
               type="button"

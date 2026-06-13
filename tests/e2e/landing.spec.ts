@@ -24,12 +24,25 @@ test.describe("Landing page", () => {
     await page.goto("/");
     await expect(page).toHaveTitle(/Driftcheck/);
 
+    // One sentence across two typographic lines (Marc Lou feedback,
+    // 2026-06-10): upright + italic accent. nbsp binds "losing money".
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      "Your Stripe is leaking money.",
+      /Your Stripe is losing[\s\u00A0]money/,
     );
     await expect(page.getByRole("heading", { level: 1 })).toContainText(
-      /you just can.t see it/i,
+      /you just can.t see\./i,
     );
+  });
+
+  test("Stripe-dashboard exhibit renders with one flagged past-due row", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await expect(page.locator(".dc-exhibit")).toBeVisible();
+    // Exactly one row carries the firebrick annotation rule, with the
+    // Driftcheck annotation band stitched beneath it inside the table.
+    await expect(page.locator(".dc-shot__row--flag")).toHaveCount(1);
+    await expect(page.locator(".dc-shot__annot")).toContainText("$297.00");
   });
 
   test("intake form has all 3 fields with correct names", async ({ page }) => {

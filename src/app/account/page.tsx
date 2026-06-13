@@ -67,6 +67,7 @@ const POST_CHECKOUT_ERRORS = new Set([
 export const metadata = {
   title: `Account — ${BRAND_NAME}`,
   description: `Your ${BRAND_NAME} monitor — subscription, last scan, recent findings.`,
+  robots: { index: false, follow: false },
 };
 
 export default async function AccountPage({

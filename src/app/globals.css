@@ -2745,21 +2745,39 @@ html[data-theme] body { background: var(--dc-bg); }
     padding-top: 40px;
   }
 }
+/* Landing signature footer: 2×2 baseline grid. Row 1 = wordmark / nav,
+   row 2 = domain / © — domain and © sit on the same baseline, nav and © stay
+   flush to the same right edge. Other pages keep the plain back-link row. */
+.dc-foot__row--signature {
+  grid-template-columns: 1fr auto;
+  column-gap: 64px;
+  row-gap: 14px;
+  align-items: baseline;
+}
+.dc-foot__row--signature .dc-foot__wordmark { grid-column: 1; grid-row: 1; }
+.dc-foot__row--signature .dc-foot__domain { grid-column: 1; grid-row: 2; }
+.dc-foot__row--signature .dc-foot__nav { grid-column: 2; grid-row: 1; justify-self: end; }
+.dc-foot__row--signature .dc-foot__colophon-line {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
+}
+@media (max-width: 768px) {
+  .dc-foot__row--signature { grid-template-columns: 1fr; row-gap: 18px; }
+  .dc-foot__row--signature > * {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+}
 .dc-foot__col {
   display: flex;
   flex-direction: column;
   gap: 56px;
   margin: 0;
 }
-.dc-foot__col--meta { align-items: flex-end; text-align: right; }
 @media (max-width: 768px) {
   .dc-foot__col { gap: 28px; }
-  .dc-foot__col--meta { align-items: flex-start; text-align: left; }
-}
-.dc-foot__brand-block {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 .dc-foot__wordmark {
   font-family: var(--dc-serif);
@@ -2785,12 +2803,6 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-muted);
 }
 .dc-foot__nav a:hover { color: var(--dc-accent); }
-.dc-foot__colophon {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-}
 .dc-foot__colophon-line {
   font-family: var(--dc-mono);
   font-size: 11px;
@@ -2798,11 +2810,6 @@ html[data-theme] body { background: var(--dc-bg); }
   text-transform: uppercase;
   color: var(--dc-text);
   line-height: 1.4;
-}
-.dc-foot__colophon-line--muted {
-  color: var(--dc-muted);
-  text-transform: none;
-  letter-spacing: 0.04em;
 }
 
 /* statement card — used by audit status + expired link pages */
@@ -4560,4 +4567,417 @@ html[data-theme] body { background: var(--dc-bg); }
   letter-spacing: 0.08em;
   text-transform: uppercase;
   line-height: 1.35;
+}
+
+/* ─── SEO tool + comparison pages (/tools, /compare) ─── */
+
+.dc-calc { margin-top: 28px; max-width: 560px; }
+
+.dc-prose-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 68ch;
+  color: var(--dc-muted);
+  line-height: 1.55;
+  font-size: 16px;
+}
+.dc-prose-list li { position: relative; padding-left: 22px; }
+.dc-prose-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.62em;
+  width: 10px;
+  height: 1px;
+  background: var(--dc-accent);
+}
+.dc-prose-list strong { color: var(--dc-text); font-weight: 500; }
+
+/* Two labeled prose blocks: what-they-do / key-difference, when-to-use */
+.dc-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 40px;
+  margin-top: 8px;
+}
+@media (max-width: 768px) { .dc-cols { grid-template-columns: 1fr; gap: 28px; } }
+.dc-cols__label {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  margin: 0 0 10px;
+}
+.dc-cols__body {
+  color: var(--dc-muted);
+  line-height: 1.6;
+  font-size: 16px;
+  margin: 0;
+}
+.dc-cols__body strong { color: var(--dc-text); font-weight: 500; }
+
+/* Comparison table — hairline rows, mono headers, no shadows (DESIGN.md) */
+.dc-cmp-wrap { margin-top: 8px; overflow-x: auto; }
+.dc-cmp {
+  width: 100%;
+  min-width: 560px;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+.dc-cmp thead th {
+  text-align: left;
+  padding: 0 16px 12px;
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: 500;
+  color: var(--dc-muted);
+  border-bottom: 1px solid var(--dc-hairline);
+  vertical-align: bottom;
+}
+.dc-cmp thead .dc-cmp__dc-head { color: var(--dc-accent); }
+.dc-cmp tbody th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--dc-text);
+  width: 22%;
+  padding: 16px;
+  border-bottom: 1px solid var(--dc-hairline);
+  vertical-align: top;
+  line-height: 1.45;
+}
+.dc-cmp tbody td {
+  padding: 16px;
+  border-bottom: 1px solid var(--dc-hairline);
+  vertical-align: top;
+  line-height: 1.5;
+}
+.dc-cmp__dc { color: var(--dc-text); }
+.dc-cmp__them { color: var(--dc-muted); }
+
+/* Server-rendered SEO FAQ */
+.dc-faq-static {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+  max-width: 74ch;
+}
+.dc-faq-static__q {
+  font-size: 18px;
+  color: var(--dc-text);
+  font-weight: 500;
+  margin: 0 0 6px;
+  line-height: 1.35;
+}
+.dc-faq-static__a { color: var(--dc-muted); line-height: 1.6; margin: 0; }
+
+/* Related links + source citations */
+.dc-related {
+  margin-top: 40px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+.dc-related a {
+  font-family: var(--dc-mono);
+  font-size: 13px;
+  color: var(--dc-accent);
+  border-bottom: 1px solid transparent;
+}
+.dc-related a:hover,
+.dc-related a:focus-visible { border-bottom-color: var(--dc-accent); }
+.dc-sources {
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--dc-muted);
+  line-height: 1.7;
+  max-width: 74ch;
+}
+.dc-sources a { border-bottom: 1px solid var(--dc-hairline); }
+.dc-sources a:hover,
+.dc-sources a:focus-visible { color: var(--dc-text); }
+
+/* ============================================================ */
+/* Stripe mark + dashboard exhibit (Marc Lou feedback, 2026-06-10)
+   The mark is Stripe's third-party logo: it keeps its native rounded
+   square + #635BFF (exempt from the radius/palette rules — logged in
+   DESIGN.md). `.dc-shot` is a labeled DEPICTION of the Stripe
+   dashboard, so system-ui type, Stripe's badge colors, and rounded
+   chips inside it are quoting Stripe's UI, not our type system. Our
+   own annotation layer (caption, firebrick row rule, note) stays in
+   the editorial system. */
+
+.dc-eyebrow--stripe { gap: 10px; }
+/* The mark replaces the hairline tick — one opener, not two. */
+.dc-eyebrow--stripe::before { display: none; }
+.dc-stripe-mark { display: inline-block; flex: none; }
+
+.dc-exhibit {
+  padding: 96px 0;
+  border-bottom: 1px solid var(--dc-hairline);
+}
+@media (max-width: 768px) { .dc-exhibit { padding: 64px 0; } }
+.dc-exhibit__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 64px;
+  align-items: center;
+}
+@media (max-width: 980px) {
+  .dc-exhibit__grid { grid-template-columns: 1fr; gap: 40px; }
+}
+.dc-exhibit__eyebrow {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  /* Ink, not indigo — indigo is reserved for actions (2026-06-03). */
+  color: var(--dc-text);
+  margin: 0 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.dc-exhibit__eyebrow::before {
+  content: ""; width: 28px; height: 1px; background: currentColor;
+}
+.dc-exhibit__h2 {
+  font-family: var(--dc-serif);
+  font-size: clamp(28px, 3.6vw, 42px);
+  font-weight: 400;
+  letter-spacing: -0.018em;
+  line-height: 1.12;
+  font-variation-settings: "opsz" 42;
+  margin: 0;
+  /* 20ch + balance settles the rag to "Your dashboard says / everything is
+     fine." — 16ch orphaned "fine." on its own line. */
+  max-width: 20ch;
+  text-wrap: balance;
+}
+.dc-exhibit__body {
+  color: var(--dc-muted);
+  margin: 16px 0 0;
+  max-width: 46ch;
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+.dc-exhibit__fig { margin: 0; min-width: 0; }
+.dc-exhibit__cap {
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  margin-bottom: 12px;
+}
+
+/* The depicted Stripe screen, framed as a macOS browser window. Every color
+   in here is HARDCODED light-mode: a screenshot is a fixed artifact and must
+   not re-theme in dark mode (only its outer border adapts). The window
+   radius, traffic lights, pill badges, and purple button are quoting
+   browser + Stripe UI — sanctioned depiction scope (DESIGN.md 2026-06-10). */
+.dc-shot {
+  background: #ffffff;
+  border: 1px solid var(--dc-hairline);
+  border-radius: 10px;
+  overflow: hidden;
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-variant-numeric: normal;
+  color: #30313d;
+}
+
+/* Browser title bar: traffic lights left, centered URL pill. */
+.dc-shot__titlebar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  padding: 0 14px;
+  background: #eceef1;
+  border-bottom: 1px solid #e0e2e6;
+}
+.dc-shot__dots {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  gap: 7px;
+}
+.dc-shot__dots i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+}
+.dc-shot__dots i:nth-child(1) { background: #ec6a5e; }
+.dc-shot__dots i:nth-child(2) { background: #f5bf4f; }
+.dc-shot__dots i:nth-child(3) { background: #61c554; }
+.dc-shot__url {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 62%;
+  padding: 4px 14px;
+  background: #ffffff;
+  border-radius: 99px;
+  font-size: 12px;
+  color: #5f6368;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dc-shot__url svg { flex: none; opacity: 0.65; }
+
+/* Stripe page head: brand + title left, Export / + New right. */
+.dc-shot__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 12px;
+}
+.dc-shot__head-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.dc-shot__head-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #1a1b25;
+}
+.dc-shot__head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+.dc-shot__btn {
+  display: inline-block;
+  padding: 4px 10px;
+  border: 1px solid #d8dbe0;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #474e5a;
+  background: #ffffff;
+}
+.dc-shot__btn--primary {
+  background: #635bff;
+  border-color: #635bff;
+  color: #ffffff;
+}
+
+/* Filter tabs — "Past due 1" sits right there; the dashboard knows,
+   it just doesn't say what it costs. */
+.dc-shot__tabs {
+  display: flex;
+  gap: 18px;
+  padding: 0 16px;
+  border-bottom: 1px solid #e6e6e9;
+  font-size: 13px;
+  color: #687385;
+  overflow-x: auto;
+}
+.dc-shot__tab {
+  padding: 6px 0 8px;
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+}
+.dc-shot__tab em {
+  font-style: normal;
+  color: #99a0ab;
+  margin-left: 2px;
+}
+.dc-shot__tab--on {
+  color: #635bff;
+  font-weight: 500;
+  border-bottom-color: #635bff;
+}
+.dc-shot__tab--on em { color: #8f8aff; }
+
+.dc-shot__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.dc-shot__table th {
+  text-align: left;
+  font-size: 12px;
+  font-weight: 600;
+  color: #687385;
+  background: #f6f8fa;
+  padding: 9px 16px;
+  border-bottom: 1px solid #e6e6e9;
+}
+.dc-shot__table td {
+  padding: 11px 16px;
+  border-bottom: 1px solid #edeef1;
+  white-space: nowrap;
+}
+.dc-shot__table tr:last-child td { border-bottom: 0; }
+.dc-shot__badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.dc-shot__badge--active { background: #d7f7c2; color: #05690d; }
+.dc-shot__badge--past_due { background: #ffe7eb; color: #b3093c; }
+.dc-shot__badge--trialing { background: #cff5f6; color: #0055bc; }
+
+/* Our annotation layer, stitched onto the screenshot: the firebrick rule
+   around the row Stripe renders without alarm, and the paper-bg mono note
+   hanging from it. Hardcoded #A12C2C/#FAF8F3 (the artifact never re-themes).
+   Cell borders, not tr outline — tr outlines paint inconsistently. */
+.dc-shot__row--flag td {
+  border-top: 1px solid #a12c2c;
+  border-bottom: 1px solid #a12c2c;
+  background: rgba(161, 44, 44, 0.04);
+}
+.dc-shot__row--flag td:first-child { border-left: 1px solid #a12c2c; }
+.dc-shot__row--flag td:last-child { border-right: 1px solid #a12c2c; }
+.dc-shot__annot td {
+  background: #faf8f3;
+  font-family: var(--dc-mono);
+  font-size: 12px;
+  letter-spacing: 0.01em;
+  color: #a12c2c;
+  padding: 8px 16px;
+  border-left: 1px solid #a12c2c;
+  border-right: 1px solid #a12c2c;
+  border-bottom: 1px solid #a12c2c;
+  white-space: normal;
+}
+.dc-shot__annot-brand {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  margin-right: 12px;
+}
+.dc-shot__annot-amt { font-weight: 700; }
+
+@media (max-width: 640px) {
+  .dc-shot__table th:nth-child(4),
+  .dc-shot__table td:nth-child(4) { display: none; }
+  .dc-shot__btn { display: none; }
+  .dc-shot__btn--primary { display: inline-block; }
+}
+/* Phone: Customer + Status only — the in-table annotation carries the
+   plan/$ story, so the table never has to scroll. */
+@media (max-width: 480px) {
+  .dc-shot__table th:nth-child(3),
+  .dc-shot__table td:nth-child(3) { display: none; }
+  .dc-shot__url { max-width: 70%; }
 }

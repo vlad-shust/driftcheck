@@ -21,6 +21,9 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: `Sign in — ${BRAND_NAME}`,
   description: `Sign in to your ${BRAND_NAME} dashboard.`,
+  // Public + internally linked, but a utility page we don't want indexed.
+  // NOT disallowed in robots.txt so Googlebot can crawl and honor this.
+  robots: { index: false, follow: true },
 };
 
 type SearchParams = Promise<{

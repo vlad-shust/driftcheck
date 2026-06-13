@@ -98,8 +98,8 @@ export function LeakEstimator(): React.ReactNode {
   }, [target]);
 
   return (
-    <div className="dc-stmt" role="group" aria-label="Estimate your annual leak">
-      <p className="dc-stmt__head">Estimate your annual leak</p>
+    <div className="dc-stmt" role="group" aria-label="Estimate your annual loss">
+      <p className="dc-stmt__head">Estimate your annual loss</p>
 
       {/* Editable inline equation — the figure reads as derived, not asserted
           (the inputs are visibly part of producing the total). */}
@@ -143,7 +143,7 @@ export function LeakEstimator(): React.ReactNode {
       </div>
 
       <p className="dc-stmt__total">
-        <span className="dc-stmt__total-lbl">Likely leaking</span>
+        <span className="dc-stmt__total-lbl">Likely losing</span>
         <span className="dc-stmt__total-amt">
           <span aria-hidden>{USD.format(shown)}</span>
           <span className="dc-stmt__per" aria-hidden>
@@ -151,7 +151,7 @@ export function LeakEstimator(): React.ReactNode {
             / yr
           </span>
           <span className="dc-stmt__sr" aria-live="polite">
-            Likely leaking {USD.format(target)} per year
+            Likely losing {USD.format(target)} per year
           </span>
         </span>
       </p>

@@ -1,7 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Source_Serif_4 } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
-import { BRAND_NAME } from "@/lib/brand";
+import {
+  BRAND_DESCRIPTION,
+  BRAND_NAME,
+  BRAND_TAGLINE,
+  CANONICAL_URL,
+} from "@/lib/brand";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -21,10 +26,45 @@ const sourceSerif = Source_Serif_4({
   display: "swap",
 });
 
+const SITE_TITLE = `${BRAND_NAME} — ${BRAND_TAGLINE}`;
+
 export const metadata: Metadata = {
-  title: BRAND_NAME,
-  description:
-    "Read-only, continuous reconciliation between Stripe and your app database. The Stripe Leak Audit emails a PDF of every silent failure, ghost customer, plan mismatch, and dunning miss across the last 90 days of activity and every active subscription. We detect — you decide.",
+  metadataBase: new URL(CANONICAL_URL),
+  // Plain string acts as the default title for routes without their own; child
+  // pages set absolute titles ("Privacy — Driftcheck"), so no `template` is used
+  // (a template would double the brand suffix on those existing titles).
+  title: SITE_TITLE,
+  description: BRAND_DESCRIPTION,
+  applicationName: BRAND_NAME,
+  openGraph: {
+    type: "website",
+    siteName: BRAND_NAME,
+    url: CANONICAL_URL,
+    title: SITE_TITLE,
+    description: BRAND_DESCRIPTION,
+    locale: "en_US",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: BRAND_DESCRIPTION,
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+      "max-video-preview": -1,
+    },
+  },
+  // DNS-TXT (domain-property) verification is the recommended path and needs no
+  // tag. This env-gated meta is only a fallback for URL-prefix verification.
+  verification: process.env["GOOGLE_SITE_VERIFICATION"]
+    ? { google: process.env["GOOGLE_SITE_VERIFICATION"] }
+    : undefined,
 };
 
 // `viewportFit: cover` lets the page paint edge-to-edge on notched phones; the

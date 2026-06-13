@@ -14,6 +14,7 @@ import { BRAND_NAME } from "@/lib/brand";
 export const metadata: Metadata = {
   title: `Sample audit — ${BRAND_NAME}`,
   description: `See exactly what a ${BRAND_NAME} Stripe leak audit surfaces — a sample report with anonymized, representative findings. No signup.`,
+  alternates: { canonical: "/demo" },
 };
 
 // The sample is static, but re-rendered every 10 minutes so the report's

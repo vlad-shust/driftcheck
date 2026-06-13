@@ -10,6 +10,11 @@ import { BRAND_NAME, BRAND_URL } from "@/lib/brand";
 
 export const dynamic = "force-static";
 
+export const metadata = {
+  title: `Link expired — ${BRAND_NAME}`,
+  robots: { index: false, follow: false },
+};
+
 export default function ExpiredLinkPage(): React.ReactNode {
   return (
     <div className="dc-page flex flex-1 flex-col">

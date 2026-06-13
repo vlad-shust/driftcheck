@@ -48,6 +48,7 @@ const ERROR_COPY: Record<string, string> = {
 export const metadata = {
   title: `Start the monitor — ${BRAND_NAME}`,
   description: `$${MONITOR_PRICE_USD}/mo continuous Stripe-vs-DB drift monitor with a ${MONITOR_TRIAL_DAYS}-day free trial. No card required.`,
+  alternates: { canonical: "/upgrade" },
 };
 
 export default async function UpgradePage({

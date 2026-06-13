@@ -8,6 +8,8 @@ const PRIVACY_EMAIL = `privacy@${BRAND_DOMAIN}`;
 
 export const metadata = {
   title: `Privacy — ${BRAND_NAME}`,
+  description: `How ${BRAND_NAME} handles your data — a read-only Stripe restricted key, sealed-box encryption at rest, and no third-party sharing.`,
+  alternates: { canonical: "/privacy" },
 };
 
 export default function Privacy(): React.ReactNode {

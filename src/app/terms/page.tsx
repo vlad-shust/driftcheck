@@ -8,6 +8,8 @@ const HELLO_EMAIL = `hello@${BRAND_DOMAIN}`;
 
 export const metadata = {
   title: `Terms — ${BRAND_NAME}`,
+  description: `${BRAND_NAME} terms of service — subscription, free trial, cancellation, and liability terms for the Stripe drift monitor and one-time audits.`,
+  alternates: { canonical: "/terms" },
 };
 
 export default function Terms(): React.ReactNode {
