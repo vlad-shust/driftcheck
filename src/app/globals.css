@@ -4897,28 +4897,6 @@ html[data-theme] body { background: var(--dc-bg); }
   font-size: 14px;
   line-height: 1.55;
 }
-.dc-atrisk { margin-top: 40px; }
-.dc-atrisk__num {
-  display: block;
-  font-family: var(--dc-mono);
-  font-variant-numeric: tabular-nums;
-  font-weight: 500;
-  color: var(--dc-critical);
-  /* Matches the hero estimator total (.dc-stmt__total-amt) so the page's two
-     firebrick figures read at one size. */
-  font-size: clamp(26px, 3vw, 34px);
-  line-height: 1;
-  letter-spacing: -0.02em;
-}
-.dc-atrisk__cap {
-  font-family: var(--dc-mono);
-  font-size: 11px;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: var(--dc-muted);
-  margin-top: 14px;
-}
-
 /* Phone: tighten the plate's horizontal padding so the facing values keep
    room either side of the seam. */
 @media (max-width: 520px) {

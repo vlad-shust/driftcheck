@@ -438,21 +438,14 @@ export default async function Home({
                 </h2>
                 <p className="dc-exhibit__body">
                   A card fails. Stripe quietly stops collecting — but the
-                  webhook never reaches your app, so it keeps serving{" "}
-                  <b>Pro</b>. You give the product away, and the dashboard
+                  webhook never reaches your app, so it keeps serving your{" "}
+                  <b>Pro</b> plan. You give the product away, and the dashboard
                   looks fine.
                 </p>
                 <p className="dc-exhibit__note">
                   Just one example — every audit checks ten kinds of drift, from
                   plan mismatches to expired cards.
                 </p>
-                <div className="dc-atrisk">
-                  <span className="dc-atrisk__num">$297.00</span>
-                  <p className="dc-atrisk__cap">
-                    Served free for 3 months — one customer Stripe stopped
-                    charging.
-                  </p>
-                </div>
               </div>
 
               <figure className="dc-exhibit__fig">
