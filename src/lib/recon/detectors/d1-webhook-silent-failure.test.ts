@@ -715,3 +715,35 @@ describe("D1 detector — stale-event suppression via email fallback", () => {
     expect(out.findings).toHaveLength(0);
   });
 });
+
+// Bug #10: two subscription.updated events on one sub that disagree in OPPOSITE
+// directions used to share a dedupeKey (keyed on event type only) and collapse
+// to one finding. Encoding the drift direction keeps them distinct.
+describe("D1 detector — cross-direction dedupe", () => {
+  it("opposite-direction subscription.updated events on one sub get distinct keys", () => {
+    const idx = buildIndexedCsv([
+      row({ externalCustomerId: "cus_x", status: "active", isTrial: true }),
+    ]);
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [
+        ev({
+          id: "evt_a",
+          type: "customer.subscription.updated",
+          object: { id: "sub_1", customer: "cus_x", status: "active" },
+        }),
+        ev({
+          id: "evt_b",
+          type: "customer.subscription.updated",
+          object: { id: "sub_1", customer: "cus_x", status: "canceled" },
+        }),
+      ],
+      indexedCsv: idx,
+      scanAt: SCAN_AT,
+    });
+    // Both drifts surface (trial-convert + retains-access), distinct keys.
+    expect(out.findings).toHaveLength(2);
+    expect(new Set(out.findings.map((f) => f.dedupeKey)).size).toBe(2);
+  });
+});

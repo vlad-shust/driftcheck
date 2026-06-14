@@ -483,14 +483,22 @@ function buildFinding(
         : null,
     dollarImpactCents,
     explanation: verdict.explanation,
-    // H4: dedupe identity is (D1, stripeObjectId, csvRow.externalId) +
-    // event.type as the static field marker. Stable across re-scans;
-    // distinct event types on the same object produce distinct findings.
+    // H4: dedupe identity is (D1, stripeObjectId, csvRow.externalId) + the drift
+    // DIRECTION, not just event.type. Two distinct subscription.updated drifts
+    // on one sub (e.g. →active-trial-convert vs →canceled) carry the same event
+    // type but disagree in opposite directions; keying on type alone collapsed
+    // them and dropped one. Encoding stripe-status + csv-status + trial keeps
+    // them distinct while repeated invoices (same direction) still collapse.
+    // All fields are static (no amounts/timestamps), so re-scans stay stable.
     dedupeKey: buildDedupeKey({
       category: "D1",
       stripeObjectId,
       csvRowExternalId: csvRow?.externalCustomerId ?? null,
-      normalizedValuePair: `event=${event.type}`,
+      normalizedValuePair: `event=${event.type}|stripe=${
+        typeof event.data.object["status"] === "string"
+          ? event.data.object["status"]
+          : ""
+      }|csv=${csvRow?.status ?? ""}|trial=${csvRow?.isTrial ?? ""}`,
     }),
   };
 }
