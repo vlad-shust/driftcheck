@@ -205,4 +205,75 @@ describe("D8 detector — expired coupon still applied", () => {
     });
     expect(out.findings).toHaveLength(1);
   });
+
+  // Bug #7: a `once` coupon discounts a single invoice — it must be MEDIUM
+  // (excluded from the recurring leakage rollup), not a per-month leak.
+  it("MEDIUM + one-time copy: duration=once coupon isn't recurring leakage", () => {
+    const out = detectD8({
+      workspaceId: WS,
+      auditRunId: RUN,
+      scanAt: SCAN,
+      subscriptions: [
+        sub({
+          unitAmount: 5000,
+          discounts: [
+            discount(
+              coupon({ duration: "once", percent_off: 20, redeem_by: SCAN_SEC - DAY }),
+            ),
+          ],
+        }),
+      ],
+    });
+    expect(out.findings).toHaveLength(1);
+    const f = out.findings[0];
+    expect(f?.severity).toBe("medium"); // excluded from computeTotalLeakageCents
+    expect(f?.dollarImpactCents).toBe(1000);
+    expect(f?.explanation).toMatch(/one-time give-away/i);
+    expect(f?.explanation).not.toMatch(/\/mo/);
+  });
+
+  it("forever coupon stays HIGH + recurring", () => {
+    const out = detectD8({
+      workspaceId: WS,
+      auditRunId: RUN,
+      scanAt: SCAN,
+      subscriptions: [
+        sub({
+          unitAmount: 5000,
+          discounts: [
+            discount(
+              coupon({ duration: "forever", percent_off: 20, redeem_by: SCAN_SEC - DAY }),
+            ),
+          ],
+        }),
+      ],
+    });
+    expect(out.findings[0]?.severity).toBe("high");
+    expect(out.findings[0]?.explanation).toMatch(/USD\/mo/);
+  });
+
+  // Bug #8: amount_off must be capped at the line price — Stripe never
+  // discounts an invoice below zero.
+  it("amount_off is capped at unit_amount", () => {
+    const out = detectD8({
+      workspaceId: WS,
+      auditRunId: RUN,
+      scanAt: SCAN,
+      subscriptions: [
+        sub({
+          unitAmount: 1000,
+          discounts: [
+            discount(
+              coupon({
+                percent_off: null,
+                amount_off: 1500, // exceeds the 1000 line price
+                redeem_by: SCAN_SEC - DAY,
+              }),
+            ),
+          ],
+        }),
+      ],
+    });
+    expect(out.findings[0]?.dollarImpactCents).toBe(1000); // not 1500
+  });
 });

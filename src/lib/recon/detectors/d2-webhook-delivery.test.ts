@@ -151,4 +151,24 @@ describe("D2 detector — webhook delivery failure", () => {
     expect(out.findings).toHaveLength(0);
     expect(out.observed).toHaveLength(0);
   });
+
+  // Bug #5: Stripe makes no delivery attempts to disabled endpoints, so a
+  // workspace-wide undrained-event signal must not be pinned on them.
+  it("does not flag a disabled endpoint, but still records it in observed", () => {
+    const scanAt = new Date("2026-04-28T12:00:00Z");
+    const eps: StripeWebhookEndpoint[] = [
+      { ...endpoint("we_on", "https://api.example.com/on"), status: "enabled" },
+      { ...endpoint("we_off", "https://api.example.com/off"), status: "disabled" },
+    ];
+    const events = [
+      // one undrained high-severity event, ≥24h old → workspace-wide signal
+      ev({ id: "evt_1", type: "invoice.payment_failed", ageHours: 48, pending: 1, scanAt }),
+    ];
+    const out = detectD2({ workspaceId: WS, auditRunId: RUN, endpoints: eps, events, scanAt });
+    // Only the enabled endpoint is flagged.
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]?.stripeObjectId).toBe("we_on");
+    // Both endpoints are still observed (disabled one recorded with isActive:false downstream).
+    expect(out.observed.map((o) => o.endpoint.id).sort()).toEqual(["we_off", "we_on"]);
+  });
 });

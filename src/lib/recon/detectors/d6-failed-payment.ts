@@ -67,11 +67,14 @@ export function detectD6(input: D6Input): D6Output {
         },
         dollarImpactCents,
         explanation: `Stripe subscription ${sub.id} is ${sub.status} but your app DB has user ${csvRow.externalCustomerId} marked "active" with no payment-failed flag. Dunning drift — user retains access while billing fails. Estimated churn-weighted impact: ${(dollarImpactCents / 100).toFixed(2)} USD/mo.`,
+        // H4: include plan so two distinct CSV rows for one external id (a
+        // duplicate-customer export) don't collapse to one dedupeKey and drop
+        // the second finding on persist. plan_code is stable across re-scans.
         dedupeKey: buildDedupeKey({
           category: "D6",
           stripeObjectId: sub.id,
           csvRowExternalId: csvRow.externalCustomerId,
-          normalizedValuePair: `stripe=${sub.status}|csv=${csvRow.status}`,
+          normalizedValuePair: `stripe=${sub.status}|csv=${csvRow.status}|plan=${csvRow.planCode}`,
         }),
       });
     }

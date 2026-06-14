@@ -222,4 +222,36 @@ describe("classifyGhostStatus", () => {
     expect(classifyGhostStatus(["incomplete"])).toBe("one_time_only");
     expect(classifyGhostStatus([])).toBe("one_time_only");
   });
+
+  // Bug #11: a ghost with an unpaid/paused sub has a real (uncollected)
+  // subscription relationship — it must not be labelled "one-time / guest".
+  it('classifies unpaid/paused subs as "uncollected", not one_time_only', () => {
+    expect(classifyGhostStatus(["unpaid"])).toBe("uncollected");
+    expect(classifyGhostStatus(["paused"])).toBe("uncollected");
+    // active still wins over uncollected when both present.
+    expect(classifyGhostStatus(["unpaid", "active"])).toBe("active");
+  });
+
+  it("uncollected ghost: high severity + subscription-aware copy (no guest-checkout claim)", () => {
+    const idx = buildIndexedCsv([row()]);
+    const ghostStatus = new Map<string, GhostSubStatus>([["cus_unpaid", "uncollected"]]);
+    const aggregates = aggregatePaidByCustomer([
+      inv({ id: "in_1", customer: "cus_unpaid", email: "ghost@x.io", amount: 4900 }),
+    ]);
+    const out = detectD5({
+      workspaceId: WS,
+      auditRunId: RUN,
+      aggregates,
+      indexedCsv: idx,
+      ghostSubStatus: ghostStatus,
+    });
+    expect(out.findings).toHaveLength(1);
+    const f = out.findings[0];
+    expect(f?.severity).toBe("high");
+    expect((f?.stripeValue as { subStatus?: string }).subStatus).toBe("uncollected");
+    expect(f?.explanation).toMatch(/isn't currently collecting/i);
+    // Must not use the one_time_only "guest checkout that never created an
+    // account" framing (the copy may still say "not a guest checkout").
+    expect(f?.explanation).not.toMatch(/guest checkout that never created/i);
+  });
 });

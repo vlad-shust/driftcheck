@@ -21,7 +21,13 @@ const ACTIVE_SUB_STATUSES: ReadonlySet<StripeSubscription["status"]> = new Set([
   "past_due",
 ]);
 
-export type GhostSubStatus = "active" | "one_time_only";
+// Live subscription relationship that simply isn't collecting right now — NOT a
+// one-time/guest purchase. Kept distinct so the explanation doesn't claim
+// "guest checkout" for someone Stripe still has a (paused/unpaid) sub for.
+const UNCOLLECTED_SUB_STATUSES: ReadonlySet<StripeSubscription["status"]> =
+  new Set(["unpaid", "paused"]);
+
+export type GhostSubStatus = "active" | "uncollected" | "one_time_only";
 
 export interface AggregatedCustomer {
   customerId: string;
@@ -57,7 +63,9 @@ export function detectD5(input: D5Input): D5Output {
     const explanation =
       status === "active"
         ? `Stripe customer ${agg.customerId} (${agg.email}) has an active subscription and ${(agg.paidCents / 100).toFixed(2)} USD of paid invoices in the last 90 days, but no row in your application's user CSV. Likely cause: signup webhook silently failed and the user was never created in your DB.`
-        : `Stripe customer ${agg.customerId} (${agg.email}) paid ${(agg.paidCents / 100).toFixed(2)} USD on one-time invoices in the last 90 days, but no row in your CSV. Either a guest checkout that never created an account, or a webhook drop on customer.created.`;
+        : status === "uncollected"
+          ? `Stripe customer ${agg.customerId} (${agg.email}) has a subscription that isn't currently collecting (unpaid or paused) and ${(agg.paidCents / 100).toFixed(2)} USD of paid invoices in the last 90 days, but no row in your CSV. The subscription relationship exists — likely a signup webhook drop, not a guest checkout.`
+          : `Stripe customer ${agg.customerId} (${agg.email}) paid ${(agg.paidCents / 100).toFixed(2)} USD on one-time invoices in the last 90 days, but no row in your CSV. Either a guest checkout that never created an account, or a webhook drop on customer.created.`;
 
     findings.push({
       workspaceId: input.workspaceId,
@@ -121,7 +129,9 @@ export function aggregatePaidByCustomer(
 export function classifyGhostStatus(
   subStatuses: readonly StripeSubscription["status"][],
 ): GhostSubStatus {
-  return subStatuses.some((s) => ACTIVE_SUB_STATUSES.has(s))
-    ? "active"
-    : "one_time_only";
+  if (subStatuses.some((s) => ACTIVE_SUB_STATUSES.has(s))) return "active";
+  if (subStatuses.some((s) => UNCOLLECTED_SUB_STATUSES.has(s))) {
+    return "uncollected";
+  }
+  return "one_time_only";
 }

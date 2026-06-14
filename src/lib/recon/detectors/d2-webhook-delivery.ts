@@ -87,6 +87,11 @@ export function detectD2(input: D2Input): D2Output {
   const findings: Finding[] = [];
 
   for (const endpoint of input.endpoints) {
+    // Stripe makes no delivery attempts to disabled endpoints, so a
+    // workspace-wide undrained-event signal must not be pinned on them. They
+    // still appear in `observed` below (recorded with isActive:false).
+    if (endpoint.status !== "enabled") continue;
+
     const flagRatio = successRatio < 0.95;
     const flagHighSev = undrainedHighSev >= 1;
     if (!flagRatio && !flagHighSev) continue;

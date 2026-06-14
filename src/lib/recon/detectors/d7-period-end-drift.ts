@@ -71,7 +71,7 @@ export function detectD7(input: D7Input): D7Output {
           mrrCents: csvRow.mrrCents ?? null,
         },
         dollarImpactCents,
-        explanation: `Stripe subscription ${sub.id} ${refField} disagrees with your app DB current_period_end for user ${csvRow.externalCustomerId} by ${Math.round(deltaMs / HOUR_MS)} hours (>${TOLERANCE_MS / HOUR_MS}h tolerance). Wrong renewal date in the customer-facing UI — risks refund disputes and confused churn signals.`,
+        explanation: `Stripe subscription ${sub.id} ${refField} disagrees with your app DB current_period_end for user ${csvRow.externalCustomerId} by ${Math.ceil(deltaMs / HOUR_MS)} hours (>${TOLERANCE_MS / HOUR_MS}h tolerance). Wrong renewal date in the customer-facing UI — risks refund disputes and confused churn signals.`,
         // H4: dedupe key uses (category, sub.id, csvRow.externalCustomerId).
         // Dropped deltaDays bucket — drift magnitude churns the dedupe
         // identity when retries land on different bucket boundaries,

@@ -241,4 +241,25 @@ describe("D6 detector — failed-payment / dunning drift", () => {
     expect(impacts.get("cust_a")).toBe(Math.round(1000 * 0.65));
     expect(impacts.get("cust_b")).toBe(Math.round(2000 * 0.65));
   });
+
+  // Bug #6: two distinct CSV rows for one external_customer_id (a duplicate
+  // export) used to share a dedupeKey, so the 2nd finding was dropped on
+  // persist. Including plan_code keeps distinct rows distinct.
+  it("distinct CSV rows for one external id get distinct dedupe keys (different plans)", () => {
+    const idx = buildIndexedCsv([
+      row({ externalCustomerId: "cus_x", planCode: "pro", mrrCents: 1000 }),
+      row({ externalCustomerId: "cus_x", planCode: "scale", mrrCents: 2000 }),
+    ]);
+    const out = detectD6({
+      workspaceId: WS,
+      auditRunId: RUN,
+      subscriptions: [
+        sub({ id: "sub_1", status: "past_due", customerId: "cus_x", email: null }),
+      ],
+      indexedCsv: idx,
+    });
+    expect(out.findings).toHaveLength(2);
+    const keys = out.findings.map((f) => f.dedupeKey);
+    expect(new Set(keys).size).toBe(2); // no collision → both survive persist
+  });
 });

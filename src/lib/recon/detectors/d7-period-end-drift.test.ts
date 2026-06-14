@@ -330,4 +330,26 @@ describe("D7 detector — trial / period-end drift", () => {
     expect(out.findings[0]?.dollarImpactCents).toBe(0);
     expect(out.findings[0]?.severity).toBe("high");
   });
+
+  // Bug #12: a delta just over 24h must not render "by 24 hours (>24h
+  // tolerance)" — Math.round(24.01) was 24. Math.ceil keeps it consistent.
+  it('explanation reads "25 hours" (not 24) for a delta just past the tolerance', () => {
+    const out = detectD7({
+      workspaceId: WS,
+      auditRunId: RUN,
+      subscriptions: [
+        sub({
+          id: "sub_1",
+          status: "active",
+          customerId: "cus_app_1",
+          email: "user@example.com",
+          current_period_end: ANCHOR_S + 24 * 3600 + 60, // 24h 1m past CSV
+        }),
+      ],
+      indexedCsv: buildIndexedCsv([row()]),
+    });
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]?.explanation).toMatch(/by 25 hours \(>24h tolerance\)/);
+    expect(out.findings[0]?.explanation).not.toMatch(/by 24 hours/);
+  });
 });
