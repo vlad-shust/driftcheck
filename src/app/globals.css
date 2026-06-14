@@ -4904,8 +4904,10 @@ html[data-theme] body { background: var(--dc-bg); }
   font-variant-numeric: tabular-nums;
   font-weight: 500;
   color: var(--dc-critical);
-  font-size: clamp(48px, 6vw, 70px);
-  line-height: 0.96;
+  /* Matches the hero estimator total (.dc-stmt__total-amt) so the page's two
+     firebrick figures read at one size. */
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 1;
   letter-spacing: -0.02em;
 }
 .dc-atrisk__cap {
