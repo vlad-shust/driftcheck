@@ -2756,6 +2756,15 @@ html[data-theme] body { background: var(--dc-bg); }
   line-height: 1.55;
 }
 .dc-intake-side dd strong { color: var(--dc-text); font-weight: 500; }
+/* Inline reference link (e.g. → /detectors). Ink + hairline underline, NOT
+   indigo — indigo stays actions-only on this page (dt labels already spend it). */
+.dc-intake-side dd a {
+  color: var(--dc-text);
+  border-bottom: 1px solid var(--dc-hairline);
+  transition: border-color 150ms ease-out;
+}
+.dc-intake-side dd a:hover,
+.dc-intake-side dd a:focus-visible { border-bottom-color: var(--dc-text); }
 
 /* faq — mono-numbered accordion (Q.NN · question · +/×) */
 .dc-acc {

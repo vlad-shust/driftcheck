@@ -251,7 +251,8 @@ export function AccountView({
                   Not armed
                 </p>
                 <p className="dc-acct-statement__scan-sub">
-                  Run your first audit to start the monitor.
+                  Run your first audit — it becomes the monitor&rsquo;s first
+                  scan and snapshot.
                 </p>
               </>
             )}
@@ -267,12 +268,12 @@ export function AccountView({
             <p className="dc-block__eyebrow">§ 01 · Update the monitor</p>
             <h2 id="acct-monitor-h2" className="dc-block__h2">
               {snapshot.hasAudit
-                ? "Re-upload your CSV anytime."
+                ? "Your CSV is a snapshot — keep it fresh."
                 : "Run your first audit to start the monitor."}
             </h2>
             <p className="dc-block__sub">
               {snapshot.hasAudit ? (
-                "The monitor re-checks every night and emails you only when something new drifts."
+                "Every night the monitor re-pulls your live Stripe and compares it against this CSV. Because your data keeps changing — new signups, cancellations, plan switches — re-upload from time to time so the monitor never checks live Stripe against a stale snapshot."
               ) : (
                 <>
                   The monitor scans against the CSV from your most recent
@@ -314,9 +315,8 @@ export function AccountView({
                     </span>
                   </button>
                   <p className="dc-form-foot">
-                    The new CSV replaces the one the monitor scans against.
-                    The next nightly tick (06:00 UTC) picks it up
-                    automatically.
+                    Replaces the CSV the monitor compares against. The next
+                    06:00 UTC scan picks it up automatically.
                   </p>
                 </div>
               ) : (
@@ -344,9 +344,8 @@ export function AccountView({
                     </span>
                   </button>
                   <p className="dc-form-foot">
-                    The new CSV replaces the one the monitor scans against.
-                    The next nightly tick (06:00 UTC) picks it up
-                    automatically.
+                    Replaces the CSV the monitor compares against. The next
+                    06:00 UTC scan picks it up automatically.
                   </p>
                 </form>
               )}
@@ -355,12 +354,22 @@ export function AccountView({
                 <dl>
                   <dt>What scans</dt>
                   <dd>
-                    Same ten detectors as your audit. Read-only against
-                    your Stripe account — we never write a byte.
+                    The same ten detectors your audit ran — webhooks,
+                    subscription and plan drift, ghost customers, dunning,
+                    trials, coupons, card-expiry, and uncollected subs. See{" "}
+                    <Link href="/detectors">all ten</Link>.
                   </dd>
                   <dt>What you get</dt>
                   <dd>
-                    Email digest when new findings appear. Silent otherwise.
+                    An email only when something new drifts. Findings dedupe
+                    across scans, so you hear from us once per problem — silent
+                    when nothing&rsquo;s new.
+                  </dd>
+                  <dt>Read-only &amp; private</dt>
+                  <dd>
+                    Read-only is enforced by Stripe on the restricted key you
+                    gave us, not a promise from us. Your CSV is encrypted at
+                    rest; we never write back.
                   </dd>
                 </dl>
               </div>
@@ -444,8 +453,9 @@ export function AccountView({
                   : `${findings.length} open findings`}
               </h2>
               <p className="dc-block__sub">
-                Ranked by severity. Open the latest report for full detail and
-                deep links into Stripe + CSV.
+                Where your live Stripe and your last CSV snapshot disagree —
+                ranked by severity. Open the latest report for the Stripe-side
+                and CSV-side detail behind each row.
               </p>
             </div>
             <div className="dc-findings">
@@ -470,8 +480,9 @@ export function AccountView({
                   : `${snapshot.auditHistory.length} audits on file`}
               </h2>
               <p className="dc-block__sub">
-                Every audit you&rsquo;ve run on this account. Open any report to
-                revisit its findings.
+                Every scan on file — your first audit plus each nightly re-run.
+                The At-risk column totals that run&rsquo;s directional impact;
+                open any report to revisit its findings.
               </p>
             </div>
             <div className="dc-runlist">
