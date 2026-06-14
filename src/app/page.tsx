@@ -425,11 +425,11 @@ export default async function Home({
           </div>
         </section>
 
-        {/* "Where it hides" exhibit — one real drift (D4 plan drift) rendered
-            as a forensic reconciliation: Stripe's record vs the app's, with the
-            single mismatched field redlined. Replaces the old Stripe-dashboard
-            screenshot (2026-06-13). The plate is OUR surface, so it re-themes in
-            dark mode (the old hardcoded-white depiction glared). */}
+        {/* "Where it hides" exhibit — one real drift (D6 failed payment)
+            rendered as a forensic reconciliation: Stripe's record vs the app's,
+            shown as two ledgers facing across a center seam, with the mismatched
+            field redlined. The plate is OUR surface, so it re-themes in dark
+            mode (the old hardcoded-white screenshot depiction glared). */}
         <section className="dc-exhibit" aria-labelledby="exhibit-h2">
           <div className="dc-container">
             <div className="dc-exhibit__grid">
@@ -439,18 +439,20 @@ export default async function Home({
                   The gap Stripe can’t show you.
                 </h2>
                 <p className="dc-exhibit__body">
-                  Stripe bills <b>$99</b>. Your app provisions <b>$39</b>.
-                  Neither reads the other — so the <b>$60</b> gap renews every
-                  month and never shows up in your MRR.
+                  A card fails. Stripe quietly stops collecting — but the
+                  webhook never reaches your app, so it keeps serving{" "}
+                  <b>Pro</b>. You give the product away, and the dashboard
+                  looks fine.
                 </p>
                 <p className="dc-exhibit__note">
                   Just one example — every audit checks ten kinds of drift, from
-                  ghost customers to dead webhooks.
+                  plan mismatches to expired cards.
                 </p>
                 <div className="dc-atrisk">
-                  <span className="dc-atrisk__num">$2,184.00</span>
+                  <span className="dc-atrisk__num">$297.00</span>
                   <p className="dc-atrisk__cap">
-                    Underbilled 23 months — found in one audit.
+                    Served free for 3 months — one customer Stripe stopped
+                    charging.
                   </p>
                 </div>
               </div>
@@ -464,55 +466,41 @@ export default async function Home({
                 <div
                   className="dc-plate"
                   role="img"
-                  aria-label="Reconciliation exhibit for one customer, detector D4 plan drift, status mismatch. Customer and active status match between both ledgers; the plan does not. Per Stripe: Pro at $99.00 a month. Per your records: Starter at $39.00 a month. Driftcheck redline: $60.00 a month underbilled since July 2024, still renewing."
+                  aria-label="Reconciliation exhibit for one customer, detector D6 failed payment. The plan matches between both ledgers: Pro at $99.00 a month. The status does not. Per Stripe: past due — the card failed and Stripe stopped collecting. Per your records: active — the app still serves Pro. Driftcheck redline: card failed March 3; $297.00 uncollected."
                 >
-                  {/* Slim meta bar: detector left, status right. */}
+                  {/* Slim meta bar: detector left, finding right. */}
                   <div className="dc-plate__meta">
                     <span className="dc-plate__meta-k">
-                      <b>D4</b> · plan drift
+                      <b>D6</b> · failed payment
                     </span>
-                    <span className="dc-plate__meta-status">Mismatch</span>
+                    <span className="dc-plate__meta-status">Uncollected</span>
                   </div>
-                  {/* Two-source diff: two muted matching rows + one firebrick
-                      mismatch. The Δ gutter glyph carries the compare, so we
-                      never pair red with green. */}
+                  {/* Two ledgers facing across a center seam: Stripe values
+                      right-aligned to the divider, your-records values left-
+                      aligned from it, so a mismatch sits eye-to-eye. One field
+                      matches (Plan); one doesn't (Status, firebrick). */}
                   <table className="dc-diff">
                     <thead>
                       <tr>
-                        <th aria-hidden="true" />
-                        <th>Field</th>
-                        <th>Per Stripe</th>
-                        <th>Per your records</th>
+                        <th className="dc-diff__field" aria-hidden="true" />
+                        <th className="dc-diff__s">Per Stripe</th>
+                        <th className="dc-diff__r">Per your records</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
-                        <td className="dc-diff__gut" aria-hidden="true" />
-                        <td className="dc-diff__src">Customer</td>
-                        <td className="dc-diff__val dc-diff__val--muted">
-                          cus_4f••7n
+                        <td className="dc-diff__field">Plan</td>
+                        <td className="dc-diff__s dc-diff__muted">
+                          Pro · $99.00
                         </td>
-                        <td className="dc-diff__amt dc-diff__amt--muted">
-                          cus_4f••7n
+                        <td className="dc-diff__r dc-diff__muted">
+                          Pro · $99.00
                         </td>
                       </tr>
                       <tr>
-                        <td className="dc-diff__gut" aria-hidden="true" />
-                        <td className="dc-diff__src">Status</td>
-                        <td className="dc-diff__val dc-diff__val--muted">
-                          active
-                        </td>
-                        <td className="dc-diff__amt dc-diff__amt--muted">
-                          active
-                        </td>
-                      </tr>
-                      <tr className="dc-diff__row--db">
-                        <td className="dc-diff__gut">Δ</td>
-                        <td className="dc-diff__src">Plan</td>
-                        <td className="dc-diff__val dc-diff__val--miss">
-                          Pro · $99.00
-                        </td>
-                        <td className="dc-diff__amt">Starter · $39.00</td>
+                        <td className="dc-diff__field">Status</td>
+                        <td className="dc-diff__s dc-diff__miss">past_due</td>
+                        <td className="dc-diff__r">active</td>
                       </tr>
                     </tbody>
                   </table>
@@ -521,8 +509,8 @@ export default async function Home({
                   <div className="dc-redline">
                     <span className="dc-redline__pen">Driftcheck</span>
                     <span className="dc-redline__txt">
-                      <b>$60.00/mo</b> underbilled since Jul 2024 — still
-                      renewing.
+                      Card failed Mar 3 — Stripe stopped collecting; your app
+                      still serves Pro. <b>$297.00</b> uncollected.
                     </span>
                   </div>
                 </div>

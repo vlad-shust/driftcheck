@@ -39,13 +39,15 @@ test.describe("Landing page", () => {
   }) => {
     await page.goto("/");
     await expect(page.locator(".dc-exhibit")).toBeVisible();
-    // The two-source diff carries exactly one mismatch row (the plan drift),
-    // the meta bar reads "Mismatch", and our redline names the $60/mo gap.
-    await expect(page.locator(".dc-diff__row--db")).toHaveCount(1);
+    // The facing-ledger diff carries exactly one firebrick mismatch value
+    // (Stripe's past_due), the meta bar reads "Uncollected", and our redline
+    // names the $297.00 uncollected.
+    await expect(page.locator(".dc-diff__miss")).toHaveCount(1);
+    await expect(page.locator(".dc-diff__miss")).toContainText("past_due");
     await expect(page.locator(".dc-plate__meta-status")).toContainText(
-      "Mismatch",
+      "Uncollected",
     );
-    await expect(page.locator(".dc-redline")).toContainText("$60.00");
+    await expect(page.locator(".dc-redline")).toContainText("$297.00");
   });
 
   test("intake form has all 3 fields with correct names", async ({ page }) => {

@@ -4799,7 +4799,7 @@ html[data-theme] body { background: var(--dc-bg); }
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 13px 16px;
+  padding: 13px 18px;
   border-bottom: 1px solid var(--dc-hairline);
   font-family: var(--dc-mono);
   font-size: 11px;
@@ -4810,77 +4810,80 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-plate__meta-k b { color: var(--dc-text); font-weight: 500; }
 .dc-plate__meta-status { color: var(--dc-critical); font-weight: 500; }
 
-/* Two-source diff: two muted matching rows + one firebrick mismatch. The Δ
-   gutter glyph carries the compare so red is never paired with green. */
+/* Two ledgers facing across a center seam: the field label sits far left, the
+   Per-Stripe value is right-aligned up to a hairline divider, the Per-your-
+   records value is left-aligned from it — so where they disagree, the two
+   values sit eye-to-eye. One field matches (muted); one doesn't (firebrick). */
 .dc-diff {
   width: 100%;
   border-collapse: collapse;
   font-family: var(--dc-mono);
-  font-size: 13px;
+  font-size: 13.5px;
 }
-.dc-diff thead th {
-  text-align: left;
+.dc-diff th {
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--dc-hairline);
   font-size: 9.5px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--dc-muted);
   font-weight: 500;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--dc-hairline);
 }
-.dc-diff thead th:last-child { text-align: right; }
 .dc-diff td {
-  padding: 13px 16px;
+  padding: 14px 18px;
   border-bottom: 1px solid var(--dc-hairline);
-  vertical-align: baseline;
 }
 .dc-diff tbody tr:last-child td { border-bottom: 0; }
-.dc-diff__gut {
-  width: 20px;
-  color: var(--dc-muted);
-  padding-right: 0 !important;
-  text-align: center;
-}
-.dc-diff__src {
+.dc-diff__field {
+  width: 1%;
+  text-align: left;
+  white-space: nowrap;
   font-size: 10px;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--dc-muted);
 }
-.dc-diff__val { color: var(--dc-text); }
-.dc-diff__amt { text-align: right; color: var(--dc-text); }
-.dc-diff__val--muted,
-.dc-diff__amt--muted { color: var(--dc-muted); }
-/* The one mismatch — firebrick on the Stripe side only. */
-.dc-diff__val--miss { color: var(--dc-critical); font-weight: 500; }
-.dc-diff tr.dc-diff__row--db .dc-diff__gut {
-  color: var(--dc-critical);
-  font-weight: 500;
+/* the seam: a hairline on the right edge of the Stripe column */
+.dc-diff__s {
+  width: 42%;
+  text-align: right;
+  color: var(--dc-text);
+  border-right: 1px solid var(--dc-hairline);
 }
+.dc-diff__r {
+  width: 42%;
+  text-align: left;
+  color: var(--dc-text);
+}
+.dc-diff__muted { color: var(--dc-muted); }
+/* the one mismatch — firebrick on the Stripe side */
+.dc-diff__miss { color: var(--dc-critical); font-weight: 500; }
 
 /* The auditor's redline — our annotation layer (paper bg + mono + firebrick),
    one short line with a single firebrick left rule. Pure CSS, no JS. */
 .dc-redline {
-  display: flex;
-  align-items: baseline;
-  gap: 11px;
-  padding: 13px 16px;
+  display: block;
+  padding: 14px 18px 15px;
   border-top: 1px solid var(--dc-hairline);
-  border-left: 1px solid var(--dc-critical);
+  border-left: 2px solid var(--dc-critical);
   background: var(--dc-bg);
 }
+/* The stamp sits on its own line (no hanging indent) so the verdict below
+   reads as one clean block. */
 .dc-redline__pen {
-  flex: none;
+  display: block;
+  margin-bottom: 7px;
   font-family: var(--dc-mono);
   font-size: 9.5px;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--dc-critical);
 }
 .dc-redline__txt {
+  display: block;
   font-family: var(--dc-mono);
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.55;
   color: var(--dc-text);
 }
 .dc-redline__txt b { color: var(--dc-critical); font-weight: 500; }
@@ -4914,7 +4917,11 @@ html[data-theme] body { background: var(--dc-bg); }
   margin-top: 14px;
 }
 
-/* Phone: let the source labels stack so the diff never has to scroll. */
+/* Phone: tighten the plate's horizontal padding so the facing values keep
+   room either side of the seam. */
 @media (max-width: 520px) {
-  .dc-diff__src { display: block; }
+  .dc-diff th,
+  .dc-diff td,
+  .dc-plate__meta,
+  .dc-redline { padding-left: 12px; padding-right: 12px; }
 }
