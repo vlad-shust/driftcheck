@@ -211,6 +211,11 @@ export function parseCsv(
   const decoded = decode(buf);
   if (decoded.warning) warnings.push(decoded.warning);
 
+  // Captured from the columns callback so the required-header check reads the
+  // HEADER line, not Object.keys(firstDataRow): with relax_column_count a short
+  // first data row omits trailing keys, which used to look like a missing
+  // required header and falsely reject the whole file.
+  let headerNames: string[] = [];
   let records: Array<Record<string, string>>;
   try {
     records = parseSync(decoded.text, {
@@ -219,6 +224,7 @@ export function parseCsv(
           const norm = h.trim().toLowerCase();
           return headerLookup.get(norm) ?? norm;
         });
+        headerNames = renamed;
         // A mapping that renames two columns onto the same canonical field —
         // or onto a name an unmapped literal column already has — would make
         // csv-parse silently keep only the last, feeding wrong data into the
@@ -259,7 +265,7 @@ export function parseCsv(
     );
   }
 
-  // Verify required headers are present (sample first record).
+  // Verify required headers are present (read from the header line).
   if (records.length === 0) {
     throw new CsvParseError(
       [{ row: 0, message: "CSV has no data rows." }],
@@ -267,15 +273,7 @@ export function parseCsv(
       0,
     );
   }
-  const firstRecord = records[0];
-  if (firstRecord === undefined) {
-    throw new CsvParseError(
-      [{ row: 0, message: "CSV has no data rows." }],
-      1,
-      0,
-    );
-  }
-  const presentHeaders = new Set(Object.keys(firstRecord));
+  const presentHeaders = new Set(headerNames);
   const missing = REQUIRED_FIELDS.filter((f) => !presentHeaders.has(f));
   if (missing.length > 0) {
     const msg = `Missing required headers: ${missing.join(", ")}`;

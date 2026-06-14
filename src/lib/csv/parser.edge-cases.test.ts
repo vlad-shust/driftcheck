@@ -102,6 +102,25 @@ describe("parser empty / minimal inputs", () => {
     expect(() => parseCsv(out)).toThrow(/Missing required headers.*status/i);
   });
 
+  it("Short FIRST data row (missing trailing cols) doesn't falsely reject the whole CSV", () => {
+    // Bug #4: the required-header check sampled Object.keys(records[0]) — the
+    // first DATA row — not the header line. With relax_column_count, a ragged
+    // first row omits trailing keys, so `status` looked absent and the whole
+    // file was rejected. The header has all four columns, so it must parse.
+    const out = parseCsv(
+      enc(
+        `external_customer_id,email,plan_code,status\n` +
+          `cus_1,a@b.com,pro\n` + // short — no status cell
+          `cus_2,b@b.com,pro,active\n`,
+      ),
+    );
+    expect(out.rows).toHaveLength(2);
+    // The short row's missing status soft-defaults to "active" for the join.
+    expect(out.rows[0]?.externalCustomerId).toBe("cus_1");
+    expect(out.rows[0]?.status).toBe("active");
+    expect(out.rows[1]?.status).toBe("active");
+  });
+
   it("Single valid row — parses cleanly", () => {
     const out = parseCsv(enc(`${HEADER}\n${ROW}\n`));
     expect(out.rows).toHaveLength(1);
