@@ -287,6 +287,120 @@ html[data-theme] body { background: var(--dc-bg); }
 @media (max-width: 720px) {
   .dc-nav__signin { display: none; }
 }
+
+/* Account menu (/account) — avatar + email trigger opening a small popover with
+   "Sign out" tucked behind a divider. Replaces the old stray inline link. */
+.dc-usermenu { position: relative; }
+.dc-usermenu__trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 9px 5px 5px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: none;
+  color: var(--dc-text);
+  font-family: var(--dc-sans);
+  font-size: 14px;
+  letter-spacing: -0.005em;
+  cursor: pointer;
+  transition: border-color 150ms ease-out, background-color 150ms ease-out;
+}
+.dc-usermenu__trigger:hover,
+.dc-usermenu__trigger[aria-expanded="true"] {
+  border-color: var(--dc-hairline);
+  background: color-mix(in srgb, var(--dc-text) 4%, transparent);
+}
+.dc-usermenu__trigger:focus-visible {
+  outline: none;
+  border-color: var(--dc-accent);
+}
+.dc-usermenu__avatar {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--dc-text);
+  color: var(--dc-bg);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+.dc-usermenu__email {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dc-usermenu__chevron {
+  flex: none;
+  color: var(--dc-muted);
+  transition: transform 160ms ease-out;
+}
+.dc-usermenu__chevron.is-open { transform: rotate(180deg); }
+.dc-usermenu__pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 244px;
+  background: var(--dc-surface);
+  border: 1px solid var(--dc-hairline);
+  border-radius: 4px;
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--dc-text) 14%, transparent);
+  padding: 6px;
+  z-index: 60;
+}
+.dc-usermenu__head {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px 8px;
+}
+.dc-usermenu__head-lbl {
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+}
+.dc-usermenu__head-email {
+  font-family: var(--dc-mono);
+  font-size: 13px;
+  color: var(--dc-text);
+  word-break: break-all;
+}
+.dc-usermenu__sep {
+  height: 1px;
+  background: var(--dc-hairline);
+  margin: 6px 0;
+}
+.dc-usermenu__pop form { display: block; }
+.dc-usermenu__item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  font-family: var(--dc-sans);
+  font-size: 14px;
+  color: var(--dc-text);
+  cursor: pointer;
+  transition: background-color 130ms ease-out;
+}
+.dc-usermenu__item:hover:not(:disabled),
+.dc-usermenu__item:focus-visible:not(:disabled) {
+  background: color-mix(in srgb, var(--dc-text) 6%, transparent);
+  outline: none;
+}
+.dc-usermenu__item:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 520px) {
+  .dc-usermenu__email { display: none; }
+}
+
 /* Compact square icon button (sun/moon) — pulled back to a utility glyph so the
    Sign in chip is the prominent account action beside it. */
 .dc-theme-toggle {

@@ -14,11 +14,8 @@ import {
   MONITOR_TRIAL_DAYS,
   SUPPORT_EMAIL,
 } from "@/lib/brand";
-import {
-  openCustomerPortalAction,
-  reuploadCsvAction,
-  signOutAction,
-} from "./actions";
+import { openCustomerPortalAction, reuploadCsvAction } from "./actions";
+import { AccountMenu } from "./account-menu";
 import { AuditModal, AuditTrigger } from "@/app/audit-modal";
 import type { AccountSnapshot } from "./account-data";
 import type { DriftFinding, Subscription } from "@/lib/db/schema";
@@ -113,40 +110,7 @@ export function AccountView({
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
-            <span className="dc-nav__link" aria-label="Signed-in email">
-              {user.email}
-            </span>
-            {isSandbox ? (
-              <button
-                type="button"
-                className="dc-nav__link"
-                disabled
-                style={{
-                  background: "none",
-                  border: 0,
-                  padding: 0,
-                  cursor: "not-allowed",
-                  opacity: 0.5,
-                }}
-              >
-                Sign Out
-              </button>
-            ) : (
-              <form action={signOutAction}>
-                <button
-                  type="submit"
-                  className="dc-nav__link"
-                  style={{
-                    background: "none",
-                    border: 0,
-                    padding: 0,
-                    cursor: "pointer",
-                  }}
-                >
-                  Sign Out
-                </button>
-              </form>
-            )}
+            <AccountMenu email={user.email} isSandbox={isSandbox} />
           </nav>
         </div>
       </header>
@@ -172,8 +136,9 @@ export function AccountView({
 
         {welcome ? (
           <div role="status" className="dc-notice">
-            Trial started. {MONITOR_TRIAL_DAYS} days, ${MONITOR_PRICE_USD}/mo
-            after. No card required until day {MONITOR_TRIAL_DAYS}.
+            Trial started. {MONITOR_TRIAL_DAYS} days free, then $
+            {MONITOR_PRICE_USD}/mo. Cancel anytime from the billing portal
+            before then.
           </div>
         ) : null}
         {reuploaded ? (
