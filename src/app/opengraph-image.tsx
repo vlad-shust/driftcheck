@@ -9,6 +9,7 @@ import {
   BRAND_NAME,
   BRAND_TAGLINE,
   CANONICAL_URL,
+  DETECTOR_COUNT,
 } from "@/lib/brand";
 import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
 
@@ -104,7 +105,7 @@ export default async function OpengraphImage(): Promise<ImageResponse> {
               Deep Stripe Audit
             </span>
             <span style={{ fontFamily: monoFamily, fontSize: 22, color: ACCENT }}>
-              10 detectors
+              {DETECTOR_COUNT} detectors
             </span>
           </div>
 

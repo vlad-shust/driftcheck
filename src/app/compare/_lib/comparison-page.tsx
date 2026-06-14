@@ -4,7 +4,7 @@
 
 import Link from "next/link";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
-import { AUDIT_PRICE_USD, BRAND_DOMAIN, BRAND_NAME } from "@/lib/brand";
+import { AUDIT_PRICE_USD, BRAND_DOMAIN, BRAND_NAME, DETECTOR_COUNT } from "@/lib/brand";
 import { COMPARISON_LIST } from "./data";
 import type { ComparisonData } from "./types";
 
@@ -165,7 +165,7 @@ export function ComparisonPage({ data }: { data: ComparisonData }): React.ReactN
               <Link href="/tools/stripe-revenue-leak-calculator">
                 Revenue-leak calculator
               </Link>
-              <Link href="/detectors">All 10 detectors</Link>
+              <Link href="/detectors">All {DETECTOR_COUNT} detectors</Link>
               {related.map((c) => (
                 <Link key={c.slug} href={`/compare/${c.slug}`}>
                   vs {c.competitorLabel}

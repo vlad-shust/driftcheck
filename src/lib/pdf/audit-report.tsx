@@ -10,7 +10,7 @@
 // founder-facing finding names come from `findingTypeName` — the internal
 // D1..D7 codes never reach user-visible copy.
 
-import { BRAND_NAME, BRAND_URL } from "@/lib/brand";
+import { BRAND_NAME, BRAND_URL, DETECTOR_COUNT } from "@/lib/brand";
 import { BRAND_MARK_DATA_URI } from "@/lib/brand-mark";
 import { findingTypeName } from "@/lib/recon/finding-names";
 import type { Finding } from "@/lib/recon/types";
@@ -159,7 +159,7 @@ function CoverPage(
           value={props.csvProvided ? "Provided" : "Not provided"}
           sub={
             props.csvProvided
-              ? "All 10 detectors ran"
+              ? `All ${DETECTOR_COUNT} detectors ran`
               : "Key-only checks: D1, D2, D8, D9, D10"
           }
         />
@@ -488,7 +488,7 @@ function CtaPage({ upgradeUrl }: { upgradeUrl: string }): React.ReactNode {
           Catch the next one before it costs you.
         </h2>
         <ul className="cta-value">
-          <li>Nightly scans of the same 10 detectors.</li>
+          <li>Nightly scans of the same {DETECTOR_COUNT} detectors.</li>
           <li>Email digest when new findings show up.</li>
           <li>14-day free trial. No card required to start.</li>
         </ul>

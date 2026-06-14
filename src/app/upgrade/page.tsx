@@ -14,6 +14,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   BRAND_NAME,
+  DETECTOR_COUNT,
+  DETECTOR_COUNT_WORD,
   MONITOR_PRICE_USD,
   MONITOR_TRIAL_DAYS,
 } from "@/lib/brand";
@@ -134,7 +136,7 @@ export default async function UpgradePage({
 
             <p className="dc-up__lede">
               Your audit showed what&rsquo;s already there.{" "}
-              {BRAND_NAME}{" "}Monitor runs the same ten detectors every
+              {BRAND_NAME}{" "}Monitor runs the same {DETECTOR_COUNT_WORD} detectors every
               night so the next silent webhook, ghost customer, or stuck
               dunning shows up in your inbox the morning it happens — not
               next quarter, when you reconcile.
@@ -158,7 +160,7 @@ export default async function UpgradePage({
                   <CheckIcon />
                   <span>
                     Nightly reconcile against your audit&rsquo;s customer CSV —
-                    same 10 detectors, same logic
+                    same {DETECTOR_COUNT} detectors, same logic
                   </span>
                 </li>
                 <li>
@@ -321,7 +323,7 @@ export default async function UpgradePage({
                   <li>
                     <CheckIcon />
                     <span>
-                      Same 10 detectors: silent webhook, delivery fail, sub
+                      Same {DETECTOR_COUNT} detectors: silent webhook, delivery fail, sub
                       state, plan / price, ghost, dunning, period drift,
                       uncollected subs
                     </span>

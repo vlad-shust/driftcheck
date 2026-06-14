@@ -10,6 +10,7 @@
 import Link from "next/link";
 import {
   BRAND_NAME,
+  DETECTOR_COUNT_WORD,
   MONITOR_PRICE_USD,
   MONITOR_TRIAL_DAYS,
   SUPPORT_EMAIL,
@@ -354,10 +355,10 @@ export function AccountView({
                 <dl>
                   <dt>What scans</dt>
                   <dd>
-                    The same ten detectors your audit ran — webhooks,
+                    The same {DETECTOR_COUNT_WORD} detectors your audit ran — webhooks,
                     subscription and plan drift, ghost customers, dunning,
                     trials, coupons, card-expiry, and uncollected subs. See{" "}
-                    <Link href="/detectors">all ten</Link>.
+                    <Link href="/detectors">all {DETECTOR_COUNT_WORD}</Link>.
                   </dd>
                   <dt>What you get</dt>
                   <dd>

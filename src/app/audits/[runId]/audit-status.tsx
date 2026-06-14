@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { formatDollars } from "@/lib/util/format-dollars";
-import { MONITOR_PRICE_USD, MONITOR_TRIAL_DAYS } from "@/lib/brand";
+import { DETECTOR_COUNT, MONITOR_PRICE_USD, MONITOR_TRIAL_DAYS } from "@/lib/brand";
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -715,7 +715,7 @@ const STAGES: readonly string[] = [
   "Connecting to Stripe",
   "Pulling 90 days of events",
   "Reconciling against your data",
-  "Running the 10 detectors",
+  `Running the ${DETECTOR_COUNT} detectors`,
   "Compiling your report",
 ];
 

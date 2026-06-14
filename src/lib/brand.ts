@@ -74,6 +74,15 @@ export const MONITOR_PRO_PRICE_USD = 99;
 export const RE_AUDIT_PRICE_USD = 19;
 
 /**
+ * Number of drift detectors currently shipped (D1–D10). Single source of truth
+ * for every "10 detectors" / "ten checks" string across the UI, PDF, OG image,
+ * and emails. When you ship a new detector, bump BOTH constants (e.g. `11` and
+ * `"eleven"`) and the count updates everywhere it's referenced.
+ */
+export const DETECTOR_COUNT = 10;
+export const DETECTOR_COUNT_WORD = "ten";
+
+/**
  * One-time paid audit — Stripe key only (5 key-derived detectors). Also the
  * price of an on-demand re-run. Decimal, so render with `.toFixed(2)`.
  */

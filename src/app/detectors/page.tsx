@@ -5,10 +5,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
-import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+import { BRAND_NAME, BRAND_DOMAIN, DETECTOR_COUNT, DETECTOR_COUNT_WORD } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: `All 10 detectors — ${BRAND_NAME}`,
+  title: `All ${DETECTOR_COUNT} detectors — ${BRAND_NAME}`,
   description:
     "How Driftcheck detects silent Stripe billing leaks — webhook delivery & silent failures, subscription state mismatch, plan & price drift, ghost customers, dunning gaps, trial drift, expired coupons, expiring cards, and uncollected subscriptions.",
   alternates: { canonical: "/detectors" },
@@ -224,7 +224,7 @@ export default function DetectorsPage(): React.ReactNode {
             <div className="dc-block__head">
               <p className="dc-block__eyebrow">Reference · Detectors</p>
               <h1 id="detectors-page-h1" className="dc-block__h2 dc-block__h2--mono">
-                Ten checks on the boundary between Stripe and your app DB.
+                {DETECTOR_COUNT} checks on the boundary between Stripe and your app DB.
               </h1>
               <p className="dc-block__sub">
                 Every detector below is deterministic — we never invent
@@ -303,7 +303,7 @@ export default function DetectorsPage(): React.ReactNode {
         <section className="dc-block" aria-label="Run an audit">
           <div className="dc-container">
             <div className="dc-detector-cta">
-              <p className="dc-detector-cta__eyebrow">That’s all ten</p>
+              <p className="dc-detector-cta__eyebrow">That’s all {DETECTOR_COUNT_WORD}</p>
               <h2 className="dc-detector-cta__h2">
                 Run your audit. See where you’re leaking.
               </h2>

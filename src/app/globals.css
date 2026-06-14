@@ -4915,24 +4915,6 @@ html[data-theme] body { background: var(--dc-bg); }
   border-radius: 2px;
 }
 
-/* Slim meta bar: detector left, status right. Replaces the old tombstone +
-   object line + tally (cut for density per 2026-06-13 declutter). */
-.dc-plate__meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  padding: 13px 18px;
-  border-bottom: 1px solid var(--dc-hairline);
-  font-family: var(--dc-mono);
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-}
-.dc-plate__meta-k { color: var(--dc-muted); }
-.dc-plate__meta-k b { color: var(--dc-text); font-weight: 500; }
-.dc-plate__meta-status { color: var(--dc-critical); font-weight: 500; }
-
 /* Two ledgers facing across a center seam: the field label sits far left, the
    Per-Stripe value is right-aligned up to a hairline divider, the Per-your-
    records value is left-aligned from it — so where they disagree, the two
@@ -5010,21 +4992,22 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-text);
 }
 .dc-redline__txt b { color: var(--dc-critical); font-weight: 500; }
-
-/* Left column: the "just one example" note + the oversized firebrick at-risk
-   figure (number-as-typography). */
-.dc-exhibit__note {
+/* Quiet caption under the finding — names this detector and signals there are
+   nine others. Muted mono so it reads as a footnote, not a second verdict. */
+.dc-redline__tag {
+  display: block;
+  margin-top: 9px;
+  font-family: var(--dc-mono);
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  line-height: 1.5;
   color: var(--dc-muted);
-  margin: 16px 0 0;
-  max-width: 42ch;
-  font-size: 14px;
-  line-height: 1.55;
 }
+.dc-redline__tag b { color: var(--dc-text); font-weight: 500; }
 /* Phone: tighten the plate's horizontal padding so the facing values keep
    room either side of the seam. */
 @media (max-width: 520px) {
   .dc-diff th,
   .dc-diff td,
-  .dc-plate__meta,
   .dc-redline { padding-left: 12px; padding-right: 12px; }
 }

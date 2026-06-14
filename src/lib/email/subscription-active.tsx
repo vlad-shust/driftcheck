@@ -20,7 +20,7 @@ import {
   Section,
   Text,
 } from "@react-email/components";
-import { BRAND_NAME, SUPPORT_EMAIL } from "@/lib/brand";
+import { BRAND_NAME, DETECTOR_COUNT_WORD, SUPPORT_EMAIL } from "@/lib/brand";
 import { EmailWordmark } from "./email-wordmark";
 
 const DC_BG = "#FAF8F3";
@@ -74,7 +74,7 @@ export function SubscriptionActiveEmail(
             <Section>
               <Text style={paragraphStyle}>
                 Card on file. The monitor keeps running nightly at{" "}
-                <strong>06:00 UTC</strong> — same ten detectors, same logic
+                <strong>06:00 UTC</strong> — same {DETECTOR_COUNT_WORD} detectors, same logic
                 as your audit. Digest emails only when new drift appears.
               </Text>
             </Section>

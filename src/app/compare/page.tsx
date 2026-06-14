@@ -4,7 +4,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
-import { BRAND_DOMAIN, BRAND_NAME } from "@/lib/brand";
+import { BRAND_DOMAIN, BRAND_NAME, DETECTOR_COUNT } from "@/lib/brand";
 import { COMPARISON_LIST } from "./_lib/data";
 
 export const metadata: Metadata = {
@@ -62,7 +62,7 @@ export default function ComparePage(): React.ReactNode {
               <Link href="/tools/stripe-revenue-leak-calculator">
                 Revenue-leak calculator
               </Link>
-              <Link href="/detectors">All 10 detectors</Link>
+              <Link href="/detectors">All {DETECTOR_COUNT} detectors</Link>
               <Link href="/demo">Sample report</Link>
             </div>
           </div>

@@ -20,6 +20,7 @@ import { encryptBytesBrowser } from "@/lib/crypto/sealed-box-browser";
 import {
   AUDIT_PRICE_USD,
   AUDIT_CSV_PRICE_USD,
+  DETECTOR_COUNT,
   MONITOR_TRIAL_CTA,
 } from "@/lib/brand";
 import { MAX_CSV_BYTES } from "@/lib/csv/parser";
@@ -572,7 +573,7 @@ export function IntakeForm({
             <span className="dc-tierseg__dot" aria-hidden />
             <span className="dc-tierseg__main">
               <span className="dc-tierseg__price">${AUDIT_CSV_PRICE_USD}</span>
-              <span className="dc-tierseg__desc">Key + CSV · 10 detectors</span>
+              <span className="dc-tierseg__desc">Key + CSV · {DETECTOR_COUNT} detectors</span>
             </span>
           </button>
         </div>
@@ -736,8 +737,9 @@ export function IntakeForm({
             <span className="dc-field__opt dc-field__opt--req">required</span>
           </label>
           <p className="dc-help dc-help--lead">
-            Cross-checks your customer data against Stripe to unlock all 10
-            detectors — ghost customers, plan drift, uncollected charges.
+            Cross-checks your customer data against Stripe to unlock all{" "}
+            {DETECTOR_COUNT} detectors — ghost customers, plan drift, uncollected
+            charges.
           </p>
           <div
             className={`dc-dropzone${csvFileName ? " dc-dropzone--chosen" : ""}${

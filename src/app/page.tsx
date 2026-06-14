@@ -21,6 +21,8 @@ import {
   BRAND_NAME,
   BRAND_DOMAIN,
   BRAND_DESCRIPTION,
+  DETECTOR_COUNT,
+  DETECTOR_COUNT_WORD,
   CANONICAL_URL,
   AUDIT_PRICE_USD,
   AUDIT_CSV_PRICE_USD,
@@ -110,7 +112,7 @@ const ANCHORS: ReadonlyArray<{
     hrefLabel: "Source: Stripe",
   },
   {
-    num: "10 detectors",
+    num: `${DETECTOR_COUNT} detectors`,
     label:
       "Webhook fails, ghost customers, plan drift, dunning, uncollected subs. Five run from your key alone.",
     href: "/detectors",
@@ -155,7 +157,7 @@ const STEPS: ReadonlyArray<{
         We scan the last 90 days of your Stripe activity and every active
         subscription for silent billing problems —{" "}
         <Link className="dc-inline-link" href="/detectors">
-          across all 10 detectors
+          across all {DETECTOR_COUNT} detectors
         </Link>
         .
       </>
@@ -195,7 +197,7 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
         No. The ${AUDIT_PRICE_USD.toFixed(2)} audit runs on your Stripe key
         alone (5 detectors). Add a CSV of your own customer data — the $
         {AUDIT_CSV_PRICE_USD}{" "}Audit&nbsp;+&nbsp;Data — and we cross-check it to
-        unlock all 10 detectors: ghost customers, plan and price drift, and
+        unlock all {DETECTOR_COUNT} detectors: ghost customers, plan and price drift, and
         charges that never landed.
       </>
     ),
@@ -442,10 +444,6 @@ export default async function Home({
                   <b>Pro</b> plan. You give the product away, and the dashboard
                   looks fine.
                 </p>
-                <p className="dc-exhibit__note">
-                  Just one example — every audit checks ten kinds of drift, from
-                  plan mismatches to expired cards.
-                </p>
               </div>
 
               <figure className="dc-exhibit__fig">
@@ -457,15 +455,8 @@ export default async function Home({
                 <div
                   className="dc-plate"
                   role="img"
-                  aria-label="Reconciliation exhibit for one customer, detector D6 failed payment. The plan matches between both ledgers: Pro at $99.00 a month. The status does not. Per Stripe: past due — the card failed and Stripe stopped collecting. Per your records: active — the app still serves Pro. Driftcheck redline: card failed March 3; $297.00 uncollected."
+                  aria-label={`Reconciliation exhibit for one customer. The plan matches between both ledgers: Pro at $99.00 a month. The status does not. Per Stripe: past due — the card failed and Stripe stopped collecting. Per your records: active — the app still serves Pro. Driftcheck redline: card failed March 3; $297.00 uncollected. This is failed-payment drift, one of ${DETECTOR_COUNT_WORD} checks every audit runs.`}
                 >
-                  {/* Slim meta bar: detector left, finding right. */}
-                  <div className="dc-plate__meta">
-                    <span className="dc-plate__meta-k">
-                      <b>D6</b> · failed payment
-                    </span>
-                    <span className="dc-plate__meta-status">Uncollected</span>
-                  </div>
                   {/* Two ledgers facing across a center seam: Stripe values
                       right-aligned to the divider, your-records values left-
                       aligned from it, so a mismatch sits eye-to-eye. One field
@@ -502,6 +493,10 @@ export default async function Home({
                     <span className="dc-redline__txt">
                       Card failed Mar 3 — Stripe stopped collecting; your app
                       still serves Pro. <b>$297.00</b> uncollected.
+                    </span>
+                    <span className="dc-redline__tag">
+                      <b>Failed-payment drift</b> — one of {DETECTOR_COUNT_WORD} checks every
+                      audit runs.
                     </span>
                   </div>
                 </div>
@@ -650,7 +645,7 @@ export default async function Home({
                   </div>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>All 10 detectors · 90 days + live subscriptions</li>
+                  <li>All {DETECTOR_COUNT} detectors · 90 days + live subscriptions</li>
                   <li>Ghost customers, plan &amp; price drift</li>
                   <li>Dunning gaps and missing charges</li>
                   <li>Everything in Audit, plus a deeper PDF</li>
@@ -700,7 +695,7 @@ export default async function Home({
                   </div>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>Your first audit, free — all 10 detectors</li>
+                  <li>Your first audit, free — all {DETECTOR_COUNT} detectors</li>
                   <li>Then nightly re-checks, automatically</li>
                   <li>Email alert the moment a new loss appears</li>
                   <li>Dashboard with full loss history</li>

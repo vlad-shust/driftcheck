@@ -31,7 +31,7 @@ import {
   Section,
   Text,
 } from "@react-email/components";
-import { SUPPORT_EMAIL } from "@/lib/brand";
+import { DETECTOR_COUNT_WORD, SUPPORT_EMAIL } from "@/lib/brand";
 import { EmailWordmark } from "./email-wordmark";
 import { formatDollars } from "@/lib/util/format-dollars";
 
@@ -149,7 +149,7 @@ function BodyCopy(props: AuditReadyEmailProps): React.ReactNode {
     return (
       <Section>
         <Text style={paragraphStyle}>
-          All ten checks ran clean. That&rsquo;s good — but worth re-running
+          All {DETECTOR_COUNT_WORD} checks ran clean. That&rsquo;s good — but worth re-running
           monthly. Drift tends to show up after pricing changes, webhook
           endpoint moves, or migration cleanups.
         </Text>
@@ -214,7 +214,7 @@ function Methodology({ variant }: { variant: AuditReadyVariant }): React.ReactNo
       <Text style={methodText}>
         <strong>How we got the numbers.</strong> We compared the last 90 days
         of your Stripe events and payments — plus every active subscription on
-        your account — against the app-DB CSV you uploaded. Findings cover ten kinds of drift —
+        your account — against the app-DB CSV you uploaded. Findings cover {DETECTOR_COUNT_WORD} kinds of drift —
         webhook delivery, customer existence, plan drift, trial &amp;
         period-end drift, dunning, subscription state, silent webhooks, expired
         coupons, cards expiring soon, and uncollected subscriptions. Numbers
@@ -253,7 +253,7 @@ function pickPreview(props: AuditReadyEmailProps): string {
     case "partial":
       return `${props.findingsCount} findings — partial scan, actual number likely higher.`;
     case "zero":
-      return "All ten checks ran clean. Worth saving as a baseline.";
+      return `All ${DETECTOR_COUNT_WORD} checks ran clean. Worth saving as a baseline.`;
   }
 }
 
