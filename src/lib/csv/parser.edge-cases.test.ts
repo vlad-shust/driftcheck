@@ -180,3 +180,31 @@ describe("parser column-order independence", () => {
     expect(out.rows[0]?.externalCustomerId).toBe("cus_1");
   });
 });
+
+// Bug #13: slash/textual dates parsed via native Date used the HOST time zone,
+// so the same CSV produced different instants on a non-UTC machine. The
+// explicit UTC format allow-list makes them deterministic. (Run the suite under
+// TZ=Asia/Tokyo to see the difference; the assertions are UTC-anchored.)
+describe("parser date timezone determinism", () => {
+  for (const [raw, iso] of [
+    ["05/15/2026", "2026-05-15T00:00:00.000Z"],
+    ["5/9/2026", "2026-05-09T00:00:00.000Z"],
+    ["May 15, 2026", "2026-05-15T00:00:00.000Z"],
+    ["2026-07-01", "2026-07-01T00:00:00.000Z"],
+    ["2026-05-15T00:00:00Z", "2026-05-15T00:00:00.000Z"],
+  ] as const) {
+    it(`"${raw}" parses to UTC ${iso}`, () => {
+      // Quote the value — a textual date ("May 15, 2026") contains a comma.
+      const csv = `external_customer_id,email,plan_code,status,current_period_end\ncus_1,a@b.com,pro,active,"${raw}"\n`;
+      const out = parseCsv(enc(csv));
+      expect(out.rows[0]?.currentPeriodEnd?.toISOString()).toBe(iso);
+    });
+  }
+
+  it("garbage date is still rejected with a warning (not silently accepted)", () => {
+    const csv = `external_customer_id,email,plan_code,status,current_period_end\ncus_1,a@b.com,pro,active,not-a-date\n`;
+    const out = parseCsv(enc(csv));
+    expect(out.rows[0]?.currentPeriodEnd).toBeUndefined();
+    expect(out.warnings.some((w) => w.field === "current_period_end")).toBe(true);
+  });
+});

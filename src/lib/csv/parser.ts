@@ -131,6 +131,25 @@ function decode(buffer: Uint8Array): { text: string; warning?: ParseWarning } {
 const MIN_DATE_MS = Date.UTC(2020, 0, 1);
 const MAX_DATE_MS = Date.UTC(2100, 0, 1);
 
+// Parse non-epoch dates against an explicit format allow-list in UTC. Passing
+// `undefined` as the format made dayjs fall through to native `Date`, which
+// parses slash/textual dates (05/15/2026, "May 15, 2026") in the HOST's local
+// time zone — so the same CSV produced different instants on a non-UTC machine
+// (dev / self-host). An explicit list keeps parsing deterministic and UTC.
+const DATE_FORMATS = [
+  "YYYY-MM-DD",
+  "YYYY-MM-DDTHH:mm:ss",
+  "YYYY-MM-DDTHH:mm:ss[Z]", // literal Z = UTC
+  "YYYY-MM-DDTHH:mm:ssZ", // numeric offset, e.g. +05:00
+  "YYYY-MM-DDTHH:mm:ss.SSS[Z]",
+  "YYYY-MM-DDTHH:mm:ss.SSSZ",
+  "YYYY-MM-DD HH:mm:ss",
+  "MM/DD/YYYY",
+  "M/D/YYYY",
+  "MMM D, YYYY",
+  "MMMM D, YYYY",
+] as const;
+
 function inSanityRange(d: Date): boolean {
   const ms = d.getTime();
   return Number.isFinite(ms) && ms >= MIN_DATE_MS && ms < MAX_DATE_MS;
@@ -148,10 +167,16 @@ function parseDate(raw: string): Date | undefined {
     const d = new Date(Number(trimmed));
     return inSanityRange(d) ? d : undefined;
   }
-  const d = dayjs.utc(trimmed, undefined, true);
-  if (!d.isValid()) return undefined;
-  const dt = d.toDate();
-  return inSanityRange(dt) ? dt : undefined;
+  // Try each format individually: dayjs.utc() does NOT keep UTC mode when handed
+  // an ARRAY of formats (it parses in local time), but it does for a single one.
+  for (const fmt of DATE_FORMATS) {
+    const d = dayjs.utc(trimmed, fmt, true);
+    if (d.isValid()) {
+      const dt = d.toDate();
+      return inSanityRange(dt) ? dt : undefined;
+    }
+  }
+  return undefined;
 }
 
 function parseBool(raw: string): boolean | undefined {
