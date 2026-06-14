@@ -159,6 +159,43 @@ describe("derivePlanMap", () => {
     expect(derivePlanMap(idx, subs)).toEqual({});
   });
 
+  // Bug #9: the modal vote was counted per matched CSV row, not per
+  // subscription. The LOCKED email-fallback returns every row sharing an email,
+  // so one subscription whose Stripe customer id is absent from the CSV could
+  // cast N votes and defeat the modal-consensus threshold.
+  it("counts ONE vote per subscription even when email-fallback returns duplicate rows", () => {
+    const rows: ParsedRow[] = [];
+    // 3 real customers on price_pro, matched 1:1 by external id.
+    for (const id of ["a", "b", "c"]) {
+      rows.push(
+        row({ externalCustomerId: `cus_${id}`, email: `${id}@x.io`, planCode: "pro" }),
+      );
+    }
+    // 4 duplicate rows sharing one email, all plan_code=pro.
+    for (let i = 0; i < 4; i++) {
+      rows.push(
+        row({ externalCustomerId: `team_${i}`, email: "team@x.io", planCode: "pro" }),
+      );
+    }
+    const idx = buildIndexedCsv(rows);
+    const subs = [
+      sub({ id: "s_a", customerId: "cus_a", email: "a@x.io", priceId: "price_pro" }),
+      sub({ id: "s_b", customerId: "cus_b", email: "b@x.io", priceId: "price_pro" }),
+      sub({ id: "s_c", customerId: "cus_c", email: "c@x.io", priceId: "price_pro" }),
+      // Stripe customer id absent from the CSV index → email-falls-back to the
+      // 4 team@x.io rows. Per-row counting would cast 4 votes for price_legacy
+      // → modal share 3/7 ≈ 0.43 < 0.70 → mapping dropped. Per-sub counting →
+      // {price_pro:3, price_legacy:1} → modal 0.75 → maps pro→price_pro.
+      sub({
+        id: "s_team",
+        customerId: "cus_team_absent",
+        email: "team@x.io",
+        priceId: "price_legacy",
+      }),
+    ];
+    expect(derivePlanMap(idx, subs)).toEqual({ pro: "price_pro" });
+  });
+
   // C2 regression: malicious plan_code values must not return Object.prototype methods.
   it("plan_code values like '__proto__' / 'toString' don't poison the lookup", () => {
     const idx = buildIndexedCsv(

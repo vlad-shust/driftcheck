@@ -22,7 +22,8 @@ export const LEAKAGE_PROBS = {
 
 /** D4 plan_code → price_id auto-derivation thresholds (§7.4). */
 export const PLAN_MAP_DERIVATION = {
-  /** Min matched (CSV row, sub) pairs per plan_code before we'll emit a mapping. */
+  /** Min matched subscriptions per plan_code before we'll emit a mapping
+   *  (one vote per subscription — see derivePlanMap). */
   minSample: 3,
   /** Min modal share (most common price / total) before we trust the mapping. */
   minModalShare: 0.7,
