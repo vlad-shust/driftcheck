@@ -4710,8 +4710,8 @@ html[data-theme] body { background: var(--dc-bg); }
 /* Stripe mark + "Where it hides" exhibit.
    The Stripe mark (.dc-stripe-mark / .dc-eyebrow--stripe) is Stripe's
    third-party logo, still used in the hero eyebrow: it keeps its native
-   rounded square + #635BFF (exempt from the radius/palette rules — logged
-   in DESIGN.md). The exhibit itself was reworked 2026-06-13 from a depicted
+   squircle + #533AFD (Stripe's 2024 rebrand mark; exempt from the
+   radius/palette rules — logged in DESIGN.md). The exhibit itself was reworked 2026-06-13 from a depicted
    Stripe screenshot into a forensic reconciliation plate (.dc-plate, below)
    that lives entirely in our editorial type system and re-themes in dark. */
 

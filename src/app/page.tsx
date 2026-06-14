@@ -252,26 +252,24 @@ const BANNER_COPY: Record<string, string> = {
     "We couldn't match that audit. Run a fresh one below and we'll take it from there.",
 };
 
-/** Stripe's "S" mark — a third-party logo reproduced in Stripe's own brand
- *  color for instant "this is about Stripe" recognition (Marc Lou feedback,
- *  2026-06-10). Logos keep their native shape and color, so the rounded square
- *  + #635BFF are exempt from the radius/palette rules (logged in DESIGN.md).
- *  Decorative where the adjacent text already says "Stripe". */
+/** Stripe's brand mark — a third-party logo for instant "this is about Stripe"
+ *  recognition (Marc Lou feedback, 2026-06-10). Updated 2026-06-14 to Stripe's
+ *  current mark (their 2024 rebrand: #533AFD squircle + white tilted-card
+ *  glyph), copied exactly from stripe.com's live favicon.svg. Logos keep their
+ *  native shape + color, so this is exempt from the radius/palette rules
+ *  (logged in DESIGN.md). Decorative where the adjacent text already says
+ *  "Stripe". */
 function StripeMark({ size = 18 }: { size?: number }): React.ReactNode {
   return (
     <svg
       className="dc-stripe-mark"
-      viewBox="0 0 24 24"
+      viewBox="0 0 512 512"
       width={size}
       height={size}
       aria-hidden="true"
     >
-      <rect width="24" height="24" rx="5" fill="#635BFF" />
-      <path
-        d="M13.479 9.883c-1.626-.604-2.512-1.067-2.512-1.803 0-.622.511-.977 1.423-.977 1.667 0 3.379.642 4.558 1.22l.666-4.111c-.935-.446-2.847-1.177-5.49-1.177-1.87 0-3.425.489-4.536 1.401-1.155.954-1.757 2.334-1.757 4 0 3.023 1.847 4.312 4.847 5.403 1.936.688 2.579 1.178 2.579 1.934 0 .732-.629 1.155-1.762 1.155-1.403 0-3.716-.689-5.231-1.578l-.674 4.157c1.304.732 3.705 1.488 6.197 1.488 1.976 0 3.624-.467 4.734-1.356 1.245-.977 1.888-2.422 1.888-4.289-.001-3.09-1.891-4.378-4.93-4.467z"
-        fill="#FFFFFF"
-        transform="translate(4.56 4.56) scale(0.62)"
-      />
+      <rect width="512" height="512" rx="64" fill="#533AFD" />
+      <path d="M120 392L392 334.317V120L120 178.357V392Z" fill="#FFFFFF" />
     </svg>
   );
 }
