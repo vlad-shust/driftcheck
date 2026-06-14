@@ -14,8 +14,10 @@ import type { ParsedRow } from "@/lib/csv/parser";
 import type { IndexedCsv } from "../csv-index";
 import {
   buildDedupeKey,
+  expandedCustomer,
   type Finding,
   type StripeEvent,
+  type StripeSubscription,
 } from "../types";
 import { LEAKAGE_PROBS } from "../heuristics";
 
@@ -39,7 +41,60 @@ export interface D1Input {
   events: readonly StripeEvent[];
   /** Null when the audit had no CSV — switches the detector to partial-confidence mode. */
   indexedCsv: IndexedCsv | null;
+  /**
+   * Current (non-canceled) subscriptions from the active-subs pull, keyed by
+   * Stripe customer id by the detector. Used to suppress STALE events: a
+   * historical `subscription.deleted` / `trial_will_end` / `payment_failed`
+   * that has since been superseded (resubscribe / convert / recovery) must not
+   * be flagged against today's already-correct CSV. Optional — when omitted
+   * (unit tests in isolation, or a degraded active-subs pull) the detector
+   * keeps its event-only behavior.
+   */
+  activeSubscriptions?: readonly StripeSubscription[];
   scanAt: Date;
+}
+
+/** Per-customer snapshot of current Stripe state used for staleness checks.
+ *  Note `listActiveSubscriptions` returns every NON-CANCELED sub (incl.
+ *  `unpaid`, `incomplete`, `paused`), so we look at concrete statuses rather
+ *  than mere presence — `unpaid`/`incomplete` do NOT justify a CSV "active". */
+interface CurrentState {
+  /** Has a sub in a genuinely-serving status (active / trialing / past_due). */
+  serving: boolean;
+  /** At least one current sub is `trialing`. */
+  trialing: boolean;
+  /** At least one current sub is `past_due` or `unpaid` (still dunning). */
+  dunning: boolean;
+}
+
+const NO_CURRENT_STATE: CurrentState = {
+  serving: false,
+  trialing: false,
+  dunning: false,
+};
+
+const SERVING_STATUSES: ReadonlySet<StripeSubscription["status"]> = new Set([
+  "active",
+  "trialing",
+  "past_due",
+]);
+
+function buildCurrentStateIndex(
+  subs: readonly StripeSubscription[],
+): Map<string, CurrentState> {
+  const byCustomer = new Map<string, CurrentState>();
+  for (const sub of subs) {
+    const customer = expandedCustomer(sub.customer);
+    if (!customer) continue;
+    const prev = byCustomer.get(customer.id) ?? NO_CURRENT_STATE;
+    byCustomer.set(customer.id, {
+      serving: prev.serving || SERVING_STATUSES.has(sub.status),
+      trialing: prev.trialing || sub.status === "trialing",
+      dunning:
+        prev.dunning || sub.status === "past_due" || sub.status === "unpaid",
+    });
+  }
+  return byCustomer;
 }
 
 export interface D1Output {
@@ -56,6 +111,9 @@ export function detectD1(input: D1Input): D1Output {
 
 function detectWithCsv(input: D1Input, indexedCsv: IndexedCsv): D1Output {
   const findings: Finding[] = [];
+  const currentByCustomer = buildCurrentStateIndex(
+    input.activeSubscriptions ?? [],
+  );
 
   for (const event of input.events) {
     if (!D1_EVENT_TYPES.has(event.type)) continue;
@@ -66,20 +124,27 @@ function detectWithCsv(input: D1Input, indexedCsv: IndexedCsv): D1Output {
     // for guest flows; those don't drive D1.)
     if (ref.customerId === null && ref.customerEmail === null) continue;
 
+    // Cross-check the event against the customer's CURRENT Stripe state so a
+    // superseded historical event doesn't fire against the now-correct CSV.
+    const current =
+      ref.customerId !== null
+        ? currentByCustomer.get(ref.customerId) ?? NO_CURRENT_STATE
+        : NO_CURRENT_STATE;
+
     const csvRows = indexedCsv.findCustomer(
       ref.customerId ?? "",
       ref.customerEmail,
     );
 
     if (csvRows.length === 0) {
-      const verdict = classifyMismatch(event, null);
+      const verdict = classifyMismatch(event, null, current);
       if (verdict === null) continue;
       findings.push(buildFinding(input, event, null, verdict, ref));
       continue;
     }
 
     for (const csvRow of csvRows) {
-      const verdict = classifyMismatch(event, csvRow);
+      const verdict = classifyMismatch(event, csvRow, current);
       if (verdict === null) continue;
       findings.push(buildFinding(input, event, csvRow, verdict, ref));
     }
@@ -143,6 +208,7 @@ interface Verdict {
 function classifyMismatch(
   event: StripeEvent,
   csvRow: ParsedRow | null,
+  current: CurrentState,
 ): Verdict | null {
   const obj = event.data.object;
 
@@ -151,6 +217,10 @@ function classifyMismatch(
       // Spec critical: cancelled-Stripe-but-active-app.
       if (csvRow === null) return null;
       if (csvRow.status === "canceled") return null;
+      // Stale-event guard: the customer has a current serving sub, so the old
+      // cancellation was processed and they simply re-subscribed — CSV active
+      // is correct, not drift.
+      if (current.serving) return null;
       return {
         severity: "critical",
         explanation: `Stripe subscription was canceled (event ${event.id}) but app DB still has ${csvRow.externalCustomerId} as ${csvRow.status}. Customer retains access while billing has stopped — refund-liability risk.`,
@@ -189,6 +259,9 @@ function classifyMismatch(
         };
       }
       if (subStatus === "canceled" && csvRow.status === "active") {
+        // Stale-event guard: a later event re-activated the customer (they have
+        // a current serving sub), so the historical cancel no longer reflects state.
+        if (current.serving) return null;
         return {
           severity: "critical",
           explanation: `Stripe subscription update set status=canceled (event ${event.id}) but app DB has ${csvRow.externalCustomerId} as active. Customer retains access without billing.`,
@@ -201,6 +274,10 @@ function classifyMismatch(
       if (csvRow === null) return null;
       // App should know it's a trial if Stripe is sending trial_will_end.
       if (csvRow.isTrial !== true) {
+        // Stale-event guard: the customer has a current serving sub that is no
+        // longer trialing — the trial already converted, so is_trial=false is
+        // the correct current state, not a missed trial-start webhook.
+        if (current.serving && !current.trialing) return null;
         return {
           severity: "medium",
           explanation: `Stripe sent trial_will_end (event ${event.id}) for ${csvRow.externalCustomerId} but app DB doesn't flag this row as is_trial=true. The original trial-start webhook may have been silent.`,
@@ -231,6 +308,10 @@ function classifyMismatch(
       // App already knows — no finding.
       if (csvRow.isPaymentFailed === true) return null;
       if (csvRow.status === "active") {
+        // Stale-event guard: the customer has a current serving sub and is no
+        // longer past_due/unpaid — the payment recovered, so active+no-flag is
+        // the correct current state, not a missed dunning webhook.
+        if (current.serving && !current.dunning) return null;
         return {
           severity: "high",
           explanation: `Stripe payment failed (event ${event.id}) but app DB has ${csvRow.externalCustomerId} as active without is_payment_failed flag. Dunning webhook likely silent.`,
@@ -252,6 +333,9 @@ function classifyMismatch(
     case "customer.deleted": {
       if (csvRow === null) return null;
       if (csvRow.status === "canceled") return null;
+      // Stale-event guard: the customer has a current serving sub, so they
+      // clearly still exist (or were recreated) — the old delete is superseded.
+      if (current.serving) return null;
       return {
         severity: "high",
         explanation: `Stripe deleted customer (event ${event.id}) but app DB has ${csvRow.externalCustomerId} as ${csvRow.status}. customer.deleted webhook likely silent — orphaned app row.`,
@@ -325,9 +409,18 @@ function buildFinding(
   verdict: Verdict,
   ref: { customerId: string | null; customerEmail: string | null },
 ): Finding {
-  const stripeObjectId = typeof event.data.object["id"] === "string"
+  const invoiceId = typeof event.data.object["id"] === "string"
     ? (event.data.object["id"] as string)
     : event.id;
+  // Leakage rolls up via MAX-per-stripeObjectId. Repeated invoices for one
+  // matched customer must collapse, else N monthly charges each add the full
+  // MRR. Roll matched invoice findings up to their subscription (or customer),
+  // keeping the raw invoice id in stripeValue. Unmatched (no-CSV-row) invoice
+  // findings have impact 0 and keep the invoice id as their object.
+  const stripeObjectId =
+    event.type.startsWith("invoice.") && csvRow !== null
+      ? invoiceRollupId(event, ref) ?? invoiceId
+      : invoiceId;
 
   const mrrCents = csvRow?.mrrCents ?? 0;
   const dollarImpactCents = Math.round(mrrCents * LEAKAGE_PROBS.silentWebhook);
@@ -344,6 +437,7 @@ function buildFinding(
       eventType: event.type,
       eventId: event.id,
       customerId: ref.customerId,
+      ...(event.type.startsWith("invoice.") ? { invoiceId } : {}),
       ...(typeof event.data.object["status"] === "string"
         ? { status: event.data.object["status"] }
         : {}),
@@ -369,6 +463,17 @@ function buildFinding(
       normalizedValuePair: `event=${event.type}`,
     }),
   };
+}
+
+/** Rollup id for a matched invoice finding: the subscription it belongs to,
+ *  else the customer, so repeated charges collapse under the leakage MAX. */
+function invoiceRollupId(
+  event: StripeEvent,
+  ref: { customerId: string | null },
+): string | null {
+  const sub = event.data.object["subscription"];
+  if (typeof sub === "string" && sub !== "") return sub;
+  return ref.customerId;
 }
 
 function stripeObjectTypeFor(eventType: string): string {

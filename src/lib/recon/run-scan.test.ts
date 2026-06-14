@@ -934,6 +934,62 @@ describe("runScan", () => {
     expect(persisted[0]).toContain("[REDACTED:EMAIL]");
   });
 
+  it("R4: listSubscriptionsCreatedSince rejects (D3-only pull) → D5/D6/D7/D4 still run on their own inputs", async () => {
+    // Bug #3: the CSV-gated block required the windowed created-since pull to
+    // succeed, but ONLY D3 consumes it. D5 reads invoices, D6/D7/D4 read the
+    // active-subs pull. A 503 on the windowed pull used to skip all four and
+    // mark the run falsely-clean. After the gate split, only D3 is skipped.
+    const persist = vi.fn().mockResolvedValue(undefined);
+    async function* throwCreated(): AsyncGenerator<StripeSubscription> {
+      throw new Error("Stripe 503 created-since");
+    }
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({
+          externalCustomerId: "cus_X",
+          email: "x@x.io",
+          status: "active",
+          mrrCents: 2900,
+        }),
+      ],
+      buildStripeClient: vi.fn().mockReturnValue(
+        buildMockStripeClient({
+          listWebhookEndpoints: () => iterate([endpoint("we_1")]),
+          listEventsSince: () => iterate<StripeEvent>([]),
+          listPaidInvoicesSince: () => iterate<StripeInvoice>([]),
+          listSubscriptionsCreatedSince: () => throwCreated(),
+          listActiveSubscriptions: () =>
+            iterate<StripeSubscription>([
+              {
+                id: "sub_d6",
+                status: "past_due",
+                customer: { id: "cus_X", email: "x@x.io" },
+                created: 1735689600,
+              },
+            ]),
+        }),
+      ),
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    expect(
+      out.partialErrors?.some((m) =>
+        m.startsWith("listSubscriptionsCreatedSince:"),
+      ),
+    ).toBe(true);
+    const findings = persist.mock.calls[0]?.[0].findings;
+    // D6 fires off the active-subs pull even though the windowed pull failed.
+    const d6 = findings.find((f: { category: string }) => f.category === "D6");
+    expect(d6).toBeDefined();
+    expect(d6.dollarImpactCents).toBe(1885); // 2900 * 0.65
+    // D3 — the sole consumer of the failed pull — is the only one skipped.
+    expect(findings.every((f: { category: string }) => f.category !== "D3")).toBe(
+      true,
+    );
+  });
+
   it("R4: listPaidInvoicesSince rejects → D5 skipped, D2 runs", async () => {
     const scanAt = new Date("2026-04-28T12:00:00Z");
     const persist = vi.fn().mockResolvedValue(undefined);

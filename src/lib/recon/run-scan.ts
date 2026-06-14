@@ -242,38 +242,45 @@ export async function runScan(
     });
     findings.push(...d10.findings);
 
-    // D5/D3/D6/D7 require CSV + invoices/subs. Skip silently on partial
-    // failure — D2 still produces findings, audit still completes.
-    if (
-      indexedCsv !== null &&
-      invoicesSettled.status === "fulfilled" &&
-      subsSettled.status === "fulfilled"
-    ) {
-      const aggregates = aggregatePaidByCustomer(invoices);
-      const ghostIds: string[] = [];
-      for (const agg of aggregates.values()) {
-        if (!indexedCsv.byEmail.has(agg.email)) ghostIds.push(agg.customerId);
+    // D5/D3/D6/D7/D4 require CSV plus DIFFERENT Stripe inputs. Each gates on the
+    // input it actually reads, so a failure on one pull only skips the detectors
+    // that depend on it — not the whole CSV block (a windowed-subs 503 used to
+    // suppress D5/D6/D7/D4 even though their inputs all succeeded).
+    if (indexedCsv !== null) {
+      // D5 reads the paid-invoices pull (+ per-customer ghost lookups).
+      if (invoicesSettled.status === "fulfilled") {
+        const aggregates = aggregatePaidByCustomer(invoices);
+        const ghostIds: string[] = [];
+        for (const agg of aggregates.values()) {
+          if (!indexedCsv.byEmail.has(agg.email)) ghostIds.push(agg.customerId);
+        }
+        const ghostSubStatus = await fetchSubStatusForCustomers(
+          client,
+          ghostIds,
+        );
+        const d5 = detectD5({
+          workspaceId,
+          auditRunId,
+          aggregates,
+          indexedCsv,
+          ghostSubStatus,
+        });
+        findings.push(...d5.findings);
       }
-      const ghostSubStatus = await fetchSubStatusForCustomers(client, ghostIds);
-      const d5 = detectD5({
-        workspaceId,
-        auditRunId,
-        aggregates,
-        indexedCsv,
-        ghostSubStatus,
-      });
-      findings.push(...d5.findings);
 
       // D3 needs the created-since pull: its "phantom" direction (Stripe
       // canceled + CSV active) requires CANCELED subs, which the active-subs
-      // pull excludes. So D3 stays windowed (status=all, created≥90d).
-      const d3 = detectD3({
-        workspaceId,
-        auditRunId,
-        subscriptions,
-        indexedCsv,
-      });
-      findings.push(...d3.findings);
+      // pull excludes. So D3 stays windowed (status=all, created≥90d) and is
+      // the ONLY consumer of that pull.
+      if (subsSettled.status === "fulfilled") {
+        const d3 = detectD3({
+          workspaceId,
+          auditRunId,
+          subscriptions,
+          indexedCsv,
+        });
+        findings.push(...d3.findings);
+      }
 
       // D6/D7/D4 compare the CSV against CURRENT subscription state and only
       // act on non-canceled subs (dunning / period / plan-price). Read them off
@@ -282,31 +289,33 @@ export async function runScan(
       // superset of what these would have seen in the windowed pull (it drops
       // only canceled-recent subs, which none of D6/D7/D4 act on). The plan map
       // is derived from the same set for consistency.
-      const d6 = detectD6({
-        workspaceId,
-        auditRunId,
-        subscriptions: activeSubscriptions,
-        indexedCsv,
-      });
-      findings.push(...d6.findings);
+      if (activeSubsSettled.status === "fulfilled") {
+        const d6 = detectD6({
+          workspaceId,
+          auditRunId,
+          subscriptions: activeSubscriptions,
+          indexedCsv,
+        });
+        findings.push(...d6.findings);
 
-      const d7 = detectD7({
-        workspaceId,
-        auditRunId,
-        subscriptions: activeSubscriptions,
-        indexedCsv,
-      });
-      findings.push(...d7.findings);
+        const d7 = detectD7({
+          workspaceId,
+          auditRunId,
+          subscriptions: activeSubscriptions,
+          indexedCsv,
+        });
+        findings.push(...d7.findings);
 
-      planMap = derivePlanMap(indexedCsv, activeSubscriptions);
-      const d4 = detectD4({
-        workspaceId,
-        auditRunId,
-        subscriptions: activeSubscriptions,
-        indexedCsv,
-        planMap,
-      });
-      findings.push(...d4.findings);
+        planMap = derivePlanMap(indexedCsv, activeSubscriptions);
+        const d4 = detectD4({
+          workspaceId,
+          auditRunId,
+          subscriptions: activeSubscriptions,
+          indexedCsv,
+          planMap,
+        });
+        findings.push(...d4.findings);
+      }
     }
 
     // D1 runs last (§7.4 order). Branches internally on CSV presence: with-CSV
@@ -317,6 +326,9 @@ export async function runScan(
       auditRunId,
       events,
       indexedCsv,
+      // Cross-check events against current Stripe state to suppress stale
+      // superseded events (resubscribe / trial-convert / dunning-recovery).
+      activeSubscriptions,
       scanAt,
     });
     findings.push(...d1.findings);

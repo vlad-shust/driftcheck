@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { detectD1 } from "./d1-webhook-silent-failure";
 import { buildIndexedCsv } from "../csv-index";
 import { AuditRunId, WorkspaceId } from "@/lib/types/brand";
-import type { StripeEvent } from "../types";
+import type { StripeEvent, StripeSubscription } from "../types";
+import { computeTotalLeakageCents } from "../leakage";
 import type { ParsedRow } from "@/lib/csv/parser";
 
 const WS = WorkspaceId("ws_t");
@@ -37,6 +38,22 @@ function ev(opts: {
     data: { object: opts.object },
   };
 }
+
+/** A current (non-canceled) subscription from the active-subs pull, used by D1
+ *  to cross-check whether a historical event has since been superseded. */
+function activeSub(
+  customerId: string,
+  status: StripeSubscription["status"],
+): StripeSubscription {
+  return {
+    id: `sub_${customerId}`,
+    status,
+    customer: { id: customerId, email: null },
+    created: 1735689600,
+  };
+}
+
+const DAYS_S = 24 * 60 * 60;
 
 describe("D1 detector — webhook silent failure (with CSV)", () => {
   it("CRITICAL: subscription.deleted but CSV row still active", () => {
@@ -453,5 +470,209 @@ describe("D1 detector — without CSV (partial confidence)", () => {
       scanAt: new Date(SCAN_AT.getTime() + 60 * 60 * 1000),
     });
     expect(a.findings[0]?.dedupeKey).toBe(b.findings[0]?.dedupeKey);
+  });
+});
+
+// Bug #1: the with-CSV path joined EVERY event in the 90-day window to the
+// CURRENT CSV snapshot, with no recency/supersession guard. A historical event
+// that has since been superseded (churn→resubscribe, trial→convert,
+// dunning→recover) fired a false finding against today's correct CSV state.
+// The fix cross-checks each event against the current active-subs pull.
+describe("D1 detector — stale-event suppression (cross-check vs current Stripe state)", () => {
+  it("SUPPRESS: subscription.deleted 60d ago but customer has a current active sub (churn→resubscribe)", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_x", status: "active" })]);
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [
+        ev({
+          id: "evt_del",
+          type: "customer.subscription.deleted",
+          object: { id: "sub_old", customer: "cus_x", status: "canceled" },
+          createdEpoch: Math.floor(SCAN_AT.getTime() / 1000) - 60 * DAYS_S,
+        }),
+      ],
+      indexedCsv: idx,
+      activeSubscriptions: [activeSub("cus_x", "active")],
+      scanAt: SCAN_AT,
+    });
+    expect(out.findings).toHaveLength(0);
+  });
+
+  it("FIRES: subscription.deleted and customer has NO current sub (genuine canceled-but-active drift)", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_x", status: "active" })]);
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [
+        ev({
+          id: "evt_del",
+          type: "customer.subscription.deleted",
+          object: { id: "sub_old", customer: "cus_x", status: "canceled" },
+        }),
+      ],
+      indexedCsv: idx,
+      activeSubscriptions: [],
+      scanAt: SCAN_AT,
+    });
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]?.severity).toBe("critical");
+  });
+
+  it("FIRES: subscription.deleted and the customer's only current sub is unpaid (not serving — doesn't justify CSV active)", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_x", status: "active" })]);
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [
+        ev({
+          id: "evt_del",
+          type: "customer.subscription.deleted",
+          object: { id: "sub_old", customer: "cus_x", status: "canceled" },
+        }),
+      ],
+      indexedCsv: idx,
+      // unpaid = Stripe stopped collecting; CSV "active" is still drift.
+      activeSubscriptions: [activeSub("cus_x", "unpaid")],
+      scanAt: SCAN_AT,
+    });
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]?.severity).toBe("critical");
+  });
+
+  it("SUPPRESS: trial_will_end 80d ago but the sub already converted (current status active)", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_x", isTrial: false })]);
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [
+        ev({
+          id: "evt_t",
+          type: "customer.subscription.trial_will_end",
+          object: { id: "sub_x", customer: "cus_x" },
+          createdEpoch: Math.floor(SCAN_AT.getTime() / 1000) - 80 * DAYS_S,
+        }),
+      ],
+      indexedCsv: idx,
+      activeSubscriptions: [activeSub("cus_x", "active")],
+      scanAt: SCAN_AT,
+    });
+    expect(out.findings).toHaveLength(0);
+  });
+
+  it("FIRES: trial_will_end and the sub is STILL trialing but CSV not flagged is_trial", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_x", isTrial: false })]);
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [
+        ev({
+          id: "evt_t",
+          type: "customer.subscription.trial_will_end",
+          object: { id: "sub_x", customer: "cus_x" },
+        }),
+      ],
+      indexedCsv: idx,
+      activeSubscriptions: [activeSub("cus_x", "trialing")],
+      scanAt: SCAN_AT,
+    });
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]?.severity).toBe("medium");
+  });
+
+  it("SUPPRESS: invoice.payment_failed 70d ago but the customer recovered (current status active)", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_x", status: "active" })]);
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [
+        ev({
+          id: "evt_pf",
+          type: "invoice.payment_failed",
+          object: { id: "in_pf", customer: "cus_x" },
+          createdEpoch: Math.floor(SCAN_AT.getTime() / 1000) - 70 * DAYS_S,
+        }),
+      ],
+      indexedCsv: idx,
+      activeSubscriptions: [activeSub("cus_x", "active")],
+      scanAt: SCAN_AT,
+    });
+    expect(out.findings).toHaveLength(0);
+  });
+
+  it("FIRES: invoice.payment_failed and the customer is still past_due (real silent dunning)", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_x", status: "active" })]);
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [
+        ev({
+          id: "evt_pf",
+          type: "invoice.payment_failed",
+          object: { id: "in_pf", customer: "cus_x" },
+        }),
+      ],
+      indexedCsv: idx,
+      activeSubscriptions: [activeSub("cus_x", "past_due")],
+      scanAt: SCAN_AT,
+    });
+    expect(out.findings).toHaveLength(1);
+    expect(out.findings[0]?.severity).toBe("high");
+  });
+
+  it("BACKWARD-COMPAT: no activeSubscriptions provided → keeps event-only behavior (fires)", () => {
+    const idx = buildIndexedCsv([row({ externalCustomerId: "cus_x", status: "active" })]);
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [
+        ev({
+          id: "evt_del",
+          type: "customer.subscription.deleted",
+          object: { id: "sub_old", customer: "cus_x", status: "canceled" },
+        }),
+      ],
+      indexedCsv: idx,
+      scanAt: SCAN_AT,
+    });
+    expect(out.findings).toHaveLength(1);
+  });
+});
+
+// Bug #2: D1 keyed invoice findings on the invoice id, so the leakage rollup
+// (MAX per stripeObjectId) could not collapse repeated charges to one customer
+// — N paid invoices each added the full MRR. The fix rolls matched invoice
+// findings up to the subscription (or customer) so they collapse under MAX.
+describe("D1 detector — leakage rollup collapses repeated invoices", () => {
+  it("3 payment_succeeded charges on one canceled customer count ONCE in leakage (MAX, not Σ)", () => {
+    const idx = buildIndexedCsv([
+      row({ externalCustomerId: "cus_x", status: "canceled", mrrCents: 10000 }),
+    ]);
+    const mk = (id: string) =>
+      ev({
+        id: `evt_${id}`,
+        type: "invoice.payment_succeeded",
+        object: { id, customer: "cus_x", subscription: "sub_x" },
+      });
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [mk("in_1"), mk("in_2"), mk("in_3")],
+      indexedCsv: idx,
+      scanAt: SCAN_AT,
+    });
+    // Detector still emits one finding per event…
+    expect(out.findings).toHaveLength(3);
+    // …each impact = round(10000 * 0.30) = 3000…
+    expect(out.findings.every((f) => f.dollarImpactCents === 3000)).toBe(true);
+    // …but all roll up to the subscription id so leakage = 3000, not 9000.
+    expect(out.findings.every((f) => f.stripeObjectId === "sub_x")).toBe(true);
+    expect(computeTotalLeakageCents(out.findings)).toBe(3000);
+    // Raw invoice id preserved for traceability.
+    expect(
+      out.findings
+        .map((f) => (f.stripeValue as { invoiceId?: string }).invoiceId)
+        .sort(),
+    ).toEqual(["in_1", "in_2", "in_3"]);
   });
 });
