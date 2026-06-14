@@ -661,18 +661,57 @@ describe("D1 detector — leakage rollup collapses repeated invoices", () => {
       indexedCsv: idx,
       scanAt: SCAN_AT,
     });
-    // Detector still emits one finding per event…
-    expect(out.findings).toHaveLength(3);
-    // …each impact = round(10000 * 0.30) = 3000…
-    expect(out.findings.every((f) => f.dollarImpactCents === 3000)).toBe(true);
-    // …but all roll up to the subscription id so leakage = 3000, not 9000.
-    expect(out.findings.every((f) => f.stripeObjectId === "sub_x")).toBe(true);
+    // The 3 charges share a dedupeKey (same sub + csv row + event type), so
+    // they collapse to ONE finding — matching what persistFindings stores.
+    expect(out.findings).toHaveLength(1);
+    const f = out.findings[0];
+    // impact = round(10000 * 0.30) = 3000, leakage = 3000 (not 9000).
+    expect(f?.dollarImpactCents).toBe(3000);
+    expect(f?.stripeObjectId).toBe("sub_x");
+    // type now agrees with the rolled-up id.
+    expect(f?.stripeObjectType).toBe("subscription");
     expect(computeTotalLeakageCents(out.findings)).toBe(3000);
-    // Raw invoice id preserved for traceability.
+    // All raw invoice ids preserved for traceability.
     expect(
-      out.findings
-        .map((f) => (f.stripeValue as { invoiceId?: string }).invoiceId)
-        .sort(),
+      ((f?.stripeValue as { invoiceIds?: string[] }).invoiceIds ?? []).sort(),
     ).toEqual(["in_1", "in_2", "in_3"]);
+  });
+});
+
+// Bug #1 (review follow-up): the staleness cross-check must engage even when
+// the CSV is keyed by a founder-internal id and the join lands via the
+// email fallback — otherwise the suppression silently never runs for those
+// (common) audits. CurrentState is indexed by id AND lowercased email.
+describe("D1 detector — stale-event suppression via email fallback", () => {
+  it("SUPPRESS: payment_failed recovered, matched to current state by email (Stripe id differs)", () => {
+    const idx = buildIndexedCsv([
+      row({ externalCustomerId: "internal_42", email: "u@x.io", status: "active" }),
+    ]);
+    const out = detectD1({
+      workspaceId: WS,
+      auditRunId: RUN,
+      events: [
+        ev({
+          id: "evt_pf",
+          type: "invoice.payment_failed",
+          // event customer id matches neither the CSV id nor the sub id —
+          // only the email ties them together.
+          object: { id: "in_pf", customer: "cus_event", customer_email: "u@x.io" },
+          createdEpoch: Math.floor(SCAN_AT.getTime() / 1000) - 70 * DAYS_S,
+        }),
+      ],
+      indexedCsv: idx,
+      activeSubscriptions: [
+        {
+          id: "sub_recovered",
+          status: "active",
+          customer: { id: "cus_other", email: "u@x.io" },
+          created: 1735689600,
+        },
+      ],
+      scanAt: SCAN_AT,
+    });
+    // current state (active, not dunning) found via email → recovered → suppress.
+    expect(out.findings).toHaveLength(0);
   });
 });

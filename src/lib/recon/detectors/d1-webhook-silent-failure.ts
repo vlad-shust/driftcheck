@@ -79,22 +79,29 @@ const SERVING_STATUSES: ReadonlySet<StripeSubscription["status"]> = new Set([
   "past_due",
 ]);
 
+// Indexed under BOTH the Stripe customer id and the (lowercased) customer
+// email, so the staleness lookup mirrors the CSV join's id-first/email-fallback
+// matching — otherwise suppression silently never engages for CSVs keyed by a
+// founder-internal id (a common solo-founder shape).
 function buildCurrentStateIndex(
   subs: readonly StripeSubscription[],
 ): Map<string, CurrentState> {
-  const byCustomer = new Map<string, CurrentState>();
+  const byKey = new Map<string, CurrentState>();
+  const apply = (key: string, status: StripeSubscription["status"]): void => {
+    const prev = byKey.get(key) ?? NO_CURRENT_STATE;
+    byKey.set(key, {
+      serving: prev.serving || SERVING_STATUSES.has(status),
+      trialing: prev.trialing || status === "trialing",
+      dunning: prev.dunning || status === "past_due" || status === "unpaid",
+    });
+  };
   for (const sub of subs) {
     const customer = expandedCustomer(sub.customer);
     if (!customer) continue;
-    const prev = byCustomer.get(customer.id) ?? NO_CURRENT_STATE;
-    byCustomer.set(customer.id, {
-      serving: prev.serving || SERVING_STATUSES.has(sub.status),
-      trialing: prev.trialing || sub.status === "trialing",
-      dunning:
-        prev.dunning || sub.status === "past_due" || sub.status === "unpaid",
-    });
+    apply(customer.id, sub.status);
+    if (customer.email) apply(customer.email.toLowerCase(), sub.status);
   }
-  return byCustomer;
+  return byKey;
 }
 
 export interface D1Output {
@@ -110,10 +117,26 @@ export function detectD1(input: D1Input): D1Output {
 // ─── With-CSV path ──────────────────────────────────────────────────────────
 
 function detectWithCsv(input: D1Input, indexedCsv: IndexedCsv): D1Output {
-  const findings: Finding[] = [];
-  const currentByCustomer = buildCurrentStateIndex(
-    input.activeSubscriptions ?? [],
-  );
+  // Accumulate by dedupeKey so the in-memory findings count matches what
+  // persistFindings stores (it upserts on (audit_run_id, dedupe_key) with
+  // onConflictDoNothing). Repeated invoices for one subscription share a
+  // dedupeKey post-rollup; we keep one finding and aggregate the invoice ids.
+  const byKey = new Map<string, Finding>();
+  const add = (f: Finding): void => {
+    const existing = byKey.get(f.dedupeKey);
+    if (!existing) {
+      byKey.set(f.dedupeKey, f);
+      return;
+    }
+    const prev = existing.stripeValue as { invoiceIds?: string[] };
+    const next = f.stripeValue as { invoiceIds?: string[] };
+    if (prev.invoiceIds && next.invoiceIds) {
+      for (const id of next.invoiceIds) {
+        if (!prev.invoiceIds.includes(id)) prev.invoiceIds.push(id);
+      }
+    }
+  };
+  const currentByKey = buildCurrentStateIndex(input.activeSubscriptions ?? []);
 
   for (const event of input.events) {
     if (!D1_EVENT_TYPES.has(event.type)) continue;
@@ -126,10 +149,13 @@ function detectWithCsv(input: D1Input, indexedCsv: IndexedCsv): D1Output {
 
     // Cross-check the event against the customer's CURRENT Stripe state so a
     // superseded historical event doesn't fire against the now-correct CSV.
+    // id-first, email-fallback — mirrors the CSV join.
     const current =
-      ref.customerId !== null
-        ? currentByCustomer.get(ref.customerId) ?? NO_CURRENT_STATE
-        : NO_CURRENT_STATE;
+      (ref.customerId !== null ? currentByKey.get(ref.customerId) : undefined) ??
+      (ref.customerEmail !== null
+        ? currentByKey.get(ref.customerEmail)
+        : undefined) ??
+      NO_CURRENT_STATE;
 
     const csvRows = indexedCsv.findCustomer(
       ref.customerId ?? "",
@@ -139,18 +165,18 @@ function detectWithCsv(input: D1Input, indexedCsv: IndexedCsv): D1Output {
     if (csvRows.length === 0) {
       const verdict = classifyMismatch(event, null, current);
       if (verdict === null) continue;
-      findings.push(buildFinding(input, event, null, verdict, ref));
+      add(buildFinding(input, event, null, verdict, ref));
       continue;
     }
 
     for (const csvRow of csvRows) {
       const verdict = classifyMismatch(event, csvRow, current);
       if (verdict === null) continue;
-      findings.push(buildFinding(input, event, csvRow, verdict, ref));
+      add(buildFinding(input, event, csvRow, verdict, ref));
     }
   }
 
-  return { findings };
+  return { findings: [...byKey.values()] };
 }
 
 // ─── Without-CSV path ───────────────────────────────────────────────────────
@@ -415,12 +441,16 @@ function buildFinding(
   // Leakage rolls up via MAX-per-stripeObjectId. Repeated invoices for one
   // matched customer must collapse, else N monthly charges each add the full
   // MRR. Roll matched invoice findings up to their subscription (or customer),
-  // keeping the raw invoice id in stripeValue. Unmatched (no-CSV-row) invoice
-  // findings have impact 0 and keep the invoice id as their object.
-  const stripeObjectId =
+  // keeping the raw invoice id(s) in stripeValue. Unmatched (no-CSV-row)
+  // invoice findings have impact 0 and keep the invoice id as their object.
+  const rollup =
     event.type.startsWith("invoice.") && csvRow !== null
-      ? invoiceRollupId(event, ref) ?? invoiceId
-      : invoiceId;
+      ? invoiceRollup(event, ref)
+      : null;
+  const stripeObjectId = rollup?.id ?? invoiceId;
+  // Keep type and id in agreement: a rolled-up invoice finding's object is now
+  // a subscription/customer, not the invoice.
+  const stripeObjectType = rollup?.type ?? stripeObjectTypeFor(event.type);
 
   const mrrCents = csvRow?.mrrCents ?? 0;
   const dollarImpactCents = Math.round(mrrCents * LEAKAGE_PROBS.silentWebhook);
@@ -430,14 +460,14 @@ function buildFinding(
     auditRunId: input.auditRunId,
     category: "D1",
     severity: verdict.severity,
-    stripeObjectType: stripeObjectTypeFor(event.type),
+    stripeObjectType,
     stripeObjectId,
     csvRowExternalId: csvRow?.externalCustomerId ?? null,
     stripeValue: {
       eventType: event.type,
       eventId: event.id,
       customerId: ref.customerId,
-      ...(event.type.startsWith("invoice.") ? { invoiceId } : {}),
+      ...(event.type.startsWith("invoice.") ? { invoiceIds: [invoiceId] } : {}),
       ...(typeof event.data.object["status"] === "string"
         ? { status: event.data.object["status"] }
         : {}),
@@ -465,15 +495,19 @@ function buildFinding(
   };
 }
 
-/** Rollup id for a matched invoice finding: the subscription it belongs to,
- *  else the customer, so repeated charges collapse under the leakage MAX. */
-function invoiceRollupId(
+/** Rollup object for a matched invoice finding: the subscription it belongs to,
+ *  else the customer, so repeated charges collapse under the leakage MAX.
+ *  Returns null when neither is available (keep the invoice id as the object). */
+function invoiceRollup(
   event: StripeEvent,
   ref: { customerId: string | null },
-): string | null {
+): { id: string; type: string } | null {
   const sub = event.data.object["subscription"];
-  if (typeof sub === "string" && sub !== "") return sub;
-  return ref.customerId;
+  if (typeof sub === "string" && sub !== "") {
+    return { id: sub, type: "subscription" };
+  }
+  if (ref.customerId !== null) return { id: ref.customerId, type: "customer" };
+  return null;
 }
 
 function stripeObjectTypeFor(eventType: string): string {
