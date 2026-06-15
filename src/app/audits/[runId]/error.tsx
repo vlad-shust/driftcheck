@@ -91,9 +91,6 @@ export default function AuditErrorBoundary({
               onClick={() => reset()}
             >
               Try again
-              <span className="dc-btn__arrow" aria-hidden>
-                →
-              </span>
             </button>
             <span className="dc-statement__cta-meta">
               Refreshes the polling page.

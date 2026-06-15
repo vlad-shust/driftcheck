@@ -31,9 +31,6 @@ function SubmitButton({
   return (
     <button type="submit" className="dc-btn dc-btn--block" disabled={pending}>
       {children}
-      <span className="dc-btn__arrow" aria-hidden>
-        →
-      </span>
     </button>
   );
 }
@@ -82,7 +79,7 @@ export function SignInForm(props: SignInFormProps): React.ReactNode {
               className="dc-inline-link"
               href={`/signin?email=${encodeURIComponent(props.emailPrefill)}&next=${encodeURIComponent(props.next)}`}
             >
-              ← Use a different email
+              Use a different email
             </a>
           </p>
         </form>

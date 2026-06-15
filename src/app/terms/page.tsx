@@ -125,7 +125,7 @@ export default function Terms(): React.ReactNode {
       <footer style={{ borderTop: "1px solid var(--dc-hairline)", color: "var(--dc-muted)" }} className="py-10 text-sm">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-6">
           <Link href="/" className="hover:underline">
-            ← Back to {BRAND_NAME}
+            Back to {BRAND_NAME}
           </Link>
           <div className="flex gap-6">
             <Link href="/privacy" className="hover:underline">

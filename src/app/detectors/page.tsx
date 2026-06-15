@@ -33,7 +33,7 @@ const DETECTORS: ReadonlyArray<Detector> = [
     catches:
       "Stripe fired a state-changing event your application database never reflected. Either your webhook handler returned 200 and then crashed silently, or it never received the event and you missed it.",
     mechanism:
-      "With a CSV attached we run full-confidence mode: for every state-changing event, we derive what your CSV should now look like (sub created → row exists; payment succeeded → row marked paid) and emit a finding when reality disagrees. Without a CSV we run partial-confidence: any event still showing pending_webhooks > 0 after 24h is flagged as likely silent.",
+      "With a CSV attached we run full-confidence mode: for every state-changing event, we derive what your CSV should now look like (sub created means a row exists; payment succeeded means the row is marked paid) and emit a finding when reality disagrees. Without a CSV we run partial-confidence: any event still showing pending_webhooks > 0 after 24h is flagged as likely silent.",
     inputs: "Stripe events (key-only ok) · optional CSV for full confidence",
     severity: "Critical (payment-related events with missing customer) · High (subscription/customer events) · Medium (partial-confidence)",
     example: [
@@ -86,7 +86,7 @@ const DETECTORS: ReadonlyArray<Detector> = [
     catches:
       "Your DB’s plan_code and Stripe’s active price ID don’t agree. A migration left one side behind, or a customer was manually moved on one side and not the other. Both numbers look plausible in isolation — the problem is they aren’t the same row.",
     mechanism:
-      "We auto-derive a plan_code → price_id map per audit (modal price id per plan_code, sample ≥ 3 and modal share ≥ 0.70). For each subscription we check whether the CSV’s plan_code maps to the price Stripe is actually billing. Mismatches emit a finding.",
+      "We auto-derive a plan_code-to-price_id map per audit (modal price id per plan_code, sample ≥ 3 and modal share ≥ 0.70). For each subscription we check whether the CSV’s plan_code maps to the price Stripe is actually billing. Mismatches emit a finding.",
     inputs: "Stripe subscriptions + CSV with plan_code column + derived map",
     severity: "High",
     example: [
@@ -122,7 +122,7 @@ const DETECTORS: ReadonlyArray<Detector> = [
     catches:
       "Stripe has the subscription in past_due or unpaid — the card declined, Smart Retries fired, the customer didn’t fix it. Your DB still marks them active and they still have access to the product.",
     mechanism:
-      "Per subscription, compare Stripe status against CSV status. Stripe past_due or unpaid + CSV active → finding. We don’t model retry counts or dunning age — the state of the sub in Stripe is the source of truth.",
+      "Per subscription, compare Stripe status against CSV status. Stripe past_due or unpaid + CSV active produces a finding. We don’t model retry counts or dunning age — the state of the sub in Stripe is the source of truth.",
     inputs: "Stripe subscriptions + CSV (required)",
     severity: "High",
     example: [
@@ -310,9 +310,6 @@ export default function DetectorsPage(): React.ReactNode {
               <div className="dc-detector-cta__row">
                 <Link href="/#pricing" className="dc-btn">
                   Run my audit
-                  <span className="dc-btn__arrow" aria-hidden>
-                    →
-                  </span>
                 </Link>
                 <span className="dc-detector-cta__meta">
                   No CSV needed to start
@@ -328,7 +325,7 @@ export default function DetectorsPage(): React.ReactNode {
           <div className="dc-foot__row">
             <div className="dc-foot__col">
               <Link href="/" className="dc-foot__link">
-                ← Back to {BRAND_DOMAIN}
+                Back to {BRAND_DOMAIN}
               </Link>
             </div>
           </div>

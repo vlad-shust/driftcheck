@@ -74,7 +74,7 @@ export default function ComparePage(): React.ReactNode {
           <div className="dc-foot__row">
             <div className="dc-foot__col">
               <Link href="/" className="dc-foot__link">
-                ← Back to {BRAND_DOMAIN}
+                Back to {BRAND_DOMAIN}
               </Link>
             </div>
           </div>

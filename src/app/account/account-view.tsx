@@ -180,9 +180,6 @@ export function AccountView({
               ariaLabel="Run a new audit"
             >
               Run an audit
-              <span className="dc-btn__arrow" aria-hidden>
-                →
-              </span>
             </AuditTrigger>
           ) : null}
         </div>
@@ -216,12 +213,12 @@ export function AccountView({
                   className="dc-acct-statement__manage"
                   disabled
                 >
-                  Manage billing →
+                  Manage billing
                 </button>
               ) : (
                 <form action={openCustomerPortalAction}>
                   <button type="submit" className="dc-acct-statement__manage">
-                    Manage billing →
+                    Manage billing
                   </button>
                 </form>
               )
@@ -242,7 +239,7 @@ export function AccountView({
                     className="dc-acct-statement__scan-link"
                     href={`/audits/${snapshot.latestAuditRunId}`}
                   >
-                    Latest run: open report ↗
+                    Latest run: open report
                   </Link>
                 ) : null}
               </>
@@ -311,9 +308,6 @@ export function AccountView({
                     disabled
                   >
                     Stage for next scan
-                    <span className="dc-btn__arrow" aria-hidden>
-                      →
-                    </span>
                   </button>
                   <p className="dc-form-foot">
                     Replaces the CSV the monitor compares against. The next
@@ -340,9 +334,6 @@ export function AccountView({
                   </div>
                   <button type="submit" className="dc-btn dc-btn--block">
                     Stage for next scan
-                    <span className="dc-btn__arrow" aria-hidden>
-                      →
-                    </span>
                   </button>
                   <p className="dc-form-foot">
                     Replaces the CSV the monitor compares against. The next
@@ -417,16 +408,10 @@ export function AccountView({
                   isSandbox ? (
                     <button type="button" className="dc-btn" disabled>
                       Start the monitor — ${MONITOR_PRICE_USD}/mo
-                      <span className="dc-btn__arrow" aria-hidden>
-                        →
-                      </span>
                     </button>
                   ) : (
                     <Link className="dc-btn" href={monitorHref}>
                       Start the monitor — ${MONITOR_PRICE_USD}/mo
-                      <span className="dc-btn__arrow" aria-hidden>
-                        →
-                      </span>
                     </Link>
                   )
                 ) : null}
@@ -511,7 +496,7 @@ export function AccountView({
                         : "—"}
                     </span>
                     <Link className="dc-runlist__link" href={`/audits/${r.id}`}>
-                      open report ↗
+                      open report
                     </Link>
                   </li>
                 ))}

@@ -151,9 +151,6 @@ export function ComparisonPage({ data }: { data: ComparisonData }): React.ReactN
               <div className="dc-detector-cta__row">
                 <Link href="/#pricing" className="dc-btn">
                   Run my audit
-                  <span className="dc-btn__arrow" aria-hidden>
-                    →
-                  </span>
                 </Link>
                 <span className="dc-detector-cta__meta">
                   Read-only key · from ${AUDIT_PRICE_USD.toFixed(2)}
@@ -195,7 +192,7 @@ export function ComparisonPage({ data }: { data: ComparisonData }): React.ReactN
           <div className="dc-foot__row">
             <div className="dc-foot__col">
               <Link href="/" className="dc-foot__link">
-                ← Back to {BRAND_DOMAIN}
+                Back to {BRAND_DOMAIN}
               </Link>
             </div>
           </div>

@@ -99,7 +99,7 @@ export default async function UpgradePage({
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
             <Link className="dc-nav__link" href="/">
-              ← Back to the audit
+              Back to the audit
             </Link>
           </nav>
         </div>
@@ -219,9 +219,6 @@ export default async function UpgradePage({
                   ) : null}
                   <button type="submit" className="dc-up__form-btn">
                     Start the {MONITOR_TRIAL_DAYS}-day trial
-                    <span className="dc-btn__arrow" aria-hidden>
-                      →
-                    </span>
                   </button>
                 </div>
                 <p className="dc-up__form-foot">
@@ -289,7 +286,7 @@ export default async function UpgradePage({
                 </li>
               </ul>
               <span className="dc-up__digest-pdf">
-                → Quarterly investor-diligence PDF
+                Quarterly investor-diligence PDF
               </span>
             </div>
 

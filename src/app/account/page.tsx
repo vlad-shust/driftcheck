@@ -113,9 +113,6 @@ export default async function AccountPage({
                 >
                   <Link className="dc-btn" href="/account">
                     Try again
-                    <span className="dc-btn__arrow" aria-hidden>
-                      →
-                    </span>
                   </Link>
                   <Link className="dc-btn dc-btn--ghost" href={signinHref}>
                     Sign in
@@ -208,9 +205,6 @@ export default async function AccountPage({
               >
                 <Link className="dc-btn" href="/#pricing">
                   Run an audit
-                  <span className="dc-btn__arrow" aria-hidden>
-                    →
-                  </span>
                 </Link>
                 <form action={signOutAction}>
                   <button type="submit" className="dc-btn dc-btn--ghost">

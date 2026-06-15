@@ -26,7 +26,7 @@ const sourceSerif = Source_Serif_4({
   display: "swap",
 });
 
-const SITE_TITLE = `${BRAND_NAME} — ${BRAND_TAGLINE}`;
+const SITE_TITLE = `${BRAND_NAME} - Reliable ${BRAND_TAGLINE}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(CANONICAL_URL),

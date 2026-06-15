@@ -74,7 +74,7 @@ export default async function SignInPage({
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
             <Link className="dc-nav__link" href="/">
-              ← Back to {BRAND_NAME}
+              Back to {BRAND_NAME}
             </Link>
           </nav>
         </div>

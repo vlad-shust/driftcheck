@@ -148,7 +148,7 @@ export function MonitorDigestEmail(
 
           <Section style={ctaSection}>
             <Link href={ACCOUNT_URL} style={ctaLinkStyle}>
-              Open dashboard →
+              Open dashboard
             </Link>
             <Text style={ctaFootnote}>
               {ACCOUNT_URL.replace(/^https?:\/\//, "")}

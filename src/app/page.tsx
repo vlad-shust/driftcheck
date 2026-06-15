@@ -377,9 +377,6 @@ export default async function Home({
                 <div className="dc-cta-row">
                   <a href="#pricing" className="dc-btn dc-btn--hero">
                     Find my real number
-                    <span className="dc-btn__arrow" aria-hidden>
-                      →
-                    </span>
                   </a>
                 </div>
                 <p className="dc-cta-meta dc-cta-meta--hero">
@@ -412,11 +409,11 @@ export default async function Home({
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      {a.hrefLabel ?? "Learn more"} →
+                      {a.hrefLabel ?? "Learn more"}
                     </a>
                   ) : (
                     <Link className="dc-inline-link dc-proof__link" href={a.href}>
-                      {a.hrefLabel ?? "Learn more"} →
+                      {a.hrefLabel ?? "Learn more"}
                     </Link>
                   )
                 ) : null}
@@ -609,7 +606,6 @@ export default async function Home({
                 </ul>
                 <span className="dc-pricing__cta">
                   Run an audit
-                  <span aria-hidden="true">→</span>
                 </span>
                 {/* No account needed for the one-time audits — just an empty
                     height-matched spacer so all three CTAs bottom-align with the
@@ -653,7 +649,6 @@ export default async function Home({
                 </ul>
                 <span className="dc-pricing__cta">
                   Run the full audit
-                  <span aria-hidden="true">→</span>
                 </span>
                 {user?.email ? null : (
                   <p className="dc-pricing__cta-spacer" aria-hidden="true" />
@@ -703,7 +698,6 @@ export default async function Home({
                 </ul>
                 <span className="dc-pricing__cta dc-pricing__cta--accent">
                   Run your first scan
-                  <span aria-hidden="true">→</span>
                 </span>
                 {/* Sign-in is required to start the monitor (the free scan +
                     trial bind to an account). Only surfaced when logged out —

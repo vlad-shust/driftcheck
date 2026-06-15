@@ -302,9 +302,6 @@ function StatusView({
           <div className="dc-rpt__cta-actions">
             <Link href="/" className="dc-btn">
               Try again
-              <span className="dc-btn__arrow" aria-hidden>
-                →
-              </span>
             </Link>
           </div>
           <p className="dc-rpt__cta-foot">
@@ -651,9 +648,6 @@ function ReportCtaRow({
         <div className="dc-rpt__cta-actions">
           <Link href="/#pricing" className="dc-btn">
             Run this on your own Stripe
-            <span className="dc-btn__arrow" aria-hidden>
-              →
-            </span>
           </Link>
         </div>
         <p className="dc-rpt__cta-foot">
@@ -677,9 +671,6 @@ function ReportCtaRow({
             className="dc-btn"
           >
             Download the full PDF
-            <span className="dc-btn__arrow" aria-hidden>
-              →
-            </span>
           </a>
         ) : (
           <span className="dc-rpt__cta-meta">
@@ -691,9 +682,6 @@ function ReportCtaRow({
           className="dc-btn dc-btn--ghost"
         >
           Start nightly monitoring — ${MONITOR_PRICE_USD}/mo
-          <span className="dc-btn__arrow" aria-hidden>
-            →
-          </span>
         </Link>
       </div>
       <p className="dc-rpt__cta-foot">
