@@ -37,6 +37,88 @@ import {
   deriveInitialMapping,
   missingRequiredFields,
 } from "./intake-mapping-table";
+import { FaqAccordion, type FaqItem } from "@/components/dc/faq-accordion";
+
+// Fine-print Q&A rendered as a collapsed accordion at the FOOT of the modal, so
+// the key-safety reassurance and the read-only-key how-to no longer wedge in
+// between the inputs. Static content → module scope. Key-safety copy leads with
+// "read-only is Stripe-enforced, not us" and never claims we detect write
+// scopes (Stripe's API can't expose them).
+const KEY_FAQ: ReadonlyArray<FaqItem> = [
+  {
+    q: "Is the Stripe key safe?",
+    a: (
+      <p>
+        Read-only is enforced by Stripe, <strong>not by us</strong>. A
+        restricted key with read scopes can’t create charges, issue refunds, or
+        delete anything, and you can revoke it in Stripe at any time, which
+        kills access instantly.
+      </p>
+    ),
+  },
+  {
+    q: "How do I create a read-only key? (30 sec)",
+    a: (
+      <ol className="dc-keyhelp__steps">
+        <li>
+          Open{" "}
+          <a
+            className="dc-keyhelp__link"
+            href="https://dashboard.stripe.com/apikeys/create?name=Driftcheck%20Audit"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            the Stripe restricted-key page
+          </a>{" "}
+          (pick Test or Live mode at the top).
+        </li>
+        <li>
+          Set these to <strong>Read</strong>, everything else None: Customers,
+          Subscriptions, Invoices, Charges, Events, Webhook endpoints, Prices,
+          Products.
+        </li>
+        <li>
+          Create the key, copy the <code>rk_…</code> value, and paste it above.
+        </li>
+      </ol>
+    ),
+  },
+  {
+    q: "What happens to my data?",
+    a: (
+      <p>
+        Your Stripe key is encrypted before it reaches our worker. Delete the
+        workspace anytime; everything is hard-purged within 7 days.
+      </p>
+    ),
+  },
+];
+
+// CSV-tier only: how the uploaded customer list is used, including the AI
+// column-mapping step. Appended to the FAQ when the $20 / monitor tier is
+// active (key-only audits never touch a CSV). The "encrypted + purged" line is
+// intentionally omitted here — "What happens to my data?" already covers it.
+const CSV_FAQ_ITEM: FaqItem = {
+  q: "How is my CSV used?",
+  a: (
+    <>
+      <p>
+        We match each row to Stripe by customer ID (or email) and compare what
+        your records say against what Stripe is actually billing. That unlocks
+        the five data-gated checks: ghost customers, plan and price drift,
+        subscription-state and trial mismatches, and uncollected charges.
+      </p>
+      <p>
+        If your column headers aren’t standard, we send just the headers and a
+        small, PII-scrubbed sample of values to an AI model to suggest how they
+        map to our fields. You review and confirm that mapping
+        before the audit runs — nothing runs on a guess.
+      </p>
+    </>
+  ),
+};
+
+const KEY_CSV_FAQ: ReadonlyArray<FaqItem> = [...KEY_FAQ, CSV_FAQ_ITEM];
 
 /** Which paid audit the user is buying. Drives CSV visibility + price. */
 export type AuditTier = "key" | "data";
@@ -604,39 +686,14 @@ export function IntakeForm({
           />
           <FieldCheck on={emailValid} />
         </div>
-        <p className="dc-help">
-          {monitorTrial
-            ? "Your signed-in account. Reports and nightly alerts go here."
-            : "We email you the PDF report; your results also appear on this page."}
-        </p>
+        {monitorTrial ? (
+          <p className="dc-help">
+            Your signed-in account. Reports and nightly alerts go here.
+          </p>
+        ) : null}
       </div>
 
       <div className="dc-field">
-        {/* Safety panel — the trust moment at the point of paste. Collapsed by
-            default; the summary keeps the core reassurance visible, the detail
-            sits behind the same +/– disclosure as the key-setup helper. */}
-        <details className="dc-keytrust">
-          <summary className="dc-keytrust__summary">
-            Is the Stripe key safe? Read-only, enforced by Stripe
-          </summary>
-          <div className="dc-keytrust__panel">
-            <p className="dc-keytrust__lede">
-              Stripe blocks every write at the API level — <strong>not us</strong>.
-              A read-only key can’t move a cent.
-            </p>
-            <ul className="dc-keytrust__list">
-              <li>
-                <span className="dc-keytrust__k">Can’t write</span>
-                <span className="dc-keytrust__v">No charges, refunds, or deletes.</span>
-              </li>
-              <li>
-                <span className="dc-keytrust__k">Revocable</span>
-                <span className="dc-keytrust__v">Roll it in Stripe anytime — access dies instantly.</span>
-              </li>
-            </ul>
-          </div>
-        </details>
-
         <label className="dc-field__lbl" htmlFor="stripeKey">
           Stripe restricted key (read-only scopes) <span className="dc-field__opt dc-field__opt--req">required</span>
         </label>
@@ -667,38 +724,6 @@ export function IntakeForm({
           />
           <FieldCheck on={keyValid} />
         </div>
-        <p className="dc-help">
-          Read-only scopes only — see the 30-second setup below.
-        </p>
-
-        <details className="dc-keyhelp">
-          <summary className="dc-keyhelp__summary">
-            How to create a read-only key (30 sec)
-          </summary>
-          <ol className="dc-keyhelp__steps">
-            <li>
-              Open{" "}
-              <a
-                className="dc-keyhelp__link"
-                href="https://dashboard.stripe.com/apikeys/create?name=Driftcheck%20Audit"
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Stripe → Create restricted key ↗
-              </a>{" "}
-              (pick Test or Live mode at the top).
-            </li>
-            <li>
-              Set these to <strong>Read</strong>, everything else None:
-              Customers, Subscriptions, Invoices, Charges, Events, Webhook
-              endpoints, Prices, Products.
-            </li>
-            <li>
-              Create the key, copy the <code>rk_…</code> value, and paste it
-              above.
-            </li>
-          </ol>
-        </details>
       </div>
 
       {/*
@@ -737,9 +762,8 @@ export function IntakeForm({
             <span className="dc-field__opt dc-field__opt--req">required</span>
           </label>
           <p className="dc-help dc-help--lead">
-            Cross-checks your customer data against Stripe to unlock all{" "}
-            {DETECTOR_COUNT} detectors — ghost customers, plan drift, uncollected
-            charges.
+            Cross-checked against Stripe to unlock all {DETECTOR_COUNT}{" "}
+            detectors.
           </p>
           <div
             className={`dc-dropzone${csvFileName ? " dc-dropzone--chosen" : ""}${
@@ -834,19 +858,22 @@ export function IntakeForm({
         ) : (
           <>
             <span className="dc-btn__label">{submitLabel}</span>
-            <span className="dc-btn__arrow" aria-hidden>
-              →
-            </span>
           </>
         )}
         {/* Sweeping beam loader (reuses the results-page scan motif); only
             animates while submitting, replaces the generic spinner. */}
         <span className="dc-btn__beam" aria-hidden />
       </button>
-      <p className="dc-form-foot">
-        We never see card data; the key is encrypted before it reaches our
-        worker. Delete the workspace anytime — 7-day hard purge.
-      </p>
+
+      {/* Fine print moved out of the inputs and down here as a quiet, collapsed
+          FAQ so the form stays clean. */}
+      <div className="dc-form-faq">
+        <p className="dc-form-faq__title">Good to know</p>
+        <FaqAccordion
+          items={csvActive ? KEY_CSV_FAQ : KEY_FAQ}
+          initialOpen={[]}
+        />
+      </div>
     </form>
   );
 }

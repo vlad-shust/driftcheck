@@ -910,79 +910,17 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-ledger {
   background: var(--dc-surface);
   border: 1px solid var(--dc-hairline);
-  /* No bottom padding — the "Total at risk" band provides its own and rules
-     off against the last row, like a statement's foot. */
-  padding: 22px 26px 0;
+  padding: 22px 26px 18px;
 }
+/* Single quiet line: title left, live pulse right. No count, no pagination. */
 .dc-ledger__header {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--dc-hairline);
-  margin-bottom: 0;
-}
-.dc-ledger__head-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-}
-/* Quiet count on the right of the header — the firebrick number now lives in
-   the footer "Total at risk" band, so this stays muted scaffolding. */
-.dc-ledger__count {
-  font-family: var(--dc-mono);
-  font-size: 12px;
-  letter-spacing: -0.005em;
-  color: var(--dc-muted);
-  font-variant-numeric: tabular-nums;
-  min-height: 1.1em;
-  display: inline-flex;
-  align-items: baseline;
-}
-/* Connective subhead — frames the ledger as the proof of the headline's claim
-   ("here's what that looks like in real accounts"). */
-.dc-ledger__sub {
-  margin: 0;
-  font-family: var(--dc-mono);
-  font-size: 11px;
-  letter-spacing: 0.01em;
-  color: var(--dc-muted);
-}
-/* Sub line shares its row with the prev/next audit chevrons. */
-.dc-ledger__sub-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--dc-hairline);
 }
-.dc-ledger__nav { display: flex; gap: 2px; flex: none; }
-/* Quiet chevrons — muted ink, hairline only on hover (no indigo: it stays
-   reserved for the page's primary actions). Scoped under .dc-ledger so the
-   `.dc-page button { color: inherit }` rule doesn't override the muted color. */
-.dc-ledger .dc-ledger__nav-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 2px;
-  color: var(--dc-muted);
-  cursor: pointer;
-  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
-}
-.dc-ledger .dc-ledger__nav-btn:hover {
-  color: var(--dc-text);
-  border-color: var(--dc-hairline);
-  background: color-mix(in srgb, var(--dc-text) 4%, transparent);
-}
-.dc-ledger .dc-ledger__nav-btn:focus-visible {
-  outline: 2px solid var(--dc-accent);
-  outline-offset: 2px;
-}
-.dc-ledger__nav-btn svg { display: block; }
 .dc-ledger__title {
   font-family: var(--dc-mono);
   font-size: 11px;
@@ -993,18 +931,19 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-ledger__live {
   font-family: var(--dc-mono);
   font-size: 10px;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--dc-accent);
-  display: flex;
+  color: var(--dc-muted);
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
 }
+/* Firebrick "recording" dot — the leak is bleeding, live. */
 .dc-ledger__live::before {
   content: "";
   width: 6px;
   height: 6px;
-  background: currentColor;
+  background: var(--dc-critical);
   border-radius: 50%;
   animation: dc-pulse 2s ease-in-out infinite;
 }
@@ -1016,18 +955,13 @@ html[data-theme] body { background: var(--dc-bg); }
   .dc-ledger__live::before { animation: none; }
 }
 
-/* Each newly-mounted ledger row eases in (the carried rows keep their key, so
-   only the fresh top row animates). Disabled under reduced motion, where the
-   rotation itself is also off. */
-/* On each audit swap the whole row set re-mounts and fills in top-down — the
-   per-row --row-i index staggers the fade so the panel "builds" rather than
-   snapping. Disabled under reduced motion (where the rotation is also off). */
+/* Each newly-mounted row eases in from the top; carried rows keep their React
+   key, so only the fresh top row animates. The staggered first paint comes from
+   the JS reveal timer, not a CSS delay. Off under reduced motion, where the
+   tape doesn't advance at all. */
 @media (prefers-reduced-motion: no-preference) {
   .dc-ledger__row {
     animation: dcLedgerRowIn 220ms ease-out both;
-    /* Stagger the first few rows for a "fills in" feel; cap it so rows below the
-       scroll fold (7+) all settle quickly rather than lagging seconds behind. */
-    animation-delay: calc(min(var(--row-i, 0), 5) * 55ms);
   }
 }
 @keyframes dcLedgerRowIn {
@@ -1040,31 +974,12 @@ html[data-theme] body { background: var(--dc-bg); }
   border-bottom: 1px solid color-mix(in oklab, var(--dc-hairline) 55%, transparent);
 }
 .dc-row:last-child { border-bottom: none; }
-/* Scrollable findings viewport — clips at ~6.5 rows (row pitch 65px) so a half
-   row peeks under the fold as a quiet "scroll for more" affordance; shorter
-   audits just show their rows. scrollbar-gutter keeps the right edge steady
-   between scrolling and non-scrolling audits on rotation. */
-.dc-ledger__rows {
-  max-height: calc(6.5 * 65px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  /* Full-bleed to the panel's right edge, then re-inset the rows by the same
-     26px. This parks the scrollbar in a clear gutter to the RIGHT of the
-     amounts (instead of overlaying them) while keeping the row amounts aligned
-     with the pinned "At risk" total below. */
-  margin-right: -26px;
-  padding-right: 26px;
-  scrollbar-width: thin; /* Firefox */
-  scrollbar-color: color-mix(in srgb, var(--dc-muted) 38%, transparent) transparent;
-}
-.dc-ledger__rows::-webkit-scrollbar { width: 6px; }
-.dc-ledger__rows::-webkit-scrollbar-track { background: transparent; }
-.dc-ledger__rows::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--dc-muted) 38%, transparent);
-  border-radius: 2px;
-}
-.dc-ledger__rows::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--dc-muted) 60%, transparent);
+/* The findings tape — a fixed window of VISIBLE_COUNT rows. One new finding
+   eases in at the top every ~7s and the rest shift down; no scrollbar, height
+   self-stabilizes because we always render the full window. overflow:hidden
+   clips the incoming row's slide so it wipes in from under the header rule. */
+.dc-ledger__feed {
+  overflow: hidden;
 }
 /* type left, amount right-aligned into a clean firebrick money column — reads
    as a ledger you can scan down for "how much," like a statement. */
@@ -1112,40 +1027,6 @@ html[data-theme] body { background: var(--dc-bg); }
   text-overflow: ellipsis;
   min-width: 0;
 }
-.dc-row__when {
-  font-family: var(--dc-mono);
-  color: var(--dc-muted);
-  font-size: 10.5px;
-  letter-spacing: 0.02em;
-  justify-self: end;
-}
-/* Ledger bottom line — parallel to the estimator's total band but subordinate
-   (18px vs the estimator's ~44px): real sample vs the reader's projection. */
-.dc-ledger__total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 16px 0;
-  margin-top: 2px;
-  border-top: 1px solid var(--dc-text);
-}
-.dc-ledger__total-lbl {
-  font-family: var(--dc-mono);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--dc-text);
-}
-.dc-ledger__total-amt {
-  font-family: var(--dc-mono);
-  font-size: 18px;
-  font-weight: 500;
-  color: var(--dc-critical);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
-}
-
 /* Findings list — used on /account dashboard. Scoped overrides so the
    landing-page LedgerPanel (which also uses .dc-row) keeps its compact
    inline layout untouched. */
@@ -4491,7 +4372,7 @@ html[data-theme] body { background: var(--dc-bg); }
   /* Don't shrink when the panel scrolls; flows at the top and scrolls away with
      the rest (no longer pinned). */
   flex: none;
-  padding: 14px 56px 12px 28px;
+  padding: 26px 68px 20px 36px;
   border-bottom: 1px solid var(--dc-hairline);
 }
 .dc-modal__eyebrow {
@@ -4504,19 +4385,22 @@ html[data-theme] body { background: var(--dc-bg); }
 }
 .dc-modal__title {
   font-family: var(--dc-serif);
-  font-size: clamp(19px, 2.6vw, 22px);
+  /* Sized to keep the headline on ONE line inside the modal head (~476px on the
+     560px desktop panel); no max-width cap. Wraps only on genuinely narrow
+     phones, where the clamp floor keeps it readable. */
+  font-size: clamp(17px, 2.3vw, 20px);
   font-weight: 400;
   letter-spacing: -0.018em;
-  line-height: 1.12;
+  line-height: 1.14;
   font-variation-settings: "opsz" 32;
   color: var(--dc-text);
   margin: 0;
-  max-width: 22ch;
+  text-wrap: balance;
 }
 .dc-modal__close {
   position: absolute;
-  top: 18px;
-  right: 18px;
+  top: 20px;
+  right: 20px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -4541,7 +4425,7 @@ html[data-theme] body { background: var(--dc-bg); }
      submit button reaches the foot on the short tier; on a tall tier its
      content grows the wrapper and the whole panel scrolls. */
   flex: 1 1 auto;
-  padding: 16px 28px 16px;
+  padding: 26px 36px 32px;
 }
 /* Canceled-payment notice surfaced on top of the intake form when the user
    returns from an aborted checkout. Critical-tinted like the report alert. */
@@ -4583,11 +4467,11 @@ html[data-theme] body { background: var(--dc-bg); }
     border-radius: 0;
     overflow: hidden;
   }
-  .dc-modal__head { padding: 20px 52px 16px 20px; }
+  .dc-modal__head { padding: 22px 56px 16px 24px; }
   .dc-modal__body {
     flex: 1 1 auto;
     overflow-y: auto;
-    padding: 20px 20px 28px;
+    padding: 24px 24px 32px;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -4616,6 +4500,54 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-modal .dc-keyhelp { margin-top: 11px; }
 .dc-modal .dc-dropzone__empty { min-height: 52px; padding: 10px 20px; }
 .dc-modal .dc-form-foot { margin-top: 8px; }
+
+/* Fine-print FAQ at the modal foot (moved out of the inputs so they stay
+   clean). A calm inset card groups it as a tidy block distinct from the form;
+   the landing accordion (.dc-acc) is reskinned compact — no Q.NN numbering,
+   softer dividers, a hover tint, and a firebrick × on open. */
+.dc-form-faq {
+  margin-top: 24px;
+  border: 1px solid var(--dc-hairline);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--dc-text) 2.5%, var(--dc-surface));
+  padding: 6px 16px 10px;
+}
+.dc-form-faq__title {
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  margin: 12px 2px 0;
+}
+.dc-form-faq .dc-acc { border-top: 0; }
+.dc-form-faq .dc-acc__item {
+  border-bottom: 1px solid color-mix(in srgb, var(--dc-hairline) 55%, transparent);
+}
+.dc-form-faq .dc-acc__item:last-child { border-bottom: 0; }
+.dc-form-faq .dc-acc__trigger {
+  grid-template-columns: 1fr 22px;
+  gap: 14px;
+  padding: 13px 2px;
+}
+/* Quiet text-only hover — no background block. The question and the + tint to
+   accent so the whole row reads as one clickable target. */
+.dc-form-faq .dc-acc__trigger:hover .dc-acc__q,
+.dc-form-faq .dc-acc__trigger:hover .dc-acc__toggle {
+  color: var(--dc-accent);
+}
+.dc-form-faq .dc-acc__num { display: none; }
+.dc-form-faq .dc-acc__q {
+  font-size: 13px;
+  font-weight: 500;
+  transition: color 120ms ease-out;
+}
+.dc-form-faq .dc-acc__toggle { font-size: 17px; color: var(--dc-muted); }
+.dc-form-faq .dc-acc__item.is-open .dc-acc__toggle { color: var(--dc-critical); }
+.dc-form-faq .dc-acc__panel { padding: 0 2px 14px; }
+.dc-form-faq .dc-acc__a { font-size: 12.5px; line-height: 1.65; }
+.dc-form-faq .dc-acc__a p + p { margin-top: 0.7em; }
+.dc-form-faq .dc-keyhelp__steps { margin-top: 4px; font-size: 12.5px; }
 
 /* Price-tier segmented toggle (top of the intake form). Two cells split by a
    hairline; the active cell lifts to the surface tone with an indigo top rule

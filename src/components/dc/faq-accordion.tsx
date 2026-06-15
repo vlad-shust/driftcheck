@@ -13,14 +13,22 @@ export interface FaqItem {
 
 interface Props {
   items: ReadonlyArray<FaqItem>;
+  /** Indices open on first render. Defaults to the first item; pass `[]` to
+   *  start fully collapsed (e.g. the compact modal fine-print FAQ). */
+  initialOpen?: ReadonlyArray<number>;
 }
 
 function pad(n: number): string {
   return String(n + 1).padStart(2, "0");
 }
 
-export function FaqAccordion({ items }: Props): React.ReactNode {
-  const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set([0]));
+export function FaqAccordion({
+  items,
+  initialOpen = [0],
+}: Props): React.ReactNode {
+  const [open, setOpen] = useState<ReadonlySet<number>>(
+    () => new Set(initialOpen),
+  );
   const idBase = useId();
 
   function toggle(i: number): void {
