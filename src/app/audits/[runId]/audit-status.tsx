@@ -342,7 +342,6 @@ export function CompletedReport({
 }): React.ReactNode {
   const animatedCents = useCountUp(snapshot.totalLeakageCents);
   const report = snapshot.report;
-  const findingsLabel = snapshot.findingsCount === 1 ? "finding" : "findings";
 
   if (snapshot.findingsCount === 0 || report === null) {
     return (
@@ -365,8 +364,14 @@ export function CompletedReport({
     );
   }
 
+  const ranked = [...report.perDetector].sort((a, b) => b.cents - a.cents);
+  const infoFindings = report.perDetector
+    .filter((d) => d.cents === 0)
+    .reduce((sum, d) => sum + d.count, 0);
+  const quantifiedFindings = snapshot.findingsCount - infoFindings;
+
   return (
-    <section className="dc-rpt">
+    <section className="dc-rpt dc-rpt--stmt">
       <p className="dc-rpt__eyebrow">
         <span>Complete</span>
         <span className="dc-dot" aria-hidden />
@@ -377,38 +382,104 @@ export function CompletedReport({
         <span>90&nbsp;day window</span>
       </p>
 
-      {/* Hero — leakage number + severity donut */}
-      <div className="dc-rpt__hero">
-        <div className="dc-rpt__hero-figure">
-          <p className="dc-rpt__hero-label">Estimated revenue leaking</p>
-          <p className="dc-rpt__hero-amount">{formatDollars(animatedCents)}</p>
-          <p className="dc-rpt__hero-sub">
-            across{" "}
-            <strong>
-              {snapshot.findingsCount} {findingsLabel}
-            </strong>{" "}
-            across 90 days + active subscriptions &middot; directional, severity-weighted
-          </p>
+      {/* Statement of revenue at risk — the report reads as an itemized
+          statement the founder is unknowingly paying: a line item per detector
+          builds to a TOTAL AT RISK. Per-customer / per-object detail is in the
+          PDF. */}
+      <header className="dc-rpt__stmt-head">
+        <div>
+          <p className="dc-rpt__stmt-kicker">Stripe revenue leak audit</p>
+          <h1 className="dc-rpt__stmt-title">Statement of revenue at risk</h1>
         </div>
-        <SeverityDonut
-          counts={report.severityCounts}
-          total={snapshot.findingsCount}
-        />
+        <dl className="dc-rpt__stmt-meta">
+          <div>
+            <dt>Statement date</dt>
+            <dd>{formatStatementDate(snapshot.createdAt)}</dd>
+          </div>
+          <div>
+            <dt>Detectors fired</dt>
+            <dd>
+              {report.detectorsFired} / {report.detectorsPossible}
+            </dd>
+          </div>
+        </dl>
+      </header>
+
+      <div className="dc-rpt__stmt-plate">
+        <table className="dc-rpt__stmt-table">
+          <thead>
+            <tr>
+              <th>Detector / leak</th>
+              <th className="num">Findings</th>
+              <th className="num">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ranked.map((d) => {
+              const dollars = d.cents > 0;
+              return (
+                <tr key={d.category} className={dollars ? "" : "is-info"}>
+                  <td className="lk">
+                    <span className="code">{d.category}</span>
+                    {d.name}
+                  </td>
+                  <td className="num qty">{d.count}</td>
+                  <td className={`num amt ${dollars ? "loss" : "info"}`}>
+                    {dollars ? formatDollars(d.cents) : "—"}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       </div>
 
-      <KpiStrip snapshot={snapshot} report={report} />
-
-      {report.perDetector.length > 0 ? (
-        <div className="dc-rpt__panel">
-          <p className="dc-rpt__panel-h">Where it&rsquo;s leaking</p>
-          <DetectorBars detectors={report.perDetector} />
+      <div className="dc-rpt__stmt-foot">
+        <div className="dc-rpt__stmt-foot-l">
+          <p className="dc-rpt__stmt-sevlabel">Severity</p>
+          <ul className="dc-rpt__stmt-sev">
+            {SEVERITY_ORDER.filter((s) => report.severityCounts[s] > 0).map(
+              (s) => (
+                <li key={s}>
+                  <span className="n">{report.severityCounts[s]}</span>
+                  <span className={`k k--${s}`}>{SEVERITY_LABEL[s]}</span>
+                </li>
+              ),
+            )}
+          </ul>
+          <p className="dc-rpt__stmt-note">
+            {report.csvProvided ? "CSV joined · " : "Key-only scan · "}
+            {report.endpointsObserved > 0
+              ? `${report.endpointsObserved} endpoint${report.endpointsObserved === 1 ? "" : "s"} observed · `
+              : ""}
+            {report.avgSuccessRatio != null
+              ? `webhook delivery ${Math.round(report.avgSuccessRatio * 100)}% · `
+              : ""}
+            severity-weighted estimate across 90 days of Stripe activity and
+            every active subscription.
+          </p>
         </div>
-      ) : null}
+
+        <div className="dc-rpt__stmt-foot-r">
+          <div className="dc-rpt__stmt-dbl" aria-hidden />
+          <div className="dc-rpt__stmt-total">
+            <span>Total at risk</span>
+            <span className="v">{formatDollars(animatedCents)}</span>
+          </div>
+          <div className="dc-rpt__stmt-dbl" aria-hidden />
+          <p className="dc-rpt__stmt-permo">
+            {infoFindings > 0
+              ? `${quantifiedFindings} of ${snapshot.findingsCount} findings priced · `
+              : ""}
+            per 90 days · directional
+          </p>
+        </div>
+      </div>
 
       {report.topFindings.length > 0 ? (
         <div className="dc-rpt__panel">
           <p className="dc-rpt__panel-h">
-            Top findings{" "}
+            Notable findings{" "}
             <span className="dc-rpt__panel-note">
               identifiers masked &middot; full detail in the PDF
             </span>
@@ -460,176 +531,6 @@ export function CompletedReport({
         </details>
       ) : null}
     </section>
-  );
-}
-
-// ── Severity donut (hand-rolled SVG) ────────────────────────────────────────
-
-function SeverityDonut({
-  counts,
-  total,
-}: {
-  counts: Record<Severity, number>;
-  total: number;
-}): React.ReactNode {
-  const present = SEVERITY_ORDER.filter((s) => counts[s] > 0);
-  const sum = present.reduce((n, s) => n + counts[s], 0) || 1;
-  const draw = useDrawIn();
-
-  const R = 52;
-  const C = 2 * Math.PI * R;
-  const GAP = present.length > 1 ? 0.012 : 0; // small gap between segments
-
-  const segments = present.map((s, i) => {
-    const frac = counts[s] / sum;
-    // Exclusive prefix sum of the preceding fractions → this segment's start
-    // angle. Computed inline (no render-scope mutation) so the React Compiler
-    // immutability rule is satisfied; present.length ≤ 4, so O(n²) is moot.
-    const offsetFrac = present
-      .slice(0, i)
-      .reduce((n, p) => n + counts[p] / sum, 0);
-    return {
-      sev: s,
-      // dash: visible arc length minus a gap
-      len: Math.max(0, frac - GAP) * C,
-      gapLen: C - Math.max(0, frac - GAP) * C,
-      rotation: offsetFrac * 360,
-    };
-  });
-
-  return (
-    <div className="dc-rpt__donut">
-      <svg viewBox="0 0 128 128" className="dc-rpt__donut-svg" role="img" aria-label="Findings by severity">
-        {/* track */}
-        <circle
-          cx="64"
-          cy="64"
-          r={R}
-          fill="none"
-          stroke="var(--dc-hairline)"
-          strokeWidth="12"
-          opacity="0.5"
-        />
-        {segments.map((seg) => (
-          <circle
-            key={seg.sev}
-            cx="64"
-            cy="64"
-            r={R}
-            fill="none"
-            stroke={SEVERITY_COLOR[seg.sev]}
-            strokeWidth="12"
-            strokeDasharray={`${seg.len} ${seg.gapLen}`}
-            strokeDashoffset={draw ? 0 : C}
-            transform={`rotate(${seg.rotation - 90} 64 64)`}
-            style={{
-              transition: "stroke-dashoffset 900ms cubic-bezier(0.22,1,0.36,1)",
-            }}
-          />
-        ))}
-        <text x="64" y="60" className="dc-rpt__donut-num">
-          {total}
-        </text>
-        <text x="64" y="78" className="dc-rpt__donut-cap">
-          findings
-        </text>
-      </svg>
-      <ul className="dc-rpt__legend">
-        {present.map((s) => (
-          <li key={s} className="dc-rpt__legend-row">
-            <span
-              className="dc-rpt__legend-dot"
-              style={{ background: SEVERITY_COLOR[s] }}
-            />
-            <span className="dc-rpt__legend-label">{SEVERITY_LABEL[s]}</span>
-            <span className="dc-rpt__legend-val">{counts[s]}</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-// ── KPI strip ───────────────────────────────────────────────────────────────
-
-function KpiStrip({
-  snapshot,
-  report,
-}: {
-  snapshot: RunSnapshot;
-  report: ReportBlock;
-}): React.ReactNode {
-  const cells: Array<{ value: string; label: string }> = [
-    { value: String(snapshot.findingsCount), label: "Findings" },
-    { value: String(report.severityCounts.critical), label: "Critical" },
-    {
-      value: `${report.detectorsFired}/${report.detectorsPossible}`,
-      label: "Detectors fired",
-    },
-  ];
-  if (report.endpointsObserved > 0) {
-    cells.push({
-      value:
-        report.avgSuccessRatio != null
-          ? `${Math.round(report.avgSuccessRatio * 100)}%`
-          : "—",
-      label: "Webhook delivery",
-    });
-  }
-  cells.push({ value: report.csvProvided ? "Yes" : "No", label: "CSV joined" });
-
-  return (
-    <ul className="dc-rpt__kpis">
-      {cells.map((c, i) => (
-        <li key={i} className="dc-rpt__kpi">
-          <span className="dc-rpt__kpi-val">{c.value}</span>
-          <span className="dc-rpt__kpi-label">{c.label}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-// ── Detector bars (full-width, count-proportional) ──────────────────────────
-
-function DetectorBars({
-  detectors,
-}: {
-  detectors: ReportBlock["perDetector"];
-}): React.ReactNode {
-  const maxCount = Math.max(...detectors.map((d) => d.count), 1);
-  const draw = useDrawIn();
-  return (
-    <ul className="dc-rpt__bars">
-      {detectors.map((d) => {
-        const pct = Math.round((d.count / maxCount) * 100);
-        const hasDollars = d.cents > 0;
-        return (
-          <li key={d.category} className="dc-rpt__bar">
-            <div className="dc-rpt__bar-head">
-              <span className="dc-rpt__bar-name">{d.name}</span>
-              <span className="dc-rpt__bar-meta">
-                <span className="dc-rpt__bar-count">{d.count}×</span>
-                <span className="dc-rpt__bar-amount">
-                  {hasDollars ? formatDollars(d.cents) : "—"}
-                </span>
-              </span>
-            </div>
-            <span className="dc-rpt__bar-track">
-              <span
-                className="dc-rpt__bar-fill"
-                style={{
-                  width: draw ? `${pct}%` : "0%",
-                  background: hasDollars
-                    ? "var(--dc-critical)"
-                    : "var(--dc-accent)",
-                }}
-              />
-            </span>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -845,16 +746,6 @@ function useTicker(active: boolean): string[] {
 
 // ── small hooks ─────────────────────────────────────────────────────────────
 
-/** Flip false→true after mount so CSS/SVG transitions animate in once. */
-function useDrawIn(): boolean {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    const id = requestAnimationFrame(() => setOn(true));
-    return () => cancelAnimationFrame(id);
-  }, []);
-  return on;
-}
-
 /** Animate 0 → target (eased) when target changes. Respects reduced motion. */
 function useCountUp(target: number, durationMs = 900): number {
   const [val, setVal] = useState(0);
@@ -890,4 +781,11 @@ function formatRelative(iso: string): string {
   if (mins < 60) return `${mins} min${mins === 1 ? "" : "s"} ago`;
   const hrs = Math.round(mins / 60);
   return `${hrs} hour${hrs === 1 ? "" : "s"} ago`;
+}
+
+/** Statement date — ISO calendar date (UTC), e.g. "2026-06-15". */
+function formatStatementDate(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toISOString().slice(0, 10);
 }

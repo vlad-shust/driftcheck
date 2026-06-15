@@ -625,16 +625,23 @@ html[data-theme] body { background: var(--dc-bg); }
   font-size: 14px;
   font-weight: 600;
   border: 1px solid var(--dc-accent);
-  border-radius: 2px;
+  border-radius: 100px;
   cursor: pointer;
   letter-spacing: -0.005em;
-  transition: opacity 150ms ease-out, background 150ms ease-out;
+  transition: background 150ms ease-out, border-color 150ms ease-out,
+    color 150ms ease-out, box-shadow 200ms ease-out, transform 200ms ease-out,
+    opacity 150ms ease-out;
   text-decoration: none;
 }
 .dc-page .dc-btn:hover, .dc-page .dc-btn:focus-visible {
   background: color-mix(in srgb, var(--dc-accent) 88%, #000);
+  border-color: color-mix(in srgb, var(--dc-accent) 88%, #000);
   opacity: 1;
   outline: none;
+}
+/* Tactile press — color-only, stays within the Motion rules (no transform). */
+.dc-page .dc-btn:not(.dc-btn--ghost):active {
+  background: color-mix(in srgb, var(--dc-accent) 80%, #000);
 }
 .dc-page .dc-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .dc-page .dc-btn--ghost {
@@ -642,11 +649,16 @@ html[data-theme] body { background: var(--dc-bg); }
   color: var(--dc-text);
   border-color: var(--dc-hairline);
 }
+/* Secondary reads as a deliberate pair with the primary: a faint indigo wash
+   on hover instead of staying flat-transparent. */
 .dc-page .dc-btn--ghost:hover, .dc-page .dc-btn--ghost:focus-visible {
-  background: transparent;
+  background: color-mix(in srgb, var(--dc-accent) 6%, transparent);
   border-color: var(--dc-accent);
   color: var(--dc-accent);
   opacity: 1;
+}
+.dc-page .dc-btn--ghost:active {
+  background: color-mix(in srgb, var(--dc-accent) 11%, transparent);
 }
 .dc-btn--block { width: 100%; justify-content: center; padding: 16px 20px; }
 /* Intake submit button: validate → ready → beam loader. Scoped to
@@ -697,13 +709,32 @@ html[data-theme] body { background: var(--dc-bg); }
 /* Hero CTA — the single dominant indigo object above the fold. Larger tap
    target + type so nothing else competes for the first click. */
 .dc-page .dc-btn--hero {
-  padding: 20px 40px;
-  font-size: 17px;
+  padding: 18px 38px;
+  font-size: 16.5px;
   letter-spacing: -0.01em;
+  box-shadow: 0 2px 4px rgba(24, 20, 14, 0.05),
+    0 16px 32px -12px color-mix(in srgb, var(--dc-accent) 52%, transparent);
 }
-/* A slightly smaller, lighter arrow reads "considered" — the label carries the
-   weight. Color-only hover (no transform) stays within the Motion rules. */
-.dc-page .dc-btn--hero .dc-btn__arrow { font-size: 17px; font-weight: 400; opacity: 0.85; }
+.dc-page .dc-btn--hero:hover, .dc-page .dc-btn--hero:focus-visible {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(24, 20, 14, 0.07),
+    0 22px 44px -12px color-mix(in srgb, var(--dc-accent) 62%, transparent);
+}
+.dc-page .dc-btn--hero:active { transform: translateY(0); }
+/* Ghost hero floats on a softer, warm shadow rather than the indigo cast. */
+.dc-page .dc-btn--ghost.dc-btn--hero {
+  box-shadow: 0 2px 4px rgba(24, 20, 14, 0.04),
+    0 14px 30px -14px rgba(24, 20, 14, 0.26);
+}
+.dc-page .dc-btn--ghost.dc-btn--hero:hover,
+.dc-page .dc-btn--ghost.dc-btn--hero:focus-visible {
+  box-shadow: 0 4px 8px rgba(24, 20, 14, 0.05),
+    0 18px 40px -14px rgba(24, 20, 14, 0.3);
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-page .dc-btn--hero:hover,
+  .dc-page .dc-btn--hero:focus-visible { transform: none; }
+}
 
 /* Notice banner — warm paper card with a hairline, firebrick variant for
    alerts. Used by the audit-results re-run notices and the /upgrade page. */
@@ -1042,10 +1073,11 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-runlist__head,
 .dc-runlist__row {
   display: grid;
-  grid-template-columns: 8.5em 1fr auto 7.5em;
+  grid-template-columns: 8.5em 1fr auto auto;
   align-items: baseline;
   gap: 24px;
 }
+.dc-runlist__actions { display: flex; gap: 14px; justify-content: flex-end; }
 .dc-runlist__head {
   padding: 0 0 10px;
   border-bottom: 1px solid var(--dc-hairline);
@@ -1085,7 +1117,7 @@ html[data-theme] body { background: var(--dc-bg); }
   .dc-runlist__date { order: 1; }
   .dc-runlist__risk { order: 2; }
   .dc-runlist__count { order: 3; }
-  .dc-runlist__link { order: 4; }
+  .dc-runlist__actions { order: 4; }
 }
 /* Finding row: type + masked id stacked on the left, dollar impact + severity
    pill anchored right. $0 rows simply omit the amount (no dangling dash). */
@@ -2598,6 +2630,12 @@ html[data-theme] body { background: var(--dc-bg); }
   margin-top: 10px;
   font-size: 13px;
 }
+.dc-acct-statement__scan-links {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  align-items: baseline;
+}
 
 /* Status dots — small severity/state markers. Armed dot pulses (2s) to read
    as "live", reduced-motion-gated per DESIGN.md. */
@@ -2983,6 +3021,210 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-rpt__inline-link {
   color: var(--dc-accent);
   border-bottom: 1px solid var(--dc-accent);
+}
+
+/* ─────────────────────────────────────────────────────────────────────
+   Statement of revenue at risk (V4) — the completed report reads as an
+   itemized financial statement: a line item per detector builds to a
+   double-ruled TOTAL AT RISK. Replaces the old donut + KPI + count-bars.
+   Tokenized so it re-themes in dark. Per-object detail lives in the PDF.
+───────────────────────────────────────────────────────────────────── */
+.dc-rpt__stmt-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 28px;
+  border-top: 1px solid var(--dc-hairline);
+  padding-top: 28px;
+}
+.dc-rpt__stmt-kicker {
+  font-family: var(--dc-mono);
+  font-size: 10px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  margin: 0 0 9px;
+}
+.dc-rpt__stmt-title {
+  font-family: var(--dc-serif);
+  font-weight: 400;
+  font-size: clamp(23px, 2.8vw, 32px);
+  line-height: 1.08;
+  letter-spacing: -0.018em;
+  font-variation-settings: "opsz" 32;
+  color: var(--dc-text);
+  margin: 0;
+}
+.dc-rpt__stmt-meta {
+  display: flex;
+  gap: 30px;
+  margin: 4px 0 0;
+  text-align: right;
+  flex: none;
+}
+.dc-rpt__stmt-meta dt {
+  font-family: var(--dc-mono);
+  font-size: 9px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+}
+.dc-rpt__stmt-meta dd {
+  margin: 7px 0 0;
+  font-family: var(--dc-mono);
+  font-size: 14px;
+  color: var(--dc-text);
+  font-variant-numeric: tabular-nums;
+}
+
+/* itemized plate */
+.dc-rpt__stmt-plate { margin-top: 26px; }
+.dc-rpt__stmt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.dc-rpt__stmt-table thead th {
+  font-family: var(--dc-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  font-weight: 500;
+  text-align: left;
+  padding: 0 0 11px;
+  border-bottom: 1px solid var(--dc-text);
+}
+.dc-rpt__stmt-table th.num { text-align: right; }
+.dc-rpt__stmt-table tbody td {
+  padding: 13px 0;
+  border-bottom: 1px solid var(--dc-hairline);
+  font-size: 14px;
+  color: var(--dc-text);
+  vertical-align: baseline;
+}
+.dc-rpt__stmt-table tbody tr:last-child td { border-bottom: 1px solid var(--dc-text); }
+.dc-rpt__stmt-table td.num { text-align: right; white-space: nowrap; }
+.dc-rpt__stmt-table .lk { line-height: 1.3; }
+.dc-rpt__stmt-table .code {
+  font-family: var(--dc-mono);
+  font-size: 10.5px;
+  color: var(--dc-accent);
+  border: 1px solid var(--dc-hairline);
+  border-radius: 2px;
+  padding: 1px 5px;
+  margin-right: 11px;
+  letter-spacing: 0.04em;
+}
+.dc-rpt__stmt-table .qty {
+  font-family: var(--dc-mono);
+  font-size: 13px;
+  color: var(--dc-muted);
+  width: 96px;
+}
+.dc-rpt__stmt-table .amt {
+  font-family: var(--dc-mono);
+  font-size: 14px;
+  font-weight: 500;
+  width: 124px;
+}
+.dc-rpt__stmt-table .amt.loss { color: var(--dc-critical); }
+.dc-rpt__stmt-table .amt.info { color: var(--dc-accent); font-weight: 400; }
+.dc-rpt__stmt-table tr.is-info td { color: var(--dc-muted); }
+.dc-rpt__stmt-table tr.is-info .code { color: var(--dc-accent); }
+
+/* footer split — severity breakdown (left) + totals (right) */
+.dc-rpt__stmt-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 40px;
+  margin-top: 28px;
+  flex-wrap: wrap;
+}
+.dc-rpt__stmt-foot-l { flex: 1; min-width: 240px; }
+.dc-rpt__stmt-sevlabel {
+  font-family: var(--dc-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  margin: 0 0 13px;
+}
+.dc-rpt__stmt-sev {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: flex;
+  gap: 24px;
+}
+.dc-rpt__stmt-sev li { display: flex; flex-direction: column; }
+.dc-rpt__stmt-sev .n {
+  font-family: var(--dc-mono);
+  font-size: 21px;
+  font-weight: 500;
+  line-height: 1;
+  color: var(--dc-text);
+}
+.dc-rpt__stmt-sev .k {
+  font-family: var(--dc-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  margin-top: 7px;
+}
+.dc-rpt__stmt-sev .k--critical { color: var(--dc-critical); }
+.dc-rpt__stmt-sev .k--high { color: var(--dc-accent); }
+.dc-rpt__stmt-note {
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--dc-muted);
+  margin: 0;
+  max-width: 44ch;
+}
+.dc-rpt__stmt-foot-r { width: 290px; flex: none; }
+.dc-rpt__stmt-dbl {
+  border-top: 1px solid var(--dc-text);
+  border-bottom: 1px solid var(--dc-text);
+  height: 3px;
+}
+.dc-rpt__stmt-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 14px 0;
+}
+.dc-rpt__stmt-total > span:first-child {
+  font-family: var(--dc-serif);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--dc-text);
+  white-space: nowrap;
+}
+.dc-rpt__stmt-total .v {
+  font-family: var(--dc-mono);
+  font-size: clamp(26px, 4.4vw, 34px);
+  font-weight: 600;
+  color: var(--dc-critical);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+.dc-rpt__stmt-permo {
+  font-family: var(--dc-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dc-muted);
+  text-align: right;
+  margin: 8px 0 0;
+}
+@media (max-width: 640px) {
+  .dc-rpt__stmt-head { flex-direction: column; gap: 18px; }
+  .dc-rpt__stmt-meta { text-align: left; gap: 26px; }
+  .dc-rpt__stmt-foot-r { width: 100%; }
 }
 
 /* Hero — leakage number + severity donut, side by side. */
@@ -3898,7 +4140,7 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-how__h2 {
   font-family: var(--dc-serif);
   /* Canonical section-headline ramp (DESIGN.md opsz 48); shared with
-     .dc-pricing__h2 and .dc-exhibit__h2 so every section title is one size. */
+     .dc-pricing__h2 so every section title is one size. */
   font-size: clamp(32px, 4.4vw, 48px);
   font-weight: 400;
   letter-spacing: -0.018em;
@@ -4762,184 +5004,220 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-sources a:focus-visible { color: var(--dc-text); }
 
 /* ============================================================ */
-/* Stripe mark + "Where it hides" exhibit.
+/* Stripe mark (hero eyebrow).
    The Stripe mark (.dc-stripe-mark / .dc-eyebrow--stripe) is Stripe's
    third-party logo, still used in the hero eyebrow: it keeps its native
    squircle + #533AFD (Stripe's 2024 rebrand mark; exempt from the
-   radius/palette rules — logged in DESIGN.md). The exhibit itself was reworked 2026-06-13 from a depicted
-   Stripe screenshot into a forensic reconciliation plate (.dc-plate, below)
-   that lives entirely in our editorial type system and re-themes in dark. */
+   radius/palette rules — logged in DESIGN.md). */
 
 .dc-eyebrow--stripe { gap: 10px; }
 /* The mark replaces the hairline tick — one opener, not two. */
 .dc-eyebrow--stripe::before { display: none; }
 .dc-stripe-mark { display: inline-block; flex: none; }
 
-.dc-exhibit {
-  padding: 96px 0;
-  border-bottom: 1px solid var(--dc-hairline);
+/* ============================================================================
+   Centered hero + screenshot wall — landing redesign (2026-06-15, direction A).
+   Replaces the split hero (.dc-hero / .dc-hero__grid / .dc-stmt estimator /
+   live ledger) with a centered hero over a Lago-style wall of real product
+   surfaces (completed report, findings tape, reconciliation plate, monitor
+   digest). Plates are live HTML so they re-theme via --dc-* (a baked screenshot
+   would not). Sanctioned, scoped deviations (marketing hero only, per the
+   "design judgment over DESIGN.md" note): soft warm float-shadows on the cards
+   + a faint corner wash. Everything else holds the editorial system. The old
+   dc-hero and dc-stmt rules above are now dead and can be pruned later.
+   ============================================================================ */
+.dc-hero2 { position: relative; text-align: center; padding: 60px 0 0; overflow: hidden; }
+.dc-hero2__wash {
+  position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background:
+    radial-gradient(900px 520px at 16% -10%, color-mix(in srgb, var(--dc-accent) 8%, transparent), transparent 60%),
+    radial-gradient(820px 480px at 90% -2%, color-mix(in srgb, var(--dc-critical) 6%, transparent), transparent 58%),
+    radial-gradient(1200px 760px at 50% 128%, color-mix(in srgb, var(--dc-accent) 6%, transparent), transparent 60%);
 }
-@media (max-width: 768px) { .dc-exhibit { padding: 64px 0; } }
-.dc-exhibit__grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
-  gap: 64px;
-  align-items: center;
+.dc-hero2__copy { position: relative; z-index: 2; }
+
+/* centered eyebrow pill (replaces the masthead's left-aligned eyebrow) */
+.dc-hero2__eyebrow {
+  display: inline-flex; align-items: center; gap: 9px;
+  font-family: var(--dc-mono); font-size: 11px; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--dc-muted);
+  border: 1px solid var(--dc-hairline);
+  background: color-mix(in srgb, var(--dc-surface) 70%, transparent);
+  border-radius: 2px; padding: 6px 12px 6px 8px; margin: 0 0 30px;
 }
-@media (max-width: 980px) {
-  .dc-exhibit__grid { grid-template-columns: 1fr; gap: 40px; }
-}
-.dc-exhibit__eyebrow {
-  font-family: var(--dc-mono);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  /* Ink, not indigo — indigo is reserved for actions (2026-06-03). */
-  color: var(--dc-text);
-  margin: 0 0 16px;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.dc-exhibit__eyebrow::before {
-  content: ""; width: 28px; height: 1px; background: currentColor;
-}
-.dc-exhibit__h2 {
-  font-family: var(--dc-serif);
-  /* Canonical section-headline ramp (DESIGN.md opsz 48); shared with
-     .dc-pricing__h2 and .dc-how__h2 so every section title is one size. */
-  font-size: clamp(32px, 4.4vw, 48px);
-  font-weight: 400;
-  letter-spacing: -0.018em;
-  line-height: 1.08;
-  font-variation-settings: "opsz" 48;
-  margin: 0;
-  max-width: 22ch;
+
+/* re-center + resize the reused display/lede atoms inside the centered hero */
+.dc-hero2 .dc-display {
+  margin: 0 auto; max-width: 17ch;
+  font-size: clamp(42px, 6.4vw, 82px); line-height: 1.02; letter-spacing: -0.022em;
   text-wrap: balance;
 }
-.dc-exhibit__body {
-  color: var(--dc-muted);
-  margin: 16px 0 0;
-  max-width: 42ch;
-  font-size: 17px;
-  line-height: 1.6;
-}
-.dc-exhibit__body b { color: var(--dc-text); font-weight: 600; }
+.dc-hero2 .dc-display__accent { text-indent: 0; margin-top: 0.04em; }
+.dc-hero2 .dc-lede { margin: 26px auto 0; max-width: 54ch; text-align: center; }
+.dc-hero2__cta { display: flex; gap: 16px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 36px; }
+.dc-hero2__trust { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 22px; }
 
-.dc-exhibit__fig { margin: 0; min-width: 0; }
-.dc-exhibit__cap {
-  font-family: var(--dc-mono);
-  font-size: 11px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--dc-muted);
-  margin-bottom: 12px;
+/* ---- the wall ---- */
+.dc-wall { position: relative; z-index: 1; margin-top: 14px; }
+.dc-wall__stage { position: relative; width: min(1600px, 96vw); margin: 0 auto; height: 720px; }
+.dc-wall__card {
+  position: absolute; background: var(--dc-surface);
+  border: 1px solid var(--dc-hairline); border-radius: 8px; overflow: hidden;
+  box-shadow: 0 1px 2px rgba(24,20,14,.05), 0 26px 54px -20px rgba(24,20,14,.24), 0 8px 18px -10px rgba(61,61,133,.05);
 }
-
-/* The reconciliation plate — OUR document, on var(--dc-surface), so it
-   re-themes in dark mode (the old hardcoded-light screenshot glared). One
-   real drift rendered as a two-source diff: Per Stripe vs Per your records,
-   with the single mismatched field redlined. No browser chrome, no Stripe
-   UI quote — purely the editorial type system. */
-.dc-plate {
-  background: var(--dc-surface);
-  border: 1px solid var(--dc-hairline);
-  border-radius: 2px;
+.dc-wall__card--soft { box-shadow: 0 1px 2px rgba(24,20,14,.04), 0 16px 34px -16px rgba(24,20,14,.17); }
+.dc-wall__card--report  { width: 580px; left: 50%; top: 30px;   transform: translateX(-50%); z-index: 40; }
+.dc-wall__card--ledger  { width: 372px; left: 2%;  top: 78px;   transform: rotate(-4deg); z-index: 30; }
+.dc-wall__card--exhibit { width: 408px; right: 3.5%; top: 60px; transform: rotate(3.5deg); z-index: 30; }
+.dc-wall__card--mail    { width: 344px; left: 5%;  top: 432px;  transform: rotate(-4.5deg); z-index: 22; }
+.dc-wall__fade {
+  position: absolute; left: -40px; right: -40px; bottom: 0; height: 150px; z-index: 50;
+  pointer-events: none; background: linear-gradient(to bottom, transparent 0%, var(--dc-bg) 78%);
 }
 
-/* Two ledgers facing across a center seam: the field label sits far left, the
-   Per-Stripe value is right-aligned up to a hairline divider, the Per-your-
-   records value is left-aligned from it — so where they disagree, the two
-   values sit eye-to-eye. One field matches (muted); one doesn't (firebrick). */
-.dc-diff {
-  width: 100%;
-  border-collapse: collapse;
-  font-family: var(--dc-mono);
-  font-size: 13.5px;
-}
-.dc-diff th {
-  padding: 10px 18px;
-  border-bottom: 1px solid var(--dc-hairline);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--dc-muted);
-  font-weight: 500;
-}
-.dc-diff td {
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--dc-hairline);
-}
-.dc-diff tbody tr:last-child td { border-bottom: 0; }
-.dc-diff__field {
-  width: 1%;
-  text-align: left;
-  white-space: nowrap;
-  font-size: 10px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--dc-muted);
-}
-/* the seam: a hairline on the right edge of the Stripe column */
-.dc-diff__s {
-  width: 42%;
-  text-align: right;
-  color: var(--dc-text);
-  border-right: 1px solid var(--dc-hairline);
-}
-.dc-diff__r {
-  width: 42%;
-  text-align: left;
-  color: var(--dc-text);
-}
-.dc-diff__muted { color: var(--dc-muted); }
-/* the one mismatch — firebrick on the Stripe side */
-.dc-diff__miss { color: var(--dc-critical); font-weight: 500; }
+/* shared card chrome */
+.dcw-head { display: flex; align-items: center; gap: 9px; padding: 13px 18px; border-bottom: 1px solid var(--dc-hairline); }
+.dcw-head__mark { width: 18px; height: 18px; border-radius: 4px; display: block; }
+.dcw-head__name { font-family: var(--dc-serif); font-size: 14px; font-weight: 500; font-variation-settings: "opsz" 24; letter-spacing: -0.01em; color: var(--dc-text); }
+.dcw-head__tag { margin-left: auto; font-family: var(--dc-mono); font-size: 9.5px; letter-spacing: .12em; text-transform: uppercase; color: var(--dc-muted); border: 1px solid var(--dc-hairline); border-radius: 2px; padding: 3px 7px; }
+.dcw-head__tag--ok { color: var(--dc-good); border-color: color-mix(in srgb, var(--dc-good) 45%, var(--dc-hairline)); }
 
-/* The auditor's redline — our annotation layer (paper bg + mono + firebrick),
-   one short line with a single firebrick left rule. Pure CSS, no JS. */
-.dc-redline {
-  display: block;
-  padding: 14px 18px 15px;
-  border-top: 1px solid var(--dc-hairline);
-  border-left: 2px solid var(--dc-critical);
+/* report card */
+.dcw-rbody { padding: 20px 22px 24px; }
+.dcw-lbl { font-family: var(--dc-mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: var(--dc-muted); margin: 0 0 9px; }
+.dcw-amtrow { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.dcw-amt { font-family: var(--dc-mono); font-size: 52px; font-weight: 500; letter-spacing: -0.03em; line-height: .9; color: var(--dc-critical); }
+.dcw-sub { font-size: 13px; line-height: 1.45; color: var(--dc-muted); margin: 11px 0 0; max-width: 34ch; }
+.dcw-sub b { color: var(--dc-text); font-weight: 600; }
+.dcw-donut { width: 104px; height: 104px; flex: none; }
+.dcw-donut-num { font-family: var(--dc-mono); fill: var(--dc-text); font-size: 22px; font-weight: 500; }
+.dcw-donut-cap { font-family: var(--dc-mono); fill: var(--dc-muted); font-size: 7.5px; letter-spacing: .14em; text-transform: uppercase; }
+.dcw-kpis { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--dc-hairline); margin: 20px 0 0; list-style: none; padding: 0; }
+.dcw-kpi { padding: 13px 14px; border-right: 1px solid var(--dc-hairline); }
+.dcw-kpi:last-child { border-right: 0; }
+.dcw-kpi-v { font-family: var(--dc-mono); font-size: 19px; font-weight: 500; letter-spacing: -0.02em; line-height: 1; color: var(--dc-text); }
+.dcw-kpi-l { font-family: var(--dc-mono); font-size: 8.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dc-muted); margin-top: 7px; }
+.dcw-bars { margin: 22px 0 0; }
+.dcw-bars-h { font-family: var(--dc-mono); font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--dc-text); padding-bottom: 9px; border-bottom: 1px solid var(--dc-hairline); margin: 0 0 14px; }
+.dcw-bar { margin-bottom: 13px; }
+.dcw-bar:last-child { margin-bottom: 0; }
+.dcw-bar-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 7px; }
+.dcw-bar-name { font-size: 13px; color: var(--dc-text); }
+.dcw-bar-name span { color: var(--dc-muted); }
+.dcw-bar-amt { font-family: var(--dc-mono); font-size: 12.5px; color: var(--dc-text); }
+.dcw-bar-amt--na { color: var(--dc-muted); }
+.dcw-bar-track { height: 7px; background: color-mix(in srgb, var(--dc-hairline) 55%, transparent); border-radius: 1px; overflow: hidden; }
+.dcw-bar-fill { height: 100%; background: var(--dc-critical); border-radius: 1px; }
+.dcw-bar-fill--accent { background: var(--dc-accent); }
+
+/* report card — mini "statement of revenue at risk" (mirrors /audits V4) */
+.dcw-stmt { margin: 15px 0 0; }
+.dcw-stmt-row {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: baseline;
+  gap: 11px; padding: 8px 0;
+  border-top: 1px solid color-mix(in oklab, var(--dc-hairline) 60%, transparent);
+}
+.dcw-stmt-row:first-child { border-top: 0; }
+.dcw-stmt-code {
+  font-family: var(--dc-mono); font-size: 9px; color: var(--dc-accent);
+  border: 1px solid var(--dc-hairline); border-radius: 2px; padding: 1px 4px;
+  letter-spacing: .04em;
+}
+.dcw-stmt-code--more { color: var(--dc-muted); }
+.dcw-stmt-name { font-size: 12.5px; color: var(--dc-text); }
+.dcw-stmt-amt { font-family: var(--dc-mono); font-size: 12.5px; font-weight: 500; color: var(--dc-critical); }
+.dcw-stmt-amt--na { color: var(--dc-muted); font-weight: 400; }
+.dcw-stmt-row--info .dcw-stmt-name { color: var(--dc-muted); }
+.dcw-stmt-dbl {
+  border-top: 1px solid var(--dc-text); border-bottom: 1px solid var(--dc-text);
+  height: 3px; margin-top: 8px;
+}
+.dcw-stmt-total { display: flex; justify-content: space-between; align-items: baseline; padding: 11px 0; }
+.dcw-stmt-total > span:first-child {
+  font-family: var(--dc-serif); font-size: 11.5px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .07em; color: var(--dc-text);
+}
+.dcw-stmt-total-v { font-family: var(--dc-mono); font-size: 25px; font-weight: 600; color: var(--dc-critical); letter-spacing: -.01em; }
+.dcw-stmt-foot { font-family: var(--dc-mono); font-size: 8.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--dc-muted); margin: 0; text-align: right; }
+
+/* left card — audit delivered by email, with a detailed PDF attached */
+.dcw-mail2 { padding: 4px 18px 16px; }
+.dcw-mail2-head {
+  display: flex; align-items: center; gap: 8px; padding: 9px 0 12px;
+  border-bottom: 1px solid color-mix(in oklab, var(--dc-hairline) 60%, transparent);
+}
+.dcw-mail2-mark { width: 18px; height: 18px; border-radius: 4px; display: block; flex: none; }
+.dcw-mail2-from { font-size: 11px; color: var(--dc-muted); }
+.dcw-mail2-from b { color: var(--dc-text); font-weight: 500; font-family: var(--dc-serif); font-size: 13px; margin-right: 6px; }
+.dcw-mail2-h { font-family: var(--dc-serif); font-size: 19px; font-weight: 500; color: var(--dc-text); margin: 14px 0 12px; letter-spacing: -.01em; }
+.dcw-mail2-lbl { font-family: var(--dc-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase; color: var(--dc-muted); margin: 0 0 7px; }
+.dcw-mail2-amt { font-family: var(--dc-mono); font-size: 30px; font-weight: 500; letter-spacing: -.02em; color: var(--dc-critical); margin: 0 0 16px; }
+.dcw-attach {
+  display: flex; align-items: center; gap: 12px;
+  border: 1px solid var(--dc-hairline); border-radius: 6px; padding: 10px;
   background: var(--dc-bg);
 }
-/* The stamp sits on its own line (no hanging indent) so the verdict below
-   reads as one clean block. */
-.dc-redline__pen {
-  display: block;
-  margin-bottom: 7px;
-  font-family: var(--dc-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--dc-critical);
+.dcw-attach-thumb {
+  flex: none; width: 46px; height: 58px;
+  border: 1px solid var(--dc-hairline); border-radius: 3px; background: var(--dc-surface);
+  display: flex; flex-direction: column; justify-content: center; gap: 5px; padding: 7px;
 }
-.dc-redline__txt {
-  display: block;
-  font-family: var(--dc-mono);
-  font-size: 12.5px;
-  line-height: 1.55;
-  color: var(--dc-text);
+.dcw-attach-thumb-t { font-family: var(--dc-serif); font-size: 6.5px; font-weight: 600; line-height: 1.15; color: var(--dc-text); }
+.dcw-attach-thumb-v { font-family: var(--dc-mono); font-size: 9px; font-weight: 600; color: var(--dc-critical); }
+.dcw-attach-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.dcw-attach-name { font-family: var(--dc-mono); font-size: 12px; color: var(--dc-text); }
+.dcw-attach-sub { font-size: 11px; color: var(--dc-muted); }
+
+/* findings tape */
+.dcw-lbody { padding: 4px 18px 14px; }
+.dcw-lsub { font-family: var(--dc-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--dc-muted); padding: 10px 18px 0; }
+.dcw-live { margin-left: auto; font-family: var(--dc-mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dc-muted); display: inline-flex; align-items: center; gap: 7px; }
+.dcw-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--dc-critical); animation: dc-pulse 2s ease-in-out infinite; }
+.dcw-lrow { padding: 11px 0 10px; border-bottom: 1px solid color-mix(in oklab, var(--dc-hairline) 55%, transparent); }
+.dcw-lrow:last-child { border-bottom: 0; }
+.dcw-l1 { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; }
+.dcw-ltype { font-size: 13px; color: var(--dc-text); letter-spacing: -0.005em; }
+.dcw-lamt { font-family: var(--dc-mono); font-size: 13px; font-weight: 500; color: var(--dc-critical); justify-self: end; }
+.dcw-l2 { margin-top: 4px; }
+.dcw-lids { font-family: var(--dc-mono); font-size: 10px; letter-spacing: .04em; color: var(--dc-muted); }
+
+/* reconciliation exhibit plate */
+.dcw-cap { font-family: var(--dc-mono); font-size: 9.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--dc-muted); padding: 14px 18px 0; }
+.dcw-diff { width: 100%; border-collapse: collapse; font-family: var(--dc-mono); font-size: 13px; margin-top: 11px; }
+.dcw-diff th { padding: 9px 18px; border-bottom: 1px solid var(--dc-hairline); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; font-weight: 500; color: var(--dc-muted); }
+.dcw-diff th.s, .dcw-diff td.s { text-align: right; border-right: 1px solid var(--dc-hairline); }
+.dcw-diff th.r, .dcw-diff td.r { text-align: left; }
+.dcw-diff td { padding: 13px 18px; border-bottom: 1px solid var(--dc-hairline); color: var(--dc-text); }
+.dcw-diff td.f { font-size: 9.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--dc-muted); width: 1%; white-space: nowrap; }
+.dcw-diff .muted { color: var(--dc-muted); }
+.dcw-diff .miss { color: var(--dc-critical); font-weight: 500; }
+.dcw-redline { padding: 13px 18px 15px; border-top: 1px solid var(--dc-hairline); border-left: 2px solid var(--dc-critical); background: var(--dc-bg); }
+.dcw-pen { display: block; font-family: var(--dc-mono); font-size: 9px; letter-spacing: .16em; text-transform: uppercase; color: var(--dc-critical); margin-bottom: 6px; }
+.dcw-rtext { display: block; font-family: var(--dc-mono); font-size: 12px; line-height: 1.5; color: var(--dc-text); }
+.dcw-rtext b { color: var(--dc-critical); font-weight: 500; }
+
+/* monitor digest mini */
+.dcw-mbody { padding: 15px 18px 17px; }
+.dcw-meta { font-family: var(--dc-mono); font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--dc-muted); }
+.dcw-mh { font-family: var(--dc-serif); font-size: 17px; font-weight: 500; line-height: 1.25; color: var(--dc-critical); margin: 9px 0 13px; }
+.dcw-mrow { display: flex; align-items: baseline; gap: 10px; padding: 7px 0; border-top: 1px solid color-mix(in oklab, var(--dc-hairline) 55%, transparent); }
+.dcw-sev { font-family: var(--dc-mono); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; color: var(--dc-critical); width: 56px; flex: none; }
+.dcw-sev--m { color: var(--dc-muted); }
+.dcw-cat { font-size: 12.5px; color: var(--dc-text); }
+.dcw-mcta { display: inline-block; margin-top: 14px; border: 1px solid var(--dc-accent); color: var(--dc-accent); border-radius: 2px; padding: 7px 13px; font-size: 12px; font-weight: 500; }
+
+@media (prefers-reduced-motion: reduce) { .dcw-live::before { animation: none; } }
+
+/* below the wall breakpoint: show only the report card, centered + un-tilted */
+@media (max-width: 1080px) {
+  .dc-wall__stage { height: auto; display: flex; justify-content: center; width: 100%; padding: 0 24px; }
+  .dc-wall__card--ledger, .dc-wall__card--exhibit, .dc-wall__card--mail { display: none; }
+  .dc-wall__card--report { position: relative; left: auto; top: auto; transform: none; margin: 32px auto 0; width: min(580px, 100%); }
+  .dc-wall__fade { display: none; }
+  .dc-wall { padding-bottom: 48px; }
 }
-.dc-redline__txt b { color: var(--dc-critical); font-weight: 500; }
-/* Quiet caption under the finding — names this detector and signals there are
-   nine others. Muted mono so it reads as a footnote, not a second verdict. */
-.dc-redline__tag {
-  display: block;
-  margin-top: 9px;
-  font-family: var(--dc-mono);
-  font-size: 11px;
-  letter-spacing: 0.03em;
-  line-height: 1.5;
-  color: var(--dc-muted);
-}
-.dc-redline__tag b { color: var(--dc-text); font-weight: 500; }
-/* Phone: tighten the plate's horizontal padding so the facing values keep
-   room either side of the seam. */
-@media (max-width: 520px) {
-  .dc-diff th,
-  .dc-diff td,
-  .dc-redline { padding-left: 12px; padding-right: 12px; }
+@media (max-width: 600px) {
+  .dc-hero2 .dc-display { font-size: clamp(34px, 9vw, 52px); }
+  .dcw-amt { font-size: 44px; }
+  .dc-wall__card--report { border-radius: 6px; }
 }

@@ -3,16 +3,14 @@
 // Brand: Driftcheck (driftcheck.io). Memorable thing: silent revenue leak,
 // quiet evidence, Stripe-adjacent calm. The page IS the proof.
 //
-// Server Component: chrome + copy + grid render on the server. Client islands:
-// <ThemeToggle/>, <LedgerPanel/> (4s tick), and <AuditModal/> — the intake form
-// (POST to /api/audit) now lives in a dialog opened from the pricing cards
-// (<AuditTrigger/>), not an inline section.
+// Server Component: chrome + copy + the centered hero + screenshot wall render
+// on the server. Client islands: <ThemeToggle/> and <AuditModal/> (the intake
+// form, POST to /api/audit) opened from the pricing cards (<AuditTrigger/>).
+// The hero's wall plates are static server-rendered HTML.
 
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AuditModal, AuditTrigger } from "./audit-modal";
-import { LedgerPanel } from "@/components/dc/ledger-panel";
-import { LeakEstimator } from "@/components/dc/leak-estimator";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { DetectorCards } from "@/components/dc/detector-cards";
 import { FaqAccordion } from "@/components/dc/faq-accordion";
@@ -22,7 +20,6 @@ import {
   BRAND_DOMAIN,
   BRAND_DESCRIPTION,
   DETECTOR_COUNT,
-  DETECTOR_COUNT_WORD,
   CANONICAL_URL,
   AUDIT_PRICE_USD,
   AUDIT_CSV_PRICE_USD,
@@ -341,53 +338,204 @@ export default async function Home({
       </header>
 
       <main>
-        {/* Hero */}
-        <section className="dc-hero" aria-labelledby="hero-headline">
-          <div className="dc-container">
-            {/* Shared masthead — frames both hero columns as one audit
-                document (eyebrow left, live status right) so the headline +
-                estimator and the ledger read as two exhibits of one
-                deliverable, not two unrelated widgets. */}
-            <div className="dc-hero__masthead">
-              <p className="dc-eyebrow dc-eyebrow--stripe">
-                <StripeMark size={18} />
-                Deep Stripe audit
-              </p>
-              <span className="dc-hero__live" aria-hidden="true">
-                Live
-              </span>
+        {/* Hero. Centered headline over a Lago-style "wall" of real product
+            surfaces (landing redesign 2026-06-15, direction A). Retires the
+            split hero (headline + leak-estimator + live ledger panel); the wall
+            now carries the proof. The plates are live HTML, so they re-theme via
+            --dc-* tokens (a baked screenshot would not). Sanctioned, scoped
+            deviations (marketing hero only): soft warm float-shadows + a faint
+            corner wash; everything else holds the editorial system. */}
+        <section className="dc-hero2" aria-labelledby="hero-headline">
+          <div className="dc-hero2__wash" aria-hidden="true" />
+          <div className="dc-container dc-hero2__copy">
+            <p className="dc-hero2__eyebrow">
+              <StripeMark size={15} />
+              Deep Stripe audit
+            </p>
+            <h1 id="hero-headline" className="dc-display">
+              {"Your Stripe is losing money"}
+              <span className="dc-display__accent">you just can’t see.</span>
+            </h1>
+            <p className="dc-lede">
+              Failed payments, expired cards, plan drift, dead webhooks, stale
+              coupons. Each one is revenue you earned but never collected, and
+              none of it ever shows up in your MRR.{" "}
+              <strong>We surface it all.</strong>
+            </p>
+            <div className="dc-hero2__cta">
+              <a href="#pricing" className="dc-btn dc-btn--hero">
+                Find my real number
+              </a>
+              <Link href="/demo" className="dc-btn dc-btn--ghost dc-btn--hero">
+                See a sample report
+              </Link>
             </div>
-            <div className="dc-hero__grid">
-              <div>
-                <h1 id="hero-headline" className="dc-display">
-                  {/* ONE sentence (Marc Lou feedback, 2026-06-10): the upright
-                      states the loss, the italic signature completes it. nbsp
-                      binds "losing money" so "money" can't orphan; rag settles
-                      to "Your Stripe is / losing money" at every width. */}
-                  {"Your Stripe is losing money"}
-                  <span className="dc-display__accent">you just can’t see.</span>
-                </h1>
-                <p className="dc-lede">
-                  Failed payments, expired cards, plan drift, dead webhooks,
-                  stale coupons. Each one is revenue you earned but never
-                  collected. None of it shows up in your MRR.{" "}
-                  <strong>We surface it all.</strong>
-                </p>
-                <LeakEstimator />
-                <div className="dc-cta-row">
-                  <a href="#pricing" className="dc-btn dc-btn--hero">
-                    Find my real number
-                  </a>
-                </div>
-                <p className="dc-cta-meta dc-cta-meta--hero">
-                  Read-only Stripe key
-                  <span className="dc-cta-meta__sep" aria-hidden />
-                  ~90 seconds
-                </p>
-              </div>
+            <p className="dc-cta-meta dc-hero2__trust">
+              Read-only Stripe key
+              <span className="dc-cta-meta__sep" aria-hidden />
+              ~90 seconds
+              <span className="dc-cta-meta__sep" aria-hidden />
+              test-mode is free to try
+            </p>
+          </div>
 
-              <LedgerPanel />
+          {/* The wall: what a completed audit actually looks like. */}
+          <div className="dc-wall" aria-label="What a completed audit looks like">
+            <div className="dc-wall__stage">
+              {/* live findings tape (network scope, labeled so its running
+                  total can't be misread as the report's $9,313 total) */}
+              <section
+                className="dc-wall__card dc-wall__card--ledger"
+                aria-label="Get email with detailed PDF audit"
+              >
+                <p className="dcw-cap">Get email with detailed PDF audit</p>
+                <div className="dcw-mail2">
+                  <div className="dcw-mail2-head">
+                    <img className="dcw-mail2-mark" src="/brandmark-book.png" alt="" />
+                    <span className="dcw-mail2-from">
+                      <b>Driftcheck</b> audits@driftcheck.io
+                    </span>
+                  </div>
+                  <h3 className="dcw-mail2-h">Your audit is ready.</h3>
+                  <p className="dcw-mail2-lbl">
+                    Estimated leakage · 90 days + active subs
+                  </p>
+                  <p className="dcw-mail2-amt">$9,313.00</p>
+                  <div className="dcw-attach">
+                    <span className="dcw-attach-thumb" aria-hidden="true">
+                      <span className="dcw-attach-thumb-t">Stripe Leak Audit</span>
+                      <span className="dcw-attach-thumb-v">$9,313</span>
+                    </span>
+                    <span className="dcw-attach-meta">
+                      <span className="dcw-attach-name">driftcheck-audit.pdf</span>
+                      <span className="dcw-attach-sub">
+                        Detailed findings · per customer
+                      </span>
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              {/* reconciliation exhibit, one drift redlined */}
+              <section
+                className="dc-wall__card dc-wall__card--exhibit"
+                aria-label="Reconciliation exhibit: Stripe vs your records"
+              >
+                <p className="dcw-cap">Example · Stripe vs your records</p>
+                <table className="dcw-diff">
+                  <thead>
+                    <tr>
+                      <th className="f" aria-hidden="true" />
+                      <th className="s">Per Stripe</th>
+                      <th className="r">Per your records</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="f">Plan</td>
+                      <td className="s muted">Pro · $99.00</td>
+                      <td className="r muted">Pro · $99.00</td>
+                    </tr>
+                    <tr>
+                      <td className="f">Status</td>
+                      <td className="s miss">past_due</td>
+                      <td className="r">active</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div className="dcw-redline">
+                  <span className="dcw-pen">Driftcheck</span>
+                  <span className="dcw-rtext">
+                    Card failed Mar 3, Stripe stopped collecting; your app still
+                    serves Pro. <b>$297.00</b> uncollected.
+                  </span>
+                </div>
+              </section>
+
+              {/* nightly monitor digest */}
+              <section
+                className="dc-wall__card dc-wall__card--mail dc-wall__card--soft"
+                aria-label="Nightly monitor digest email"
+              >
+                <div className="dcw-head">
+                  <img className="dcw-head__mark" src="/brandmark-book.png" alt="" />
+                  <span className="dcw-head__name">Driftcheck</span>
+                  <span className="dcw-head__tag">Nightly</span>
+                </div>
+                <div className="dcw-mbody">
+                  <p className="dcw-meta">Monitor · Wed, Jun 15</p>
+                  <h3 className="dcw-mh">
+                    2 new drifts since your last scan (1 critical).
+                  </h3>
+                  <div className="dcw-mrow">
+                    <span className="dcw-sev">Critical</span>
+                    <span className="dcw-cat">Ghost customer</span>
+                  </div>
+                  <div className="dcw-mrow">
+                    <span className="dcw-sev dcw-sev--m">High</span>
+                    <span className="dcw-cat">Past-due invoice still counted as MRR</span>
+                  </div>
+                  <a className="dcw-mcta" href="#">Open dashboard</a>
+                </div>
+              </section>
+
+              {/* the hero artifact: a completed report */}
+              <section
+                className="dc-wall__card dc-wall__card--report"
+                aria-label="Completed audit report"
+              >
+                <div className="dcw-head">
+                  <img className="dcw-head__mark" src="/brandmark-book.png" alt="" />
+                  <span className="dcw-head__name">Audit report</span>
+                  <span className="dcw-head__tag dcw-head__tag--ok">Complete</span>
+                </div>
+                <div className="dcw-rbody">
+                  <p className="dcw-lbl">Statement of revenue at risk</p>
+                  <div className="dcw-stmt">
+                    <div className="dcw-stmt-row">
+                      <span className="dcw-stmt-code">D5</span>
+                      <span className="dcw-stmt-name">Customer-existence drift</span>
+                      <span className="dcw-stmt-amt">$3,420.00</span>
+                    </div>
+                    <div className="dcw-stmt-row">
+                      <span className="dcw-stmt-code">D3</span>
+                      <span className="dcw-stmt-name">Subscription state mismatch</span>
+                      <span className="dcw-stmt-amt">$2,180.00</span>
+                    </div>
+                    <div className="dcw-stmt-row">
+                      <span className="dcw-stmt-code">D6</span>
+                      <span className="dcw-stmt-name">Failed-payment / dunning</span>
+                      <span className="dcw-stmt-amt">$1,540.00</span>
+                    </div>
+                    <div className="dcw-stmt-row">
+                      <span className="dcw-stmt-code">D1</span>
+                      <span className="dcw-stmt-name">Webhook silent failure</span>
+                      <span className="dcw-stmt-amt">$1,130.00</span>
+                    </div>
+                    <div className="dcw-stmt-row">
+                      <span className="dcw-stmt-code dcw-stmt-code--more">+3</span>
+                      <span className="dcw-stmt-name">Plan, trial &amp; coupon drift</span>
+                      <span className="dcw-stmt-amt">$1,043.00</span>
+                    </div>
+                    <div className="dcw-stmt-row dcw-stmt-row--info">
+                      <span className="dcw-stmt-code">D2</span>
+                      <span className="dcw-stmt-name">Webhook delivery failure</span>
+                      <span className="dcw-stmt-amt dcw-stmt-amt--na">—</span>
+                    </div>
+                  </div>
+                  <div className="dcw-stmt-dbl" />
+                  <div className="dcw-stmt-total">
+                    <span>Total at risk</span>
+                    <span className="dcw-stmt-total-v">$9,313.00</span>
+                  </div>
+                  <div className="dcw-stmt-dbl" />
+                  <p className="dcw-stmt-foot">
+                    12 of 14 findings priced · 90-day window · directional
+                  </p>
+                </div>
+              </section>
             </div>
+            <div className="dc-wall__fade" aria-hidden="true" />
           </div>
         </section>
 
@@ -419,86 +567,6 @@ export default async function Home({
                 ) : null}
               </div>
             ))}
-          </div>
-        </section>
-
-        {/* "Where it hides" exhibit — one real drift (D6 failed payment)
-            rendered as a forensic reconciliation: Stripe's record vs the app's,
-            shown as two ledgers facing across a center seam, with the mismatched
-            field redlined. The plate is OUR surface, so it re-themes in dark
-            mode (the old hardcoded-white screenshot depiction glared). */}
-        <section className="dc-exhibit" aria-labelledby="exhibit-h2">
-          <div className="dc-container">
-            <div className="dc-exhibit__grid">
-              <div className="dc-exhibit__copy">
-                <p className="dc-exhibit__eyebrow">Where it hides</p>
-                <h2 id="exhibit-h2" className="dc-exhibit__h2">
-                  The gap Stripe can’t show you.
-                </h2>
-                <p className="dc-exhibit__body">
-                  A card fails. Stripe quietly stops collecting — but the
-                  webhook never reaches your app, so it keeps serving your{" "}
-                  <b>Pro</b> plan. You give the product away, and the dashboard
-                  looks fine.
-                </p>
-              </div>
-
-              <figure className="dc-exhibit__fig">
-                <figcaption className="dc-exhibit__cap">
-                  Example · Stripe vs your records
-                </figcaption>
-                {/* role="img" prunes the subtree for assistive tech — the
-                    aria-label IS the exhibit's accessible content. */}
-                <div
-                  className="dc-plate"
-                  role="img"
-                  aria-label={`Reconciliation exhibit for one customer. The plan matches between both ledgers: Pro at $99.00 a month. The status does not. Per Stripe: past due — the card failed and Stripe stopped collecting. Per your records: active — the app still serves Pro. Driftcheck redline: card failed March 3; $297.00 uncollected. This is failed-payment drift, one of ${DETECTOR_COUNT_WORD} checks every audit runs.`}
-                >
-                  {/* Two ledgers facing across a center seam: Stripe values
-                      right-aligned to the divider, your-records values left-
-                      aligned from it, so a mismatch sits eye-to-eye. One field
-                      matches (Plan); one doesn't (Status, firebrick). */}
-                  <table className="dc-diff">
-                    <thead>
-                      <tr>
-                        <th className="dc-diff__field" aria-hidden="true" />
-                        <th className="dc-diff__s">Per Stripe</th>
-                        <th className="dc-diff__r">Per your records</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td className="dc-diff__field">Plan</td>
-                        <td className="dc-diff__s dc-diff__muted">
-                          Pro · $99.00
-                        </td>
-                        <td className="dc-diff__r dc-diff__muted">
-                          Pro · $99.00
-                        </td>
-                      </tr>
-                      <tr>
-                        <td className="dc-diff__field">Status</td>
-                        <td className="dc-diff__s dc-diff__miss">past_due</td>
-                        <td className="dc-diff__r">active</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                  {/* Our annotation layer — the auditor's redline in OUR type
-                      system (paper bg + mono + firebrick), one short line. */}
-                  <div className="dc-redline">
-                    <span className="dc-redline__pen">Driftcheck</span>
-                    <span className="dc-redline__txt">
-                      Card failed Mar 3 — Stripe stopped collecting; your app
-                      still serves Pro. <b>$297.00</b> uncollected.
-                    </span>
-                    <span className="dc-redline__tag">
-                      <b>Failed-payment drift</b> — one of {DETECTOR_COUNT_WORD} checks every
-                      audit runs.
-                    </span>
-                  </div>
-                </div>
-              </figure>
-            </div>
           </div>
         </section>
 

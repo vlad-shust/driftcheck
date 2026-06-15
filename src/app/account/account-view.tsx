@@ -235,12 +235,22 @@ export function AccountView({
                 </p>
                 <p className="dc-acct-statement__scan-sub">{scanSubLine}</p>
                 {snapshot.latestAuditRunId ? (
-                  <Link
-                    className="dc-acct-statement__scan-link"
-                    href={`/audits/${snapshot.latestAuditRunId}`}
-                  >
-                    Latest run: open report
-                  </Link>
+                  <span className="dc-acct-statement__scan-links">
+                    <Link
+                      className="dc-acct-statement__scan-link"
+                      href={`/audits/${snapshot.latestAuditRunId}`}
+                    >
+                      Latest run: open report
+                    </Link>
+                    <a
+                      className="dc-acct-statement__scan-link"
+                      href={`/api/audit-runs/${snapshot.latestAuditRunId}/pdf`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Download PDF
+                    </a>
+                  </span>
                 ) : null}
               </>
             ) : (
@@ -495,9 +505,22 @@ export function AccountView({
                           })}`
                         : "—"}
                     </span>
-                    <Link className="dc-runlist__link" href={`/audits/${r.id}`}>
-                      open report
-                    </Link>
+                    <span className="dc-runlist__actions">
+                      <Link
+                        className="dc-runlist__link"
+                        href={`/audits/${r.id}`}
+                      >
+                        report
+                      </Link>
+                      <a
+                        className="dc-runlist__link"
+                        href={`/api/audit-runs/${r.id}/pdf`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        PDF
+                      </a>
+                    </span>
                   </li>
                 ))}
               </ul>

@@ -34,22 +34,6 @@ test.describe("Landing page", () => {
     );
   });
 
-  test('"Where it hides" reconciliation exhibit renders the flagged drift row', async ({
-    page,
-  }) => {
-    await page.goto("/");
-    await expect(page.locator(".dc-exhibit")).toBeVisible();
-    // The facing-ledger diff carries exactly one firebrick mismatch value
-    // (Stripe's past_due); our redline names the $297.00 uncollected and the
-    // tag names the detector + signals the other nine checks.
-    await expect(page.locator(".dc-diff__miss")).toHaveCount(1);
-    await expect(page.locator(".dc-diff__miss")).toContainText("past_due");
-    await expect(page.locator(".dc-redline")).toContainText("$297.00");
-    await expect(page.locator(".dc-redline__tag")).toContainText(
-      "Failed-payment drift",
-    );
-  });
-
   test("intake form has all 3 fields with correct names", async ({ page }) => {
     await page.goto("/");
     // Open the $20 modal so the CSV field is visible alongside the others.
