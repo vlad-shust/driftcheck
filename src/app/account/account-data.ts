@@ -8,7 +8,7 @@
 // no audit row + no findings; this returns sensible nulls so the page
 // can render a "run your first audit" prompt instead of a blank slate.
 
-import { and, desc, eq, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import {
   auditRuns,
@@ -33,6 +33,11 @@ export interface AccountSnapshot {
   workspace: Workspace;
   subscription: Subscription | null;
   hasAudit: boolean;
+  /** When the workspace's most recent CSV-bearing audit was uploaded — the
+   *  snapshot the nightly monitor reconciles against. `null` when no CSV is
+   *  on file (key-only audits). Lets /account confirm the CSV is saved so the
+   *  empty re-upload input doesn't read as "your CSV was lost". */
+  csvOnFileAt: Date | null;
   /** Most recent successful monitor scan, if any. */
   lastMonitorJob: MonitorJob | null;
   /** Next nightly tick from `now`. Cron is `0 6 * * *` UTC. */
@@ -60,6 +65,8 @@ export interface AccountDataDeps {
    *  of the user's workspaces so a sub on an older workspace still surfaces. */
   getSubscription: (userId: UserId) => Promise<Subscription | null>;
   getLatestAuditId: (workspaceId: WorkspaceId) => Promise<AuditId | null>;
+  /** createdAt of the most recent audit that has a CSV stored, or null. */
+  getCsvOnFileAt: (workspaceId: WorkspaceId) => Promise<Date | null>;
   getLastMonitorJob: (
     workspaceId: WorkspaceId,
   ) => Promise<MonitorJob | null>;
@@ -113,14 +120,21 @@ export async function loadAccountSnapshot(
   if (!workspace) throw new NoWorkspaceError();
   const workspaceId = WorkspaceId(workspace.id);
 
-  const [subscription, latestAuditId, lastMonitorJob, latestRunId, auditHistory] =
-    await Promise.all([
-      deps.getSubscription(userId),
-      deps.getLatestAuditId(workspaceId),
-      deps.getLastMonitorJob(workspaceId),
-      deps.getLatestCompletedRunId(workspaceId),
-      deps.getRecentAuditRuns(workspaceId, AUDIT_HISTORY_LIMIT),
-    ]);
+  const [
+    subscription,
+    latestAuditId,
+    lastMonitorJob,
+    latestRunId,
+    auditHistory,
+    csvOnFileAt,
+  ] = await Promise.all([
+    deps.getSubscription(userId),
+    deps.getLatestAuditId(workspaceId),
+    deps.getLastMonitorJob(workspaceId),
+    deps.getLatestCompletedRunId(workspaceId),
+    deps.getRecentAuditRuns(workspaceId, AUDIT_HISTORY_LIMIT),
+    deps.getCsvOnFileAt(workspaceId),
+  ]);
 
   const topFindings = latestAuditId
     ? await deps.getTopFindings(workspaceId, TOP_FINDINGS_LIMIT)
@@ -130,6 +144,7 @@ export async function loadAccountSnapshot(
     workspace,
     subscription,
     hasAudit: latestAuditId !== null,
+    csvOnFileAt,
     lastMonitorJob,
     nextScanAt: nextNightlyTickFrom(now),
     latestAuditRunId: latestRunId,
@@ -164,6 +179,21 @@ export function defaultAccountDataDeps(): AccountDataDeps {
         .limit(1);
       const r = rows[0];
       return r ? AuditId(r.id) : null;
+    },
+    getCsvOnFileAt: async (workspaceId) => {
+      const db = getDb();
+      const rows = await db
+        .select({ createdAt: audits.createdAt })
+        .from(audits)
+        .where(
+          and(
+            eq(audits.workspaceId, workspaceId),
+            isNotNull(audits.csvBlobRef),
+          ),
+        )
+        .orderBy(desc(audits.createdAt))
+        .limit(1);
+      return rows[0]?.createdAt ?? null;
     },
     getLastMonitorJob: async (workspaceId) => {
       const db = getDb();

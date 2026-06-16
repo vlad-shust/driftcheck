@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { AuditStatus } from "./audit-status";
 import { BRAND_NAME } from "@/lib/brand";
+import { getCurrentUser } from "@/lib/auth/identity";
 
 // Results pages render a user's own (masked) Stripe findings, reachable by an
 // unguessable run UUID. Keep them out of search indexes.
@@ -25,6 +26,9 @@ export default async function AuditStatusPage({
   }>;
 }): Promise<React.ReactNode> {
   const { runId } = await params;
+  // Signed-in state for the nav: returning customers get an "Account" link,
+  // everyone else a "Sign in" chip — same conditional the landing nav uses.
+  const user = await getCurrentUser();
   // The $12.99 re-run checkout bounces back here with a flag when it can't
   // proceed (no email on file, no stored key, Stripe error) or was canceled.
   // A paid ENTRY audit bounces back with `paid_canceled=1` (abandoned checkout,
@@ -49,6 +53,11 @@ export default async function AuditStatusPage({
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
             <Link className="dc-nav__link" href="/">Run another audit</Link>
+            {user ? (
+              <Link className="dc-nav__signin" href="/account">Account</Link>
+            ) : (
+              <Link className="dc-nav__signin" href="/signin">Sign in</Link>
+            )}
           </nav>
         </div>
       </header>

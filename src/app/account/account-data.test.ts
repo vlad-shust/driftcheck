@@ -96,6 +96,7 @@ function stubDeps(over: Partial<AccountDataDeps> = {}): AccountDataDeps {
     getWorkspace: vi.fn(async () => mkWorkspace()),
     getSubscription: vi.fn(async () => mkSub()),
     getLatestAuditId: vi.fn(async () => AuditId("audit-1")),
+    getCsvOnFileAt: vi.fn(async () => new Date("2026-05-14T06:00:00Z")),
     getLastMonitorJob: vi.fn(async () => mkJob()),
     getLatestCompletedRunId: vi.fn(async () => AuditRunId("run-1")),
     getTopFindings: vi.fn(async () => [mkFinding()]),

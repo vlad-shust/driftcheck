@@ -708,7 +708,7 @@ export default async function Home({
                   </p>
                   <div className="dc-pricing__strap-band">
                     <p className="dc-pricing__strap">
-                      See what you’re losing from your key alone.
+                      What your Stripe key reveals on its own.
                     </p>
                   </div>
                 </header>
@@ -717,7 +717,7 @@ export default async function Home({
                   <li>Dead webhooks, expired coupons, expiring cards</li>
                   <li>Uncollected past-due subscriptions</li>
                   <li>PDF report, ranked by lost revenue</li>
-                  <li>No account needed — sign in later to find it</li>
+                  <li>No account needed; sign in later to find it</li>
                 </ul>
                 <span className="dc-pricing__cta">
                   Run an audit
@@ -760,7 +760,7 @@ export default async function Home({
                   <li>Ghost customers, plan &amp; price drift</li>
                   <li>Dunning gaps and missing charges</li>
                   <li>Everything in Audit, plus a deeper PDF</li>
-                  <li>No account needed — sign in later to find it</li>
+                  <li>No account needed; sign in later to find it</li>
                 </ul>
                 <span className="dc-pricing__cta">
                   Run the full audit
@@ -786,7 +786,7 @@ export default async function Home({
                   <p className="dc-pricing__kicker dc-pricing__kicker--rec">
                     <span className="dc-pricing__index">03</span>
                     <span className="dc-pricing__kicker-sep" aria-hidden="true">|</span>
-                    <span className="dc-pricing__kicker-label">RECOMMENDED</span>
+                    <span className="dc-pricing__kicker-label">MONITOR</span>
                   </p>
                   <h3 className="dc-pricing__tier-name">Monitor</h3>
                   <p className="dc-pricing__price">
@@ -805,7 +805,7 @@ export default async function Home({
                   </div>
                 </header>
                 <ul className="dc-pricing__features">
-                  <li>Your first audit, free — all {DETECTOR_COUNT} detectors</li>
+                  <li>Your first audit, free, all {DETECTOR_COUNT} detectors</li>
                   <li>Then nightly re-checks, automatically</li>
                   <li>Email alert the moment a new loss appears</li>
                   <li>Dashboard with full loss history</li>

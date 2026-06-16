@@ -1,14 +1,13 @@
-// src/app/upgrade/page.tsx — pricing + Stripe Checkout handoff.
+// src/app/upgrade/page.tsx — monitor upsell + Stripe Checkout handoff.
 //
-// Editorial pricing page. Single-column reading rhythm: hero (eyebrow +
-// serif couplet + lede) → pricing statement (borderless, hairline-divided
-// focal block) → mock email preview → comparison grid. Elite/minimal
-// treatment: no card chrome, no top accent bar, internal hairlines only.
+// Redesign ("the bridge"): the one-time audit snapshot you already have (left)
+// flows into the nightly line that follows (right — a dark "watch" timeline,
+// mostly quiet, lighting up only when new drift fires). Then a trimmed
+// detection-only trust strip, then pricing + a locked-email checkout form.
 //
-// Form posts to the Server Action in ./actions.ts which creates a
-// Checkout Session and 302s the browser to Stripe. The Server Action
-// is the source of truth for email validation — HTML5 here is a UX
-// hint, not a security boundary.
+// The form posts to the Server Action in ./actions.ts, which creates a Checkout
+// Session and 302s the browser to Stripe. That action is the source of truth
+// for email validation + the audit_run gate; the HTML here is a UX hint only.
 
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -28,14 +27,13 @@ type SearchParams = Promise<{
   error?: string;
 }>;
 
-// Reads `searchParams` (pre-fill email, error/canceled banners) and posts
-// to a Server Action — make the dynamic contract explicit so future
-// caching defaults don't accidentally serve stale form state.
+// Reads `searchParams` (pre-fill email, error/canceled banners) and posts to a
+// Server Action — make the dynamic contract explicit so caching defaults don't
+// serve stale form state.
 export const dynamic = "force-dynamic";
 
-// Matches the action-side check. /upgrade is reachable only via the
-// audit-completion CTA, which carries a UUIDv4 audit_run. Anything else
-// gets bounced to the homepage.
+// /upgrade is reachable only via the audit-completion CTA, which carries a
+// UUIDv4 audit_run. Anything else bounces to the homepage.
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -49,7 +47,7 @@ const ERROR_COPY: Record<string, string> = {
 
 export const metadata = {
   title: `Start the monitor — ${BRAND_NAME}`,
-  description: `$${MONITOR_PRICE_USD}/mo continuous Stripe-vs-DB drift monitor with a ${MONITOR_TRIAL_DAYS}-day free trial. No card required.`,
+  description: `$${MONITOR_PRICE_USD}/mo continuous Stripe-vs-DB drift monitor with a ${MONITOR_TRIAL_DAYS}-day free trial. No card to start.`,
   alternates: { canonical: "/upgrade" },
 };
 
@@ -61,17 +59,13 @@ export default async function UpgradePage({
   const sp = await searchParams;
   const auditRunId = (sp.audit_run ?? "").toString().trim();
 
-  // Page-level gate: stop cold visitors from reaching the form at all.
-  // The audit-completion email/PDF carries a UUIDv4 audit_run; anything
-  // missing or malformed bounces to /. The Server Action repeats the
-  // check (defense-in-depth) and validates DB existence.
+  // Page-level gate: stop cold visitors reaching the form. The audit-completion
+  // email/PDF carries a UUIDv4 audit_run; anything missing or malformed bounces
+  // to /. The Server Action repeats the check (defense-in-depth).
   //
-  // Dev escape: set DRIFTCHECK_DEV_BYPASS_UPGRADE_GATE=1 in .env.local to
-  // render the page without a real audit (copy + layout preview only).
-  // Explicit opt-in rather than NODE_ENV gating so the e2e suite — which
-  // runs the dev server — still exercises the real redirect behavior.
-  // Submitting the form is still blocked by the Server Action's audit_run
-  // check regardless of this flag.
+  // Dev escape: DRIFTCHECK_DEV_BYPASS_UPGRADE_GATE=1 renders the page without a
+  // real audit (copy + layout preview only). Submitting is still blocked by the
+  // Server Action regardless of this flag.
   const bypassGate =
     process.env["DRIFTCHECK_DEV_BYPASS_UPGRADE_GATE"] === "1";
   if (!auditRunId || !UUID_RE.test(auditRunId)) {
@@ -84,6 +78,8 @@ export default async function UpgradePage({
   const canceled = sp.canceled === "1";
   const errorCode = (sp.error ?? "").toString();
   const errorMsg = ERROR_COPY[errorCode];
+  const locked = Boolean(auditRunId && emailPrefill);
+  const backHref = auditRunId ? `/audits/${auditRunId}` : "/";
 
   return (
     <div className="dc-page dc-up">
@@ -98,7 +94,7 @@ export default async function UpgradePage({
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
-            <Link className="dc-nav__link" href="/">
+            <Link className="dc-nav__link" href={backHref}>
               Back to the audit
             </Link>
           </nav>
@@ -110,8 +106,8 @@ export default async function UpgradePage({
           <div className="dc-container" style={{ paddingTop: 24 }}>
             {canceled ? (
               <div role="status" className="dc-notice">
-                Checkout canceled — nothing was charged. Pick up where you
-                left off below.
+                Checkout canceled — nothing was charged. Pick up where you left
+                off below.
               </div>
             ) : null}
             {errorMsg ? (
@@ -122,75 +118,232 @@ export default async function UpgradePage({
           </div>
         ) : null}
 
-        {/* §01 — Hero: editorial couplet + lede + pricing statement. */}
-        <section className="dc-up__hero" aria-labelledby="upgrade-h2">
+        {/* Hero — the bridge thesis: you already did the audit, keep watching. */}
+        <header className="dc-up__hero" aria-labelledby="upgrade-h1">
           <div className="dc-container">
-            <span className="dc-up__eyebrow">
-              §&nbsp;01<span className="dc-dot"></span>Continuous monitor
+            <span className="dc-up__kicker">
+              <span className="dc-up__kicker-dot" aria-hidden />
+              <span className="dc-up__caps">Continuous monitor</span>
             </span>
+            <div className="dc-up__hero-grid">
+              <h1 id="upgrade-h1" className="dc-up__headline">
+                You already did the hard part. <em>Now keep watching.</em>
+              </h1>
+              <div>
+                <p className="dc-up__lede">
+                  Your audit was one snapshot.{" "}
+                  <strong>
+                    The monitor re-runs the same {DETECTOR_COUNT_WORD} detectors
+                    every night
+                  </strong>{" "}
+                  and emails you the morning new drift appears.
+                </p>
+                <div className="dc-up__stats">
+                  <div>
+                    <div className="dc-up__stat-n">{DETECTOR_COUNT}</div>
+                    <div className="dc-up__stat-l">detectors, re-run nightly</div>
+                  </div>
+                  <div>
+                    <div className="dc-up__stat-n dc-up__stat-n--mono">06:00</div>
+                    <div className="dc-up__stat-l">scan, every night UTC</div>
+                  </div>
+                  <div>
+                    <div className="dc-up__stat-n">${MONITOR_PRICE_USD}</div>
+                    <div className="dc-up__stat-l">
+                      /mo after a {MONITOR_TRIAL_DAYS}-day trial
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
 
-            <h2 id="upgrade-h2" className="dc-up__headline">
-              Catch the next one{" "}
-              <em>before it costs you.</em>
+        {/* The bridge — snapshot you have → the line that follows. */}
+        <section
+          className="dc-container dc-up__bridge-sec"
+          aria-label="From your audit to the nightly monitor"
+        >
+          <div className="dc-up__bridge">
+            {/* Left: the snapshot you have */}
+            <div className="dc-up__panel dc-up__snap">
+              <div className="dc-up__panel-head">
+                <span className="dc-up__tag">The snapshot you have</span>
+                <span className="dc-up__stamp">Today · done</span>
+              </div>
+              <div className="dc-up__snap-amt">$4,368.00</div>
+              <p className="dc-up__snap-cap">
+                One point in time, true the morning you ran it. Drift doesn&rsquo;t
+                stop there.
+              </p>
+              <div className="dc-up__snap-list">
+                <div className="dc-up__snap-row">
+                  <span className="dc-up__snap-nm">
+                    Silent webhook failure
+                    <span className="dc-up__snap-id">evt_1Pf6Sc••••YpBb</span>
+                  </span>
+                  <span className="dc-up__snap-v">$2,317.00</span>
+                </div>
+                <div className="dc-up__snap-row">
+                  <span className="dc-up__snap-nm">
+                    Ghost customer
+                    <span className="dc-up__snap-id">cus_PfXZ••••def1g</span>
+                  </span>
+                  <span className="dc-up__snap-v">$847.00</span>
+                </div>
+                <div className="dc-up__snap-row">
+                  <span className="dc-up__snap-nm">
+                    Stuck dunning
+                    <span className="dc-up__snap-id">sub_1Pf6QX••••u4yRh</span>
+                  </span>
+                  <span className="dc-up__snap-v">$1,204.00</span>
+                </div>
+              </div>
+              <p className="dc-up__snap-foot">
+                <span className="dc-up__snap-done" aria-hidden>
+                  <CheckIcon />
+                </span>
+                Delivered to your inbox as a signed PDF.
+              </p>
+            </div>
+
+            {/* Right: the line that follows (dark watch timeline) */}
+            <div className="dc-up__panel dc-up__watch">
+              <div className="dc-up__panel-head">
+                <span className="dc-up__tag">The line that follows</span>
+                <span className="dc-up__live">
+                  <span className="dc-up__live-dot" aria-hidden />
+                  Watching nightly
+                </span>
+              </div>
+              <p className="dc-up__watch-intro">
+                Every night at 06:00 UTC the same detectors re-run.{" "}
+                <b>Silent when nothing changed.</b> You only hear from us when
+                there&rsquo;s something to act on.
+              </p>
+              <div className="dc-up__timeline">
+                <div className="dc-up__node dc-up__node--quiet">
+                  <span className="dc-up__pin" aria-hidden />
+                  <div className="dc-up__when">Tonight</div>
+                  <div className="dc-up__quietline">
+                    <span className="dc-up__z" aria-hidden>
+                      &empty;
+                    </span>
+                    No new drift. No email sent.
+                  </div>
+                </div>
+
+                <div className="dc-up__node dc-up__node--hit">
+                  <span className="dc-up__pin" aria-hidden />
+                  <div className="dc-up__when">+6 nights · 06:02 UTC</div>
+                  <div className="dc-up__tlcard">
+                    <div className="dc-up__tltop">
+                      <span className="dc-up__tldet">
+                        D1 · new silent webhook fail
+                      </span>
+                      <span className="dc-up__tlamt">$412.00</span>
+                    </div>
+                    <div className="dc-up__tlname">
+                      A subscription charge never reached your DB.
+                    </div>
+                    <div className="dc-up__tlid">evt_1Pg0Rd••••mK2v</div>
+                    <div className="dc-up__tlemail">
+                      <MailIcon /> Emailed to you at 06:04, before your standup.
+                    </div>
+                  </div>
+                </div>
+
+                <div className="dc-up__node dc-up__node--hit">
+                  <span className="dc-up__pin" aria-hidden />
+                  <div className="dc-up__when">+19 nights · 06:01 UTC</div>
+                  <div className="dc-up__tlcard">
+                    <div className="dc-up__tltop">
+                      <span className="dc-up__tldet">D9 · card expiring soon</span>
+                      <span className="dc-up__tlamt">$1,176.00</span>
+                    </div>
+                    <div className="dc-up__tlname">
+                      Two active subs on cards that lapse next month.
+                    </div>
+                    <div className="dc-up__tlid">
+                      cus_Qa14••••pL9c · cus_Qa55••••rT0e
+                    </div>
+                    <div className="dc-up__tlemail">
+                      <MailIcon /> Caught before the renewal failed.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Trust strip — detection only, the wedge made compact. */}
+        <section className="dc-up__trust" aria-labelledby="upgrade-trust-h">
+          <div className="dc-container">
+            <span className="dc-up__caps dc-up__trust-eyebrow">
+              Detection only
+            </span>
+            <h2 id="upgrade-trust-h" className="dc-up__trust-h">
+              We detect. <em>You decide.</em>
             </h2>
-
-            <p className="dc-up__lede">
-              Your audit showed what&rsquo;s already there.{" "}
-              {BRAND_NAME}{" "}Monitor runs the same {DETECTOR_COUNT_WORD} detectors every
-              night so the next silent webhook, ghost customer, or stuck
-              dunning shows up in your inbox the morning it happens — not
-              next quarter, when you reconcile.
+            <ul className="dc-up__never">
+              <li>Never retries or touches your customers&rsquo; cards</li>
+              <li>Never writes a byte back to your Stripe</li>
+              <li>Never predicts churn or scores customers</li>
+              <li>Never keeps your data after you cancel</li>
+            </ul>
+            <p className="dc-up__readonly">
+              Read-only is enforced by Stripe on the key you connected, not a
+              promise from us. Cancel from the Stripe Customer Portal anytime.
             </p>
+          </div>
+        </section>
 
-            <div className="dc-up__pricing">
+        {/* Close — pricing + locked-email checkout form. */}
+        <section className="dc-up__close" aria-labelledby="upgrade-price-h">
+          <div className="dc-container dc-up__close-grid">
+            <div className="dc-up__close-left">
+              <span className="dc-up__caps dc-up__trust-eyebrow">
+                Continuous monitor
+              </span>
               <p className="dc-up__price">
-                <span className="dc-up__price-amount">
+                <span id="upgrade-price-h" className="dc-up__price-amt">
                   ${MONITOR_PRICE_USD}
                 </span>
-                <span className="dc-up__price-cadence">/ month</span>
+                <span className="dc-up__price-per">/ month</span>
               </p>
-              <p className="dc-up__strap">
-                {MONITOR_TRIAL_DAYS}-day free trial
-                <span className="dc-dot"></span>no card to start
-                <span className="dc-dot"></span>cancel anytime
+              <p className="dc-up__price-sub">
+                Billed after a <b>{MONITOR_TRIAL_DAYS}-day free trial</b>. No card
+                to start; the card is prompted on day {MONITOR_TRIAL_DAYS} via the
+                Stripe Customer Portal, where you can also cancel.
               </p>
-
-              <ul className="dc-up__features">
+              <ul className="dc-up__incl">
                 <li>
-                  <CheckIcon />
-                  <span>
-                    Nightly reconcile against your audit&rsquo;s customer CSV —
-                    same {DETECTOR_COUNT} detectors, same logic
-                  </span>
+                  Nightly reconcile of all {DETECTOR_COUNT_WORD} detectors against
+                  your data
                 </li>
                 <li>
-                  <CheckIcon />
-                  <span>
-                    Email digest the morning new drift appears; silent when
-                    nothing changed
-                  </span>
+                  An email digest the morning new drift appears, silence otherwise
                 </li>
                 <li>
-                  <CheckIcon />
-                  <span>
-                    Quarterly investor-diligence PDF — signed, dated,
-                    suitable for a fundraising data room
-                  </span>
-                </li>
-                <li>
-                  <CheckIcon />
-                  <span>
-                    Cancel from the Stripe Customer Portal — we never touch
-                    your customers&rsquo; cards
-                  </span>
+                  A quarterly investor-diligence PDF, <b>signed and dated</b>, for
+                  a data room
                 </li>
               </ul>
+            </div>
+
+            <div className="dc-up__close-right">
+              <p className="dc-up__form-intro-t">Start where the audit left off.</p>
+              <p className="dc-up__form-intro-s">
+                Same email, same account, same data. Nothing to re-upload — the
+                monitor picks up the audit you already ran.
+              </p>
 
               <form action={createCheckoutAction} className="dc-up__form">
-                <label htmlFor="upgrade-email" className="dc-up__form-label">
-                  Email
+                <label htmlFor="upgrade-email" className="dc-up__field-l">
+                  {locked ? "Audit owner email" : "Email"}
                 </label>
-                <div className="dc-up__form-row">
+                <div className="dc-up__field">
                   <input
                     id="upgrade-email"
                     name="email"
@@ -199,172 +352,42 @@ export default async function UpgradePage({
                     maxLength={254}
                     defaultValue={emailPrefill}
                     placeholder="you@yourcompany.com"
-                    className="dc-up__form-input"
                     autoComplete="email"
                     inputMode="email"
                     spellCheck={false}
-                    // Lock the email when /upgrade is reached from a real
-                    // audit_run — prevents typos that orphan the audit's
-                    // workspace. The Server Action overrides whatever we
-                    // submit with the audit_run owner's email anyway, so
-                    // readonly here is purely a UX hint.
-                    readOnly={Boolean(auditRunId && emailPrefill)}
+                    // Lock the email when /upgrade arrives from a real audit_run.
+                    // The Server Action overrides whatever we submit with the
+                    // audit owner's email anyway, so readonly here is a UX hint.
+                    readOnly={locked}
                   />
-                  {auditRunId ? (
-                    <input
-                      type="hidden"
-                      name="auditRunId"
-                      value={auditRunId}
-                    />
+                  {locked ? (
+                    <span className="dc-up__lock" aria-label="Locked to audit owner">
+                      <LockIcon />
+                      Locked
+                    </span>
                   ) : null}
-                  <button type="submit" className="dc-up__form-btn">
-                    Start the {MONITOR_TRIAL_DAYS}-day trial
-                  </button>
                 </div>
-                <p className="dc-up__form-foot">
-                  No card collected for the trial. Card prompted on day{" "}
-                  {MONITOR_TRIAL_DAYS}{" "}via the Stripe Customer Portal.
-                  Cancel from the portal anytime.
+                {auditRunId ? (
+                  <input type="hidden" name="auditRunId" value={auditRunId} />
+                ) : null}
+                <p className="dc-up__field-hint">
+                  {locked
+                    ? "Verified from your audit. The monitor reports to this inbox only."
+                    : "We send the nightly digest here."}
+                </p>
+
+                <button type="submit" className="dc-up__cta">
+                  Start the {MONITOR_TRIAL_DAYS}-day trial
+                </button>
+
+                <p className="dc-up__reassure">
+                  <ShieldIcon />
+                  <span>
+                    No card collected for the trial. Cancel from the portal
+                    anytime, and we forget your data when you do.
+                  </span>
                 </p>
               </form>
-            </div>
-          </div>
-        </section>
-
-        {/* §02 — What lands in your inbox. A flat editorial ledger, same
-            visual grammar as the hero ledger + audit results table: hairline
-            rows, mono firebrick amounts, masked Stripe IDs. */}
-        <section className="dc-up__live" aria-labelledby="upgrade-live-h3">
-          <div className="dc-container">
-            <div className="dc-up__live-head">
-              <span className="dc-up__eyebrow">
-                §&nbsp;02<span className="dc-dot"></span>What lands in your inbox
-              </span>
-              <h3 id="upgrade-live-h3" className="dc-up__h3">
-                The findings, on a schedule.
-              </h3>
-              <p className="dc-up__sub">
-                A digest from this week — same shape as the audit PDF you
-                already have. This is what arrives the morning new drift
-                appears.
-              </p>
-            </div>
-
-            <div className="dc-up__digest">
-              <div className="dc-up__digest-head">
-                <p className="dc-up__digest-label">
-                  Nightly monitor<span className="dc-dot"></span>acct_1FM••••E6
-                </p>
-                <span className="dc-up__digest-from">
-                  3 new since last scan
-                </span>
-              </div>
-              <ul className="dc-up__digest-list">
-                <li className="dc-up__digest-row">
-                  <span className="dc-up__digest-amount">$2,317.00</span>
-                  <span className="dc-up__digest-type">
-                    Silent webhook fail
-                    <span className="dc-up__digest-cadence">nightly</span>
-                  </span>
-                  <span className="dc-up__digest-id">evt_1Pf6Sc••••YpBb</span>
-                </li>
-                <li className="dc-up__digest-row">
-                  <span className="dc-up__digest-amount">$847.00</span>
-                  <span className="dc-up__digest-type">
-                    Ghost customer
-                    <span className="dc-up__digest-cadence">nightly</span>
-                  </span>
-                  <span className="dc-up__digest-id">cus_PfXZ••••def1g</span>
-                </li>
-                <li className="dc-up__digest-row">
-                  <span className="dc-up__digest-amount">$1,204.00</span>
-                  <span className="dc-up__digest-type">
-                    Stuck dunning
-                    <span className="dc-up__digest-cadence">nightly</span>
-                  </span>
-                  <span className="dc-up__digest-id">sub_1Pf6QX••••u4yRh</span>
-                </li>
-              </ul>
-              <span className="dc-up__digest-pdf">
-                Quarterly investor-diligence PDF
-              </span>
-            </div>
-
-            <p className="dc-up__digest-caption">
-              — Same shape as the audit PDF you already have —
-            </p>
-          </div>
-        </section>
-
-        {/* §03 — Trust grid. Two cards, asymmetric color marks. */}
-        <section className="dc-up__trust" aria-labelledby="upgrade-trust-h3">
-          <div className="dc-container">
-            <div className="dc-up__trust-head">
-              <span className="dc-up__eyebrow">
-                §&nbsp;03<span className="dc-dot"></span>The fine print
-              </span>
-              <h3 id="upgrade-trust-h3" className="dc-up__h3">
-                What we do, and what we never do.
-              </h3>
-            </div>
-            <div className="dc-up__trust-grid">
-              <div className="dc-up__trust-col dc-up__trust-col--yes">
-                <h4 className="dc-up__trust-col-head">What runs</h4>
-                <ul>
-                  <li>
-                    <CheckIcon />
-                    <span>
-                      Nightly full reconcile against your audit&rsquo;s customer CSV
-                    </span>
-                  </li>
-                  <li>
-                    <CheckIcon />
-                    <span>
-                      Same {DETECTOR_COUNT} detectors: silent webhook, delivery fail, sub
-                      state, plan / price, ghost, dunning, period drift,
-                      uncollected subs
-                    </span>
-                  </li>
-                  <li>
-                    <CheckIcon />
-                    <span>
-                      Email digest when new findings appear; silent when
-                      nothing changed
-                    </span>
-                  </li>
-                  <li>
-                    <CheckIcon />
-                    <span>
-                      Re-upload your customer CSV anytime; next scan picks it up
-                    </span>
-                  </li>
-                </ul>
-              </div>
-              <div className="dc-up__trust-col dc-up__trust-col--no">
-                <h4 className="dc-up__trust-col-head">What we never do</h4>
-                <ul>
-                  <li>
-                    <CrossIcon />
-                    <span>Retry your customers&rsquo; cards</span>
-                  </li>
-                  <li>
-                    <CrossIcon />
-                    <span>Write a single byte to your Stripe account</span>
-                  </li>
-                  <li>
-                    <CrossIcon />
-                    <span>Predict churn or score customers</span>
-                  </li>
-                  <li>
-                    <CrossIcon />
-                    <span>Hold your data after you cancel</span>
-                  </li>
-                  <li>
-                    <CrossIcon />
-                    <span>Send marketing email</span>
-                  </li>
-                </ul>
-              </div>
             </div>
           </div>
         </section>
@@ -375,36 +398,70 @@ export default async function UpgradePage({
 
 function CheckIcon(): React.ReactNode {
   return (
-    <svg
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M3 8.5l3.5 3.5L13 5" />
+    <svg viewBox="0 0 9 9" width="9" height="9" fill="none" aria-hidden>
+      <path
+        d="M1 4.6 3.4 7 8 1.8"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
-function CrossIcon(): React.ReactNode {
+function MailIcon(): React.ReactNode {
   return (
-    <svg
-      viewBox="0 0 16 16"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M4 4l8 8M12 4l-8 8" />
+    <svg viewBox="0 0 14 11" width="13" height="11" fill="none" aria-hidden>
+      <rect
+        x="0.6"
+        y="0.6"
+        width="12.8"
+        height="9.8"
+        rx="1.6"
+        stroke="currentColor"
+        strokeWidth="1"
+      />
+      <path
+        d="M1.4 1.6 7 5.6l5.6-4"
+        stroke="currentColor"
+        strokeWidth="1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function LockIcon(): React.ReactNode {
+  return (
+    <svg viewBox="0 0 9 11" width="9" height="11" fill="none" aria-hidden>
+      <rect
+        x="1"
+        y="4.6"
+        width="7"
+        height="5.6"
+        rx="1.2"
+        stroke="currentColor"
+        strokeWidth="1.1"
+      />
+      <path
+        d="M2.6 4.6V3.2a1.9 1.9 0 0 1 3.8 0v1.4"
+        stroke="currentColor"
+        strokeWidth="1.1"
+      />
+    </svg>
+  );
+}
+
+function ShieldIcon(): React.ReactNode {
+  return (
+    <svg viewBox="0 0 14 16" width="14" height="16" fill="none" aria-hidden>
+      <path
+        d="M7 1 1 3.4v4.3C1 11.3 3.6 14 7 15c3.4-1 6-3.7 6-7.3V3.4L7 1z"
+        stroke="currentColor"
+        strokeWidth="1.2"
+      />
     </svg>
   );
 }

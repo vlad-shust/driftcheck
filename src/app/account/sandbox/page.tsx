@@ -328,6 +328,7 @@ function buildMockSnapshot(state: State): AccountSnapshot {
     workspace: MOCK_WORKSPACE,
     subscription: buildSubscription(state, MOCK_WORKSPACE.id),
     hasAudit: true,
+    csvOnFileAt: LAST_SCAN_AT,
     lastMonitorJob: buildLastMonitorJob(MOCK_WORKSPACE.id, MOCK_FINDINGS.length),
     nextScanAt: nextNightlyTickFrom(new Date()),
     latestAuditRunId:
