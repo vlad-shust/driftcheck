@@ -556,37 +556,29 @@ export default async function Home({
               </section>
 
               <section
-                className="dc-wall__card dc-wall__card--diff dc-wall__card--soft"
-                aria-label="Reconciliation: Stripe vs your records"
+                className="dc-wall__card dc-wall__card--trace dc-wall__card--soft"
+                aria-label="A silent webhook failure"
               >
-                <p className="dcw-cap">Example · Stripe vs your records</p>
-                <table className="dcw-diff">
-                  <thead>
-                    <tr>
-                      <th className="f" aria-hidden="true" />
-                      <th className="s">Per Stripe</th>
-                      <th className="r">Per your records</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="f">Plan</td>
-                      <td className="s muted">Pro · $99.00</td>
-                      <td className="r muted">Pro · $99.00</td>
-                    </tr>
-                    <tr>
-                      <td className="f">Status</td>
-                      <td className="s miss">past_due</td>
-                      <td className="r">active</td>
-                    </tr>
-                  </tbody>
-                </table>
-                <div className="dcw-redline">
-                  <span className="dcw-pen">Driftcheck</span>
-                  <span className="dcw-rtext">
-                    Card failed Mar 3, Stripe stopped collecting; your app still
-                    serves Pro. <b>$297.00</b> uncollected.
-                  </span>
+                <p className="dcw-cap">One drift · silent webhook</p>
+                <div className="dcw-trace">
+                  <div className="dcw-trace-line">
+                    <span className="dcw-trace-m">POST</span>{" "}
+                    <span className="dcw-trace-path">/webhooks/stripe</span>
+                  </div>
+                  <div className="dcw-trace-line">
+                    <span className="dcw-trace-ok">200 OK</span>
+                    <span className="dcw-trace-dim">
+                      {" "}
+                      · 142 ms · customer.subscription.updated
+                    </span>
+                  </div>
+                  <div className="dcw-trace-fail">
+                    ✗ never written to your database
+                  </div>
+                  <p className="dcw-trace-note">
+                    Stripe recorded success, so it never retried. Your app
+                    silently diverged — the plan change never landed.
+                  </p>
                 </div>
               </section>
             </div>
