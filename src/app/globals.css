@@ -5059,7 +5059,7 @@ html[data-theme] body { background: var(--dc-bg); }
 
 /* ---- the wall ---- */
 .dc-wall { position: relative; z-index: 1; margin-top: 14px; }
-.dc-wall__stage { position: relative; width: min(1600px, 96vw); margin: 0 auto; height: 720px; }
+.dc-wall__stage { position: relative; width: min(1600px, 96vw); margin: 0 auto; height: 660px; overflow: hidden; }
 .dc-wall__card {
   position: absolute; background: var(--dc-surface);
   border: 1px solid var(--dc-hairline); border-radius: 8px; overflow: hidden;
@@ -5068,8 +5068,10 @@ html[data-theme] body { background: var(--dc-bg); }
 .dc-wall__card--soft { box-shadow: 0 1px 2px rgba(24,20,14,.04), 0 16px 34px -16px rgba(24,20,14,.17); }
 .dc-wall__card--report  { width: 580px; left: 50%; top: 30px;   transform: translateX(-50%); z-index: 40; }
 .dc-wall__card--ledger  { width: 372px; left: 2%;  top: 78px;   transform: rotate(-4deg); z-index: 30; }
-.dc-wall__card--exhibit { width: 408px; right: 3.5%; top: 60px; transform: rotate(3.5deg); z-index: 30; }
-.dc-wall__card--mail    { width: 344px; left: 5%;  top: 432px;  transform: rotate(-4.5deg); z-index: 22; }
+.dc-wall__card--exhibit { width: 372px; right: 1.5%; top: 56px; transform: rotate(3.5deg); z-index: 30; }
+.dc-wall__card--mail    { width: 344px; left: 5%;  top: 408px;  transform: rotate(-4.5deg); z-index: 22; }
+.dc-wall__card--find    { width: 300px; left: 30%; top: 470px;  transform: rotate(2.5deg);  z-index: 20; }
+.dc-wall__card--diff    { width: 320px; right: 8%; top: 446px;  transform: rotate(-3deg);   z-index: 18; }
 .dc-wall__fade {
   position: absolute; left: -40px; right: -40px; bottom: 0; height: 150px; z-index: 50;
   pointer-events: none; background: linear-gradient(to bottom, transparent 0%, var(--dc-bg) 78%);
@@ -5168,6 +5170,61 @@ html[data-theme] body { background: var(--dc-bg); }
 .dcw-attach-name { font-family: var(--dc-mono); font-size: 12px; color: var(--dc-text); }
 .dcw-attach-sub { font-size: 11px; color: var(--dc-muted); }
 
+/* right card — live scan console (reuses the loading-screen staged checklist
+   + id ticker). Alive via CSS only (pulse + active ring), reduced-motion-gated;
+   no JS, so the hero stays a static server component. */
+.dcw-scan { padding: 14px 18px 16px; }
+.dcw-scan-stages { list-style: none; margin: 0 0 14px; padding: 0; }
+.dcw-scan-stage {
+  display: flex; align-items: center; gap: 11px; padding: 6px 0;
+  font-size: 12.5px; color: var(--dc-muted);
+}
+.dcw-scan-mark {
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 1.5px solid var(--dc-hairline); flex: none; position: relative;
+}
+.dcw-scan-stage--done .dcw-scan-mark { background: var(--dc-accent); border-color: var(--dc-accent); }
+.dcw-scan-stage--done .dcw-scan-mark::after {
+  content: ""; position: absolute; left: 4px; top: 1.5px; width: 3px; height: 6px;
+  border: solid var(--dc-on-accent, #fff); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.dcw-scan-stage--done { color: var(--dc-text); }
+.dcw-scan-stage--active .dcw-scan-mark { border-color: var(--dc-accent); border-width: 2px; }
+.dcw-scan-stage--active .dcw-scan-mark::before {
+  content: ""; position: absolute; inset: -5px; border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--dc-accent) 35%, transparent);
+  animation: dc-ring 1.8s ease-out infinite;
+}
+.dcw-scan-stage--active { color: var(--dc-text); font-weight: 500; }
+.dcw-scan-stage--idle { opacity: 0.5; }
+.dcw-scan-ticker {
+  border: 1px solid var(--dc-hairline);
+  background: color-mix(in srgb, var(--dc-bg) 45%, var(--dc-surface));
+  padding: 11px 14px; display: flex; flex-direction: column; gap: 7px;
+}
+.dcw-scan-ticker-h {
+  font-family: var(--dc-mono); font-size: 9px; letter-spacing: .14em; text-transform: uppercase;
+  color: var(--dc-muted); display: flex; align-items: center; gap: 8px; margin-bottom: 3px;
+}
+.dcw-scan-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--dc-accent); animation: dc-pulse 2s ease-in-out infinite; }
+.dcw-scan-ticker-row { font-family: var(--dc-mono); font-size: 11px; color: var(--dc-muted); letter-spacing: .02em; }
+@media (prefers-reduced-motion: reduce) {
+  .dcw-scan-stage--active .dcw-scan-mark::before { animation: none; opacity: 0.4; }
+  .dcw-scan-dot { animation: none; }
+}
+
+/* finding case-file — used by the small bottom-row filler card */
+.dcw-find { padding: 4px 18px 16px; text-align: left; }
+.dcw-find-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 0 0; }
+.dcw-find-sev { font-family: var(--dc-mono); font-size: 9px; letter-spacing: .12em; text-transform: uppercase; color: var(--dc-critical); border: 1px solid var(--dc-critical); border-radius: 2px; padding: 3px 8px; }
+.dcw-find-amt { font-family: var(--dc-mono); font-size: 19px; font-weight: 600; color: var(--dc-critical); letter-spacing: -.02em; }
+.dcw-find-name { font-family: var(--dc-serif); font-size: 15.5px; font-weight: 500; line-height: 1.25; color: var(--dc-text); margin: 12px 0 9px; letter-spacing: -.01em; }
+.dcw-find-why { font-size: 12px; line-height: 1.5; color: var(--dc-muted); margin: 0 0 13px; }
+.dcw-find-why b { color: var(--dc-critical); font-weight: 500; }
+.dcw-find-ids { display: flex; flex-direction: column; gap: 7px; padding: 12px 0 0; border-top: 1px solid var(--dc-hairline); }
+.dcw-find-id { font-family: var(--dc-mono); font-size: 11px; color: var(--dc-text); display: flex; align-items: center; gap: 11px; }
+.dcw-find-id-k { color: var(--dc-muted); min-width: 80px; text-transform: uppercase; font-size: 8.5px; letter-spacing: .1em; }
+
 /* findings tape */
 .dcw-lbody { padding: 4px 18px 14px; }
 .dcw-lsub { font-family: var(--dc-mono); font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--dc-muted); padding: 10px 18px 0; }
@@ -5211,7 +5268,8 @@ html[data-theme] body { background: var(--dc-bg); }
 /* below the wall breakpoint: show only the report card, centered + un-tilted */
 @media (max-width: 1080px) {
   .dc-wall__stage { height: auto; display: flex; justify-content: center; width: 100%; padding: 0 24px; }
-  .dc-wall__card--ledger, .dc-wall__card--exhibit, .dc-wall__card--mail { display: none; }
+  .dc-wall__card--ledger, .dc-wall__card--exhibit, .dc-wall__card--mail,
+  .dc-wall__card--find, .dc-wall__card--diff { display: none; }
   .dc-wall__card--report { position: relative; left: auto; top: auto; transform: none; margin: 32px auto 0; width: min(580px, 100%); }
   .dc-wall__fade { display: none; }
   .dc-wall { padding-bottom: 48px; }

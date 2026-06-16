@@ -416,39 +416,31 @@ export default async function Home({
                 </div>
               </section>
 
-              {/* reconciliation exhibit, one drift redlined */}
+              {/* live scan console — the audit mid-run (staged checklist +
+                  live id ticker), reusing the loading-screen motif */}
               <section
                 className="dc-wall__card dc-wall__card--exhibit"
-                aria-label="Reconciliation exhibit: Stripe vs your records"
+                aria-label="Audit scan in progress"
               >
-                <p className="dcw-cap">Example · Stripe vs your records</p>
-                <table className="dcw-diff">
-                  <thead>
-                    <tr>
-                      <th className="f" aria-hidden="true" />
-                      <th className="s">Per Stripe</th>
-                      <th className="r">Per your records</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="f">Plan</td>
-                      <td className="s muted">Pro · $99.00</td>
-                      <td className="r muted">Pro · $99.00</td>
-                    </tr>
-                    <tr>
-                      <td className="f">Status</td>
-                      <td className="s miss">past_due</td>
-                      <td className="r">active</td>
-                    </tr>
-                  </tbody>
-                </table>
-                <div className="dcw-redline">
-                  <span className="dcw-pen">Driftcheck</span>
-                  <span className="dcw-rtext">
-                    Card failed Mar 3, Stripe stopped collecting; your app still
-                    serves Pro. <b>$297.00</b> uncollected.
-                  </span>
+                <div className="dcw-head">
+                  <img className="dcw-head__mark" src="/brandmark-book.png" alt="" />
+                  <span className="dcw-head__name">Scanning your Stripe</span>
+                  <span className="dcw-live">Live</span>
+                </div>
+                <div className="dcw-scan">
+                  <ol className="dcw-scan-stages">
+                    <li className="dcw-scan-stage dcw-scan-stage--done"><span className="dcw-scan-mark" aria-hidden="true" />Connecting to Stripe</li>
+                    <li className="dcw-scan-stage dcw-scan-stage--done"><span className="dcw-scan-mark" aria-hidden="true" />Pulling 90 days of events</li>
+                    <li className="dcw-scan-stage dcw-scan-stage--done"><span className="dcw-scan-mark" aria-hidden="true" />Reconciling against your data</li>
+                    <li className="dcw-scan-stage dcw-scan-stage--active"><span className="dcw-scan-mark" aria-hidden="true" />Running the 10 detectors</li>
+                    <li className="dcw-scan-stage dcw-scan-stage--idle"><span className="dcw-scan-mark" aria-hidden="true" />Compiling your report</li>
+                  </ol>
+                  <div className="dcw-scan-ticker" aria-hidden="true">
+                    <span className="dcw-scan-ticker-h"><span className="dcw-scan-dot" />Inspecting</span>
+                    <span className="dcw-scan-ticker-row">cus_••••4f7n · sub_••••Q2x9</span>
+                    <span className="dcw-scan-ticker-row">evt_••••8aL0 · in_••••71Kd</span>
+                    <span className="dcw-scan-ticker-row">whk_••••3Kd2 · evt_••••9pV2</span>
+                  </div>
                 </div>
               </section>
 
@@ -532,6 +524,69 @@ export default async function Home({
                   <p className="dcw-stmt-foot">
                     12 of 14 findings priced · 90-day window · directional
                   </p>
+                </div>
+              </section>
+
+              {/* bottom-row depth — two small, half-faded surfaces that fill the
+                  empty space below the report and fade into the page via
+                  .dc-wall__fade: a single finding (proof) + the reconciliation
+                  diff (the wedge). */}
+              <section
+                className="dc-wall__card dc-wall__card--find dc-wall__card--soft"
+                aria-label="A single finding in detail"
+              >
+                <p className="dcw-cap">One finding · in detail</p>
+                <div className="dcw-find">
+                  <div className="dcw-find-head">
+                    <span className="dcw-find-sev">Critical</span>
+                    <span className="dcw-find-amt">$1,840.00</span>
+                  </div>
+                  <h3 className="dcw-find-name">
+                    Ghost customer — paying in Stripe, absent in your DB
+                  </h3>
+                  <p className="dcw-find-why">
+                    Active subscription and <b>$1,840</b> of paid invoices in
+                    Stripe, but no row in your customer export.
+                  </p>
+                  <div className="dcw-find-ids">
+                    <span className="dcw-find-id"><span className="dcw-find-id-k">customer</span> cus_••••4f7n</span>
+                    <span className="dcw-find-id"><span className="dcw-find-id-k">subscription</span> sub_••••Q2x9</span>
+                  </div>
+                </div>
+              </section>
+
+              <section
+                className="dc-wall__card dc-wall__card--diff dc-wall__card--soft"
+                aria-label="Reconciliation: Stripe vs your records"
+              >
+                <p className="dcw-cap">Example · Stripe vs your records</p>
+                <table className="dcw-diff">
+                  <thead>
+                    <tr>
+                      <th className="f" aria-hidden="true" />
+                      <th className="s">Per Stripe</th>
+                      <th className="r">Per your records</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="f">Plan</td>
+                      <td className="s muted">Pro · $99.00</td>
+                      <td className="r muted">Pro · $99.00</td>
+                    </tr>
+                    <tr>
+                      <td className="f">Status</td>
+                      <td className="s miss">past_due</td>
+                      <td className="r">active</td>
+                    </tr>
+                  </tbody>
+                </table>
+                <div className="dcw-redline">
+                  <span className="dcw-pen">Driftcheck</span>
+                  <span className="dcw-rtext">
+                    Card failed Mar 3, Stripe stopped collecting; your app still
+                    serves Pro. <b>$297.00</b> uncollected.
+                  </span>
                 </div>
               </section>
             </div>
