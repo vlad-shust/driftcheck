@@ -15,21 +15,22 @@ import { test, expect } from "@playwright/test";
 const VALID_UUID = "11111111-1111-1111-1111-111111111111";
 
 test.describe("/upgrade page", () => {
-  test("renders hero + pricing + form + info panel", async ({ page }) => {
+  test("renders hero + bridge + form + trust", async ({ page }) => {
     await page.goto(`/upgrade?audit_run=${VALID_UUID}`);
 
     await expect(page).toHaveTitle(/Driftcheck/);
 
-    // Hero headline: editorial line + italic accent.
-    await expect(page.getByRole("heading", { level: 2 })).toContainText(
-      /catch the next one/i,
+    // Hero headline (h1): editorial line + italic accent.
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      /you already did the hard part/i,
     );
-    await expect(page.getByRole("heading", { level: 2 })).toContainText(
-      /before it costs you/i,
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(
+      /keep watching/i,
     );
-    // Price + strap live inside the pricing card focal element.
-    await expect(page.locator(".dc-up__price-amount")).toContainText("$29");
-    await expect(page.locator(".dc-up__strap")).toContainText("14-day");
+
+    // Price + trial terms live in the pricing close block.
+    await expect(page.locator(".dc-up__price-amt")).toContainText("$29");
+    await expect(page.locator(".dc-up__price-sub")).toContainText("14-day");
 
     // Form has the email field + submit button.
     await expect(page.locator('input[name="email"]')).toBeVisible();
@@ -37,11 +38,11 @@ test.describe("/upgrade page", () => {
       page.getByRole("button", { name: /start the .*trial/i }),
     ).toBeVisible();
 
-    // Trust grid ("What runs / What we never do") below the email preview.
-    await expect(page.locator(".dc-up__trust-col")).toHaveCount(2);
+    // Detection-only trust strip + the four "never" lines.
     await expect(
-      page.locator(".dc-up__trust-col-head").first(),
-    ).toContainText(/runs/i);
+      page.getByRole("heading", { name: /we detect/i }),
+    ).toBeVisible();
+    await expect(page.locator(".dc-up__never li")).toHaveCount(4);
   });
 
   test("email + audit_run pre-fill: locks email when both are present", async ({
