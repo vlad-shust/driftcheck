@@ -16,8 +16,15 @@ import {
   WorkspaceId as toWorkspaceId,
   WebhookEndpointId as toWebhookEndpointId,
 } from "@/lib/types/brand";
-import type { AuditRunId, PriceId } from "@/lib/types/brand";
+import type {
+  AuditRunId,
+  AuditRunStatus,
+  DriftSeverity,
+  PriceId,
+} from "@/lib/types/brand";
 import type { Finding, StripeWebhookEndpoint } from "./types";
+import { findingTypeName } from "./finding-names";
+import { maskStripeId } from "@/lib/util/mask";
 import { buildIndexedCsv, type IndexedCsv } from "./csv-index";
 import { loadCsvFromStorage } from "@/lib/csv/from-storage";
 import { downloadEncryptedCsv } from "@/lib/storage/csv";
@@ -177,6 +184,87 @@ export async function getAuditRunOwnerEmail(
     .limit(1);
   return rows[0]?.email ?? null;
 }
+
+/** One real top finding for the /upgrade "snapshot you have" panel. */
+export interface UpgradeSnapshotFinding {
+  /** Founder-facing name (never the raw D-code). */
+  name: string;
+  /** Masked Stripe object id (`evt_••••YpBb`), or null when the finding has none. */
+  maskedId: string | null;
+  dollarImpactCents: number;
+}
+
+/**
+ * The real audit result the /upgrade bridge shows on the left — the snapshot
+ * the founder already has. Pulls the run's persisted rollup total + a few top
+ * findings (masked for display, same as the on-page report), so the page never
+ * fabricates a number. Returns null when the run id matched no row; callers
+ * fall back to a clearly-labeled example so a dev/preview hit still renders.
+ *
+ * `top` is populated only for a completed run with leakage — a still-running
+ * or clean run carries the status + total so the page can pick the right state.
+ */
+export async function loadUpgradeSnapshot(auditRunId: AuditRunId): Promise<{
+  status: AuditRunStatus;
+  totalLeakageCents: number;
+  findingsCount: number;
+  top: UpgradeSnapshotFinding[];
+} | null> {
+  const db = getDb();
+  const runRows = await db
+    .select({
+      status: auditRuns.status,
+      totalLeakageCents: auditRuns.totalLeakageCents,
+      findingsCount: auditRuns.findingsCount,
+    })
+    .from(auditRuns)
+    .where(eq(auditRuns.id, auditRunId))
+    .limit(1);
+  const run = runRows[0];
+  if (!run) return null;
+
+  let top: UpgradeSnapshotFinding[] = [];
+  if (run.status === "completed" && run.findingsCount > 0) {
+    const rows = await db
+      .select({
+        category: driftFindings.category,
+        severity: driftFindings.severity,
+        stripeObjectId: driftFindings.stripeObjectId,
+        dollarImpactCents: driftFindings.dollarImpactCents,
+      })
+      .from(driftFindings)
+      .where(eq(driftFindings.auditRunId, auditRunId));
+    // Money-first: the panel leads with the dollar total, so surface the
+    // biggest leaks (severity breaks ties). The on-page report ranks by
+    // severity instead — different surface, different intent.
+    top = rows
+      .sort(
+        (a, b) =>
+          b.dollarImpactCents - a.dollarImpactCents ||
+          SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity],
+      )
+      .slice(0, 3)
+      .map((r) => ({
+        name: findingTypeName(r.category),
+        maskedId: r.stripeObjectId ? maskStripeId(r.stripeObjectId) : null,
+        dollarImpactCents: r.dollarImpactCents,
+      }));
+  }
+
+  return {
+    status: run.status,
+    totalLeakageCents: run.totalLeakageCents,
+    findingsCount: run.findingsCount,
+    top,
+  };
+}
+
+const SEVERITY_RANK: Record<DriftSeverity, number> = {
+  critical: 0,
+  high: 1,
+  medium: 2,
+  low: 3,
+};
 
 export async function loadContext(auditRunId: AuditRunId): Promise<{
   workspaceId: ReturnType<typeof toWorkspaceId>;

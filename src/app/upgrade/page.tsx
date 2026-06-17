@@ -18,6 +18,10 @@ import {
   MONITOR_PRICE_USD,
   MONITOR_TRIAL_DAYS,
 } from "@/lib/brand";
+import { getCurrentUser } from "@/lib/auth/identity";
+import { loadUpgradeSnapshot } from "@/lib/recon/db-adapters";
+import { AuditRunId } from "@/lib/types/brand";
+import { buildSnapshotView } from "./snapshot-view";
 import { createCheckoutAction } from "./actions";
 
 type SearchParams = Promise<{
@@ -79,7 +83,24 @@ export default async function UpgradePage({
   const errorCode = (sp.error ?? "").toString();
   const errorMsg = ERROR_COPY[errorCode];
   const locked = Boolean(auditRunId && emailPrefill);
-  const backHref = auditRunId ? `/audits/${auditRunId}` : "/";
+
+  // Nav: returning customers get an "Account" link, everyone else "Sign in" —
+  // same conditional the audit-status + landing navs use. Never let an auth
+  // hiccup 500 this page.
+  const user = await getCurrentUser().catch(() => null);
+
+  // The left "snapshot you have" panel shows the founder's REAL audit result,
+  // not a fabricated figure. Load it from the same run the page is gated on.
+  // Read-only and fail-soft: any miss (no row yet, still running, DB blip, dev
+  // bypass with no audit_run) falls back to a clearly-labeled example so the
+  // layout still renders.
+  let snapshot: Awaited<ReturnType<typeof loadUpgradeSnapshot>> = null;
+  if (auditRunId && UUID_RE.test(auditRunId)) {
+    snapshot = await loadUpgradeSnapshot(AuditRunId(auditRunId)).catch(
+      () => null,
+    );
+  }
+  const snap = buildSnapshotView(snapshot);
 
   return (
     <div className="dc-page dc-up">
@@ -94,9 +115,15 @@ export default async function UpgradePage({
             {BRAND_NAME}
           </Link>
           <nav className="dc-nav__actions" aria-label="Primary">
-            <Link className="dc-nav__link" href={backHref}>
-              Back to the audit
-            </Link>
+            {user ? (
+              <Link className="dc-nav__signin" href="/account">
+                Account
+              </Link>
+            ) : (
+              <Link className="dc-nav__signin" href="/signin">
+                Sign in
+              </Link>
+            )}
           </nav>
         </div>
       </header>
@@ -165,45 +192,45 @@ export default async function UpgradePage({
           aria-label="From your audit to the nightly monitor"
         >
           <div className="dc-up__bridge">
-            {/* Left: the snapshot you have */}
+            {/* Left: the snapshot you have — the founder's REAL audit result. */}
             <div className="dc-up__panel dc-up__snap">
               <div className="dc-up__panel-head">
-                <span className="dc-up__tag">The snapshot you have</span>
-                <span className="dc-up__stamp">Today · done</span>
+                <span className="dc-up__tag">{snap.tag}</span>
+                <span className="dc-up__stamp">{snap.stamp}</span>
               </div>
-              <div className="dc-up__snap-amt">$4,368.00</div>
-              <p className="dc-up__snap-cap">
-                One point in time, true the morning you ran it. Drift doesn&rsquo;t
-                stop there.
-              </p>
-              <div className="dc-up__snap-list">
-                <div className="dc-up__snap-row">
-                  <span className="dc-up__snap-nm">
-                    Silent webhook failure
-                    <span className="dc-up__snap-id">evt_1Pf6Sc••••YpBb</span>
-                  </span>
-                  <span className="dc-up__snap-v">$2,317.00</span>
-                </div>
-                <div className="dc-up__snap-row">
-                  <span className="dc-up__snap-nm">
-                    Ghost customer
-                    <span className="dc-up__snap-id">cus_PfXZ••••def1g</span>
-                  </span>
-                  <span className="dc-up__snap-v">$847.00</span>
-                </div>
-                <div className="dc-up__snap-row">
-                  <span className="dc-up__snap-nm">
-                    Stuck dunning
-                    <span className="dc-up__snap-id">sub_1Pf6QX••••u4yRh</span>
-                  </span>
-                  <span className="dc-up__snap-v">$1,204.00</span>
-                </div>
+              <div
+                className={`dc-up__snap-amt${
+                  snap.amountTone === "neutral" ? " dc-up__snap-amt--neutral" : ""
+                }`}
+              >
+                {snap.amount}
               </div>
+              <p className="dc-up__snap-cap">{snap.caption}</p>
+              {snap.rows.length > 0 ? (
+                <div className="dc-up__snap-list">
+                  {snap.rows.map((r, i) => (
+                    <div className="dc-up__snap-row" key={i}>
+                      <span className="dc-up__snap-nm">
+                        {r.name}
+                        {r.maskedId ? (
+                          <span className="dc-up__snap-id">{r.maskedId}</span>
+                        ) : null}
+                      </span>
+                      <span className="dc-up__snap-v">{r.value}</span>
+                    </div>
+                  ))}
+                  {snap.more > 0 ? (
+                    <div className="dc-up__snap-more">
+                      + {snap.more} more in your full report
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
               <p className="dc-up__snap-foot">
                 <span className="dc-up__snap-done" aria-hidden>
                   <CheckIcon />
                 </span>
-                Delivered to your inbox as a signed PDF.
+                {snap.foot}
               </p>
             </div>
 
@@ -219,7 +246,8 @@ export default async function UpgradePage({
               <p className="dc-up__watch-intro">
                 Every night at 06:00 UTC the same detectors re-run.{" "}
                 <b>Silent when nothing changed.</b> You only hear from us when
-                there&rsquo;s something to act on.
+                there&rsquo;s something to act on. The nights below are an
+                example of what that looks like.
               </p>
               <div className="dc-up__timeline">
                 <div className="dc-up__node dc-up__node--quiet">
@@ -317,19 +345,56 @@ export default async function UpgradePage({
                 to start; the card is prompted on day {MONITOR_TRIAL_DAYS} via the
                 Stripe Customer Portal, where you can also cancel.
               </p>
-              <ul className="dc-up__incl">
-                <li>
-                  Nightly reconcile of all {DETECTOR_COUNT_WORD} detectors against
-                  your data
-                </li>
-                <li>
-                  An email digest the morning new drift appears, silence otherwise
-                </li>
-                <li>
-                  A quarterly investor-diligence PDF, <b>signed and dated</b>, for
-                  a data room
-                </li>
-              </ul>
+              <div className="dc-up__incl">
+                <details className="dc-up__incl-item">
+                  <summary className="dc-up__incl-sum">
+                    <span className="dc-up__incl-ic" aria-hidden />
+                    <span className="dc-up__incl-t">
+                      Nightly reconcile of all {DETECTOR_COUNT_WORD} detectors
+                      against your data
+                    </span>
+                  </summary>
+                  <div className="dc-up__incl-body">
+                    At 06:00 UTC we re-pull your Stripe and re-run the same{" "}
+                    {DETECTOR_COUNT_WORD}{" "}
+                    detectors that produced this audit: webhook drops, ghost
+                    customers, plan and price drift, dunning,
+                    trials, expiring cards, and uncollected subscriptions. The same
+                    checks on a schedule, so a new gap can&rsquo;t sit unnoticed for
+                    weeks.
+                  </div>
+                </details>
+                <details className="dc-up__incl-item">
+                  <summary className="dc-up__incl-sum">
+                    <span className="dc-up__incl-ic" aria-hidden />
+                    <span className="dc-up__incl-t">
+                      An email digest the morning new drift appears, silence
+                      otherwise
+                    </span>
+                  </summary>
+                  <div className="dc-up__incl-body">
+                    You only hear from us when a detector fires on something new. No
+                    new drift, no email. When something does appear, it lands by
+                    06:05 UTC with the masked id and the dollar impact, in time for
+                    your standup.
+                  </div>
+                </details>
+                <details className="dc-up__incl-item">
+                  <summary className="dc-up__incl-sum">
+                    <span className="dc-up__incl-ic" aria-hidden />
+                    <span className="dc-up__incl-t">
+                      A quarterly investor-diligence PDF, <b>signed and dated</b>,
+                      for a data room
+                    </span>
+                  </summary>
+                  <div className="dc-up__incl-body">
+                    Once a quarter we generate a signed, dated PDF of your
+                    billing-integrity posture: what we checked, what drifted, and
+                    what&rsquo;s clean. Drop it straight into a data room when you
+                    raise or sell.
+                  </div>
+                </details>
+              </div>
             </div>
 
             <div className="dc-up__close-right">

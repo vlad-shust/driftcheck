@@ -43,6 +43,29 @@ test.describe("/upgrade page", () => {
       page.getByRole("heading", { name: /we detect/i }),
     ).toBeVisible();
     await expect(page.locator(".dc-up__never li")).toHaveCount(4);
+
+    // Nav carries the account entry point. Signed-out (no session in e2e) it's
+    // a "Sign in" chip; returning customers get "Account" — same conditional
+    // the audit-status nav uses.
+    await expect(
+      page.locator(".dc-nav__actions").getByRole("link", {
+        name: /^(sign in|account)$/i,
+      }),
+    ).toBeVisible();
+  });
+
+  test("pricing 'what's included' rows are collapsible sections", async ({
+    page,
+  }) => {
+    await page.goto(`/upgrade?audit_run=${VALID_UUID}`);
+    const items = page.locator(".dc-up__incl-item");
+    await expect(items).toHaveCount(3);
+    // Collapsed by default — the detail body is hidden until expanded.
+    const firstBody = items.first().locator(".dc-up__incl-body");
+    await expect(firstBody).toBeHidden();
+    // Clicking the summary expands it (native <details>, no client JS).
+    await items.first().locator("summary").click();
+    await expect(firstBody).toBeVisible();
   });
 
   test("email + audit_run pre-fill: locks email when both are present", async ({
