@@ -86,12 +86,14 @@ export async function createCheckoutSession(
       : { allow_promotion_codes: true }),
     // EU customers expect VAT computed at checkout + B2B reverse-charge
     // when they supply a VAT ID. Both are env-gated so the flag stays off
-    // until Stripe Tax is configured.
+    // until Stripe Tax is configured. Do NOT add `customer_update` here:
+    // Stripe rejects it unless a `customer` id is passed (we pass
+    // `customer_email`, so Checkout creates the customer and saves the
+    // collected address automatically) — including it 400s every checkout.
     ...(taxEnabled
       ? {
           automatic_tax: { enabled: true },
           tax_id_collection: { enabled: true },
-          customer_update: { address: "auto", name: "auto" },
         }
       : {}),
     // success_url MUST land on a Route Handler, not the /account page —
@@ -171,7 +173,6 @@ export async function createAuditCheckoutSession(
       ? {
           automatic_tax: { enabled: true },
           tax_id_collection: { enabled: true },
-          customer_update: { address: "auto", name: "auto" },
         }
       : {}),
     success_url: `${args.origin}/api/billing/audit-success?session_id={CHECKOUT_SESSION_ID}`,
@@ -245,7 +246,6 @@ export async function createMonitorTrialCheckoutSession(
       ? {
           automatic_tax: { enabled: true },
           tax_id_collection: { enabled: true },
-          customer_update: { address: "auto", name: "auto" },
         }
       : {}),
     // Reuses the subscription success route (sets the session cookie + lands on
@@ -316,7 +316,6 @@ export async function createRerunCheckoutSession(
       ? {
           automatic_tax: { enabled: true },
           tax_id_collection: { enabled: true },
-          customer_update: { address: "auto", name: "auto" },
         }
       : {}),
     success_url: `${args.origin}/api/billing/rerun-success?session_id={CHECKOUT_SESSION_ID}`,

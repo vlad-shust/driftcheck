@@ -87,6 +87,25 @@ describe("createCheckoutSession", () => {
     }
   });
 
+  it("enables automatic tax WITHOUT customer_update (which 400s when no customer is set)", async () => {
+    const prev = process.env["STRIPE_AUTOMATIC_TAX"];
+    process.env["STRIPE_AUTOMATIC_TAX"] = "true";
+    try {
+      const { stripe, create } = stubStripe();
+      await createCheckoutSession(BASE_ARGS, { stripe });
+      const params = create.mock.calls[0]?.[0] as Stripe.Checkout.SessionCreateParams;
+      expect(params.automatic_tax).toEqual({ enabled: true });
+      expect(params.tax_id_collection).toEqual({ enabled: true });
+      // We pass customer_email (Checkout creates the customer), so customer_update
+      // is invalid and would 400 the call. It must never be present.
+      expect(params.customer_update).toBeUndefined();
+      expect(params.customer).toBeUndefined();
+    } finally {
+      if (prev === undefined) delete process.env["STRIPE_AUTOMATIC_TAX"];
+      else process.env["STRIPE_AUTOMATIC_TAX"] = prev;
+    }
+  });
+
   it("threads audit_run_id into metadata + client_reference_id + cancel_url", async () => {
     const { stripe, create } = stubStripe();
     await createCheckoutSession(
