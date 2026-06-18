@@ -60,7 +60,6 @@ describe("AuditReport — cover", () => {
       totalLeakageCents: 17300,
     });
     expect(html).toContain("Stripe Leak Audit");
-    expect(html).toContain("Acme Inc");
     expect(html).toContain("****9876");
     expect(html).toMatch(/\$173/);
     expect(html).toContain("1 crit");

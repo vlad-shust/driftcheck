@@ -127,8 +127,7 @@ function CoverPage(
           {BRAND_NAME}
         </span>
         <span className="meta">
-          {props.scanAt.toISOString().slice(0, 10)} ·{" "}
-          {props.workspaceDisplayName ?? "Workspace"} · acct ****
+          {props.scanAt.toISOString().slice(0, 10)} · acct ****
           {props.stripeAccountIdLast4}
         </span>
       </header>

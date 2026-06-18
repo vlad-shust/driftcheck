@@ -62,7 +62,6 @@ describe("generateAuditPdf", () => {
     const html = stub.setContent.mock.calls[0]?.[0] as string;
     expect(html).toContain("<!DOCTYPE html>");
     expect(html).toContain("Stripe Leak Audit");
-    expect(html).toContain("Acme");
     expect(html).toContain("****9876");
 
     expect(stub.pdf).toHaveBeenCalledOnce();
