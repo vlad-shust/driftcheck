@@ -9,12 +9,13 @@
 // The hero's wall plates are static server-rendered HTML.
 
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { AuditModal, AuditTrigger } from "./audit-modal";
+import { AuthNavLink, UpgradeBanner } from "./home-islands";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { DetectorCards } from "@/components/dc/detector-cards";
 import { FaqAccordion } from "@/components/dc/faq-accordion";
-import { getCurrentUser } from "@/lib/auth/identity";
 import { faqPageJsonLd } from "@/lib/seo/faq-jsonld";
 import {
   BRAND_NAME,
@@ -253,20 +254,6 @@ const FAQ: ReadonlyArray<{ q: string; aText: string; a: React.ReactNode }> = [
   },
 ];
 
-type SearchParams = Promise<{
-  from?: string;
-  reason?: string;
-}>;
-
-// Reads `searchParams` to render the upgrade-gate bounce banner.
-// Force-dynamic keeps the banner state correct when /upgrade redirects.
-export const dynamic = "force-dynamic";
-
-const BANNER_COPY: Record<string, string> = {
-  invalid_audit:
-    "We couldn't match that audit. Run a fresh one below and we'll take it from there.",
-};
-
 /** Stripe's brand mark — a third-party logo for instant "this is about Stripe"
  *  recognition (Marc Lou feedback, 2026-06-10). Updated 2026-06-14 to Stripe's
  *  current mark (their 2024 rebrand: #533AFD squircle + white tilted-card
@@ -312,19 +299,7 @@ function SignInMeta(): React.ReactNode {
   );
 }
 
-export default async function Home({
-  searchParams,
-}: {
-  searchParams: SearchParams;
-}): Promise<React.ReactNode> {
-  const sp = await searchParams;
-  const bannerCopy =
-    sp.from === "upgrade" ? BANNER_COPY[(sp.reason ?? "").toString()] : undefined;
-  // Auth-aware nav: a returning signed-in user gets a one-click path to their
-  // account instead of a "Sign In" link that bounces them through the form.
-  // The page is already force-dynamic, so reading the session cookie is safe.
-  const user = await getCurrentUser();
-
+export default function Home(): React.ReactNode {
   return (
     <div className="dc-page flex flex-1 flex-col">
       <script
@@ -349,11 +324,7 @@ export default async function Home({
           <nav className="dc-nav__actions" aria-label="Primary">
             <a className="dc-nav__link dc-nav__link--section" href="#pricing">Pricing</a>
             <Link className="dc-nav__link dc-nav__link--section" href="/demo">Sample</Link>
-            {user ? (
-              <Link className="dc-nav__signin" href="/account">Account</Link>
-            ) : (
-              <Link className="dc-nav__signin" href="/signin">Sign In</Link>
-            )}
+            <AuthNavLink />
             <ThemeToggle />
           </nav>
         </div>
@@ -687,11 +658,9 @@ export default async function Home({
         {/* Pricing */}
         <section id="pricing" className="dc-pricing" aria-labelledby="pricing-h2">
           <div className="dc-container">
-            {bannerCopy ? (
-              <div role="status" className="dc-notice">
-                {bannerCopy}
-              </div>
-            ) : null}
+            <Suspense fallback={null}>
+              <UpgradeBanner />
+            </Suspense>
             <div className="dc-pricing__head">
               <p className="dc-pricing__eyebrow">Pricing</p>
               <h2 id="pricing-h2" className="dc-pricing__h2">
@@ -747,9 +716,7 @@ export default async function Home({
                 {/* No account needed for the one-time audits — just an empty
                     height-matched spacer so all three CTAs bottom-align with the
                     Monitor card's sign-in line. */}
-                {user?.email ? null : (
-                  <p className="dc-pricing__cta-spacer" aria-hidden="true" />
-                )}
+                <p className="dc-pricing__cta-spacer" aria-hidden="true" />
               </AuditTrigger>
 
               <AuditTrigger
@@ -787,9 +754,7 @@ export default async function Home({
                 <span className="dc-pricing__cta">
                   Run the full audit
                 </span>
-                {user?.email ? null : (
-                  <p className="dc-pricing__cta-spacer" aria-hidden="true" />
-                )}
+                <p className="dc-pricing__cta-spacer" aria-hidden="true" />
               </AuditTrigger>
 
               {/* Monitor — the one filled CTA (DESIGN.md). Logged-out clicks go
@@ -798,9 +763,7 @@ export default async function Home({
                   Either way the first scan is FREE behind a card-required trial. */}
               <AuditTrigger
                 tier="data"
-                {...(user?.email
-                  ? { mode: "monitor_trial" as const, email: user.email }
-                  : { href: "/signin?next=/?start=monitor" })}
+                href="/signin?next=/?start=monitor"
                 className="dc-pricing__tier dc-pricing__tier--accent"
                 ariaLabel={`Monitor — $${MONITOR_PRICE_USD}/mo continuous monitoring; sign in to run your first audit free, then nightly; ${MONITOR_TRIAL_DAYS}-day trial`}
               >
@@ -839,7 +802,7 @@ export default async function Home({
                 {/* Sign-in is required to start the monitor (the free scan +
                     trial bind to an account). Only surfaced when logged out —
                     a signed-in user goes straight to the trial modal. */}
-                {user?.email ? null : <SignInMeta />}
+                <SignInMeta />
               </AuditTrigger>
             </div>
           </div>
@@ -876,7 +839,7 @@ export default async function Home({
           </div>
         </div>
       </footer>
-      <AuditModal {...(user?.email ? { initialEmail: user.email } : {})} />
+      <AuditModal />
     </div>
   );
 }

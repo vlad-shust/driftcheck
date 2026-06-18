@@ -17,6 +17,7 @@ import {
   MONITOR_TRIAL_HEADLINE,
   MONITOR_TRIAL_SUBHEAD,
 } from "@/lib/brand";
+import { useSessionEmail } from "@/components/dc/use-session-email";
 
 const OPEN_EVENT = "dc:audit-open";
 
@@ -114,14 +115,7 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** The dialog itself. Mount once near the page root. */
-export function AuditModal({
-  initialEmail,
-}: {
-  /** Signed-in user's email, threaded into the monitor-trial auto-open (after
-   *  returning from /signin?next=/?start=monitor) so the locked email field is
-   *  prefilled. Undefined for logged-out visitors. */
-  initialEmail?: string;
-} = {}): React.ReactNode {
+export function AuditModal(): React.ReactNode {
   const [open, setOpen] = useState(false);
   const [tier, setTier] = useState<AuditTier>("key");
   // Bumped on each open so the form remounts fresh (clears a prior session's
@@ -130,6 +124,9 @@ export function AuditModal({
   const [notice, setNotice] = useState<ModalNotice | null>(null);
   const [email, setEmail] = useState<string | null>(null);
   const [mode, setMode] = useState<IntakeMode>("audit");
+  // Signed-in email, fetched client-side so the page can stay statically
+  // rendered. `undefined` while loading, `null` logged out, else the email.
+  const sessionEmail = useSessionEmail();
   const panelRef = useRef<HTMLDivElement>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
 
@@ -157,10 +154,14 @@ export function AuditModal({
   }, []);
 
   // Returning signed-in from /signin?next=/?start=monitor (or bouncing off a
-  // canceled trial checkout, /?monitor_trial_canceled=1): strip the param so a
-  // refresh / Back doesn't reopen, then open the monitor-trial modal with the
-  // signed-in email prefilled. Mirrors the payment_canceled effect below.
+  // canceled trial checkout, /?monitor_trial_canceled=1): once the session
+  // resolves, strip the param (so a refresh / Back can't reopen or loop) and,
+  // if signed in, open the monitor-trial modal with the email prefilled.
+  // Mirrors the payment_canceled effect below. Waits for sessionEmail to
+  // resolve (undefined = still loading) so a statically rendered page, which
+  // has no server-known user, still opens the modal after sign-in.
   useEffect(() => {
+    if (sessionEmail === undefined) return;
     const params = new URLSearchParams(window.location.search);
     const startMonitor = params.get("start") === "monitor";
     const trialCanceled = params.get("monitor_trial_canceled") === "1";
@@ -179,18 +180,18 @@ export function AuditModal({
     // covers BOTH ?start=monitor (hand-typed while logged out) and a
     // ?monitor_trial_canceled bounce after the session expired mid-checkout.
     // Land cleanly on the page instead; a re-auth via the card gets them back.
-    if (!initialEmail) return;
+    if (!sessionEmail) return;
     window.dispatchEvent(
       new CustomEvent<OpenDetail>(OPEN_EVENT, {
         detail: {
           tier: "data",
           mode: "monitor_trial",
           ...(trialCanceled ? { notice: "monitor_trial_canceled" } : {}),
-          ...(initialEmail ? { email: initialEmail } : {}),
+          email: sessionEmail,
         },
       }),
     );
-  }, [initialEmail]);
+  }, [sessionEmail]);
 
   // Returning from a CANCELED paid-audit checkout: Stripe's cancel_url sends the
   // user to `/?audit_canceled=1&tier=…`. Strip the params (so a refresh / Back
