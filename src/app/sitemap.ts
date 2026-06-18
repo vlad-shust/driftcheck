@@ -19,7 +19,6 @@ const ROUTES = [
   { path: "/compare/baremetrics", changeFrequency: "monthly", priority: 0.6 },
   { path: "/compare/churnkey-stunning", changeFrequency: "monthly", priority: 0.6 },
   { path: "/compare/stripe-billing-alerts", changeFrequency: "monthly", priority: 0.6 },
-  { path: "/upgrade", changeFrequency: "monthly", priority: 0.6 },
   { path: "/privacy", changeFrequency: "yearly", priority: 0.2 },
   { path: "/terms", changeFrequency: "yearly", priority: 0.2 },
 ] satisfies ReadonlyArray<{
