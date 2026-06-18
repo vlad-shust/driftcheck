@@ -138,15 +138,19 @@ function buildDeps(opts: {
 function rerunCheckoutEvent(overrides: {
   id?: string;
   auditRunId?: string;
+  type?: string;
+  paymentStatus?: string;
 } = {}): Stripe.Event {
   const arid = overrides.auditRunId ?? "55555555-1234-4234-8234-555555555555";
   return {
     id: overrides.id ?? "evt_test_rerun_1",
-    type: "checkout.session.completed",
+    type: overrides.type ?? "checkout.session.completed",
     data: {
       object: {
         id: "cs_test_rerun",
         mode: "payment",
+        status: "complete",
+        payment_status: overrides.paymentStatus ?? "paid",
         metadata: { kind: "rerun", audit_run_id: arid },
         client_reference_id: `rerun:${arid}`,
         // Deliberately NO `subscription` — the old path would 500 here.
@@ -299,15 +303,19 @@ function paidAuditCheckoutEvent(overrides: {
   id?: string;
   auditRunId?: string;
   email?: string | null;
+  type?: string;
+  paymentStatus?: string;
 } = {}): Stripe.Event {
   const arid = overrides.auditRunId ?? "66666666-1234-4234-8234-666666666666";
   return {
     id: overrides.id ?? "evt_test_paid_audit_1",
-    type: "checkout.session.completed",
+    type: overrides.type ?? "checkout.session.completed",
     data: {
       object: {
         id: "cs_test_paid_audit",
         mode: "payment",
+        status: "complete",
+        payment_status: overrides.paymentStatus ?? "paid",
         metadata: { kind: "paid_audit", audit_run_id: arid },
         client_reference_id: `paid_audit:${arid}`,
         customer_details: { email: overrides.email ?? "buyer@example.com" },
@@ -346,6 +354,58 @@ describe("handleBillingWebhook — paid entry audit", () => {
     const { deps, spies } = buildDeps();
     await handleBillingWebhook(paidAuditCheckoutEvent(), deps);
     expect(spies.markProcessed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("handleBillingWebhook — payment_status gate (delayed payments)", () => {
+  it("does NOT fulfill a paid_audit session whose payment_status is unpaid", async () => {
+    const { deps, spies } = buildDeps();
+    const out = await handleBillingWebhook(
+      paidAuditCheckoutEvent({ paymentStatus: "unpaid" }),
+      deps,
+    );
+    // Ignored (not fulfilled) — a delayed method can still fail; we wait for
+    // checkout.session.async_payment_succeeded.
+    expect(out.kind).toBe("ignored");
+    expect(spies.fulfillPaidAudit).not.toHaveBeenCalled();
+  });
+
+  it("does NOT fulfill a rerun session whose payment_status is unpaid", async () => {
+    const { deps, spies } = buildDeps();
+    const out = await handleBillingWebhook(
+      rerunCheckoutEvent({ paymentStatus: "unpaid" }),
+      deps,
+    );
+    expect(out.kind).toBe("ignored");
+    expect(spies.fulfillRerun).not.toHaveBeenCalled();
+  });
+
+  it("fulfills a paid_audit on checkout.session.async_payment_succeeded once paid", async () => {
+    const { deps, spies } = buildDeps();
+    const out = await handleBillingWebhook(
+      paidAuditCheckoutEvent({
+        id: "evt_async_paid_audit_1",
+        type: "checkout.session.async_payment_succeeded",
+        paymentStatus: "paid",
+      }),
+      deps,
+    );
+    expect(out.kind).toBe("processed");
+    expect(spies.fulfillPaidAudit).toHaveBeenCalledTimes(1);
+  });
+
+  it("fulfills a rerun on checkout.session.async_payment_succeeded once paid", async () => {
+    const { deps, spies } = buildDeps();
+    const out = await handleBillingWebhook(
+      rerunCheckoutEvent({
+        id: "evt_async_rerun_1",
+        type: "checkout.session.async_payment_succeeded",
+        paymentStatus: "paid",
+      }),
+      deps,
+    );
+    expect(out.kind).toBe("processed");
+    expect(spies.fulfillRerun).toHaveBeenCalledTimes(1);
   });
 });
 

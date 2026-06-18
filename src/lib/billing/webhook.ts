@@ -276,22 +276,29 @@ async function dispatch(
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
-      // A $12.99 re-run is a one-time `payment` session and carries
-      // `kind:"rerun"` metadata. It MUST NOT fall through to
-      // handleCheckoutCompleted, which requires a `subscription` field and
-      // 500s without one. Branch here.
-      const rerunOriginating = rerunAuditRunIdFromSession(session);
-      if (rerunOriginating) {
-        return handleRerunCheckout(session, rerunOriginating, deps);
-      }
-      // A paid ENTRY audit is also a one-time `payment` session, tagged
-      // `kind:"paid_audit"`. Branch it before the subscription handler (which
-      // requires a `subscription` field) so it fires the deferred pipeline.
-      const paidAuditRunId = paidAuditRunIdFromSession(session);
-      if (paidAuditRunId) {
-        return handlePaidAuditCheckout(session, paidAuditRunId, deps);
-      }
+      // One-time `payment` sessions (a $12.99 re-run or a paid ENTRY audit)
+      // carry `kind` metadata and MUST NOT fall through to
+      // handleCheckoutCompleted (which requires a `subscription` field and
+      // 500s without one). Handle them first — gated on payment actually being
+      // captured. A non-one-time session returns null → subscription path.
+      const oneTime = await dispatchOneTimeCheckout(session, event.type, deps);
+      if (oneTime) return oneTime;
       return handleCheckoutCompleted(session, deps);
+    }
+    case "checkout.session.async_payment_succeeded": {
+      // Delayed-notification methods (bank debit / SEPA) fire
+      // `checkout.session.completed` with payment_status:"unpaid" first, then
+      // this once the charge clears — that's where we fulfill the one-time
+      // audit/rerun for them. (Requires the Stripe webhook endpoint to
+      // subscribe to this event; without the subscription it's simply never
+      // delivered and card payments are unaffected.)
+      const session = event.data.object as Stripe.Checkout.Session;
+      return (
+        (await dispatchOneTimeCheckout(session, event.type, deps)) ?? {
+          kind: "ignored",
+          eventType: event.type,
+        }
+      );
     }
     case "customer.subscription.created":
     case "customer.subscription.updated":
@@ -402,9 +409,51 @@ async function handleCheckoutCompleted(
   };
 }
 
+// Rerun + paid-entry audits are one-time `payment` Checkout sessions tagged via
+// metadata. Returns a result when the session is one of those, or null when it
+// isn't (so checkout.session.completed falls through to the subscription
+// handler).
+//
+// Gates on payment_status:"paid" BEFORE fulfilling — a delayed-notification
+// method (bank debit / SEPA) fires `completed` while still "unpaid", and
+// fulfilling then would email the finished paid PDF for a charge that can still
+// fail. The real fulfillment for those arrives via async_payment_succeeded.
+// Mirrors the sync success-route guards (rerun-fulfillment / paid-audit-
+// fulfillment both require status==="complete" && payment_status==="paid").
+async function dispatchOneTimeCheckout(
+  session: Stripe.Checkout.Session,
+  eventType: string,
+  deps: WebhookDeps,
+): Promise<WebhookResult | null> {
+  const rerunOriginating = rerunAuditRunIdFromSession(session);
+  const paidAuditRunId = rerunOriginating
+    ? null
+    : paidAuditRunIdFromSession(session);
+  if (!rerunOriginating && !paidAuditRunId) return null;
+
+  if (session.status !== "complete" || session.payment_status !== "paid") {
+    // Not captured yet (or it failed). Don't fulfill — wait for
+    // async_payment_succeeded. Marked processed so Stripe stops retrying THIS
+    // delivery; the paid event arrives as a separate, idempotent one.
+    return { kind: "ignored", eventType };
+  }
+
+  // Pass the actual event type through (async vs completed) for telemetry.
+  if (rerunOriginating) {
+    return handleRerunCheckout(session, rerunOriginating, eventType, deps);
+  }
+  return handlePaidAuditCheckout(
+    session,
+    paidAuditRunId as string,
+    eventType,
+    deps,
+  );
+}
+
 async function handleRerunCheckout(
   session: Stripe.Checkout.Session,
   originatingAuditRunId: string,
+  eventType: string,
   deps: WebhookDeps,
 ): Promise<WebhookResult> {
   const { newRunId } = await deps.fulfillRerun({
@@ -413,7 +462,7 @@ async function handleRerunCheckout(
   });
   return {
     kind: "processed",
-    eventType: "checkout.session.completed",
+    eventType,
     details: { kind: "rerun", newRunId },
   };
 }
@@ -421,6 +470,7 @@ async function handleRerunCheckout(
 async function handlePaidAuditCheckout(
   session: Stripe.Checkout.Session,
   auditRunId: string,
+  eventType: string,
   deps: WebhookDeps,
 ): Promise<WebhookResult> {
   const { auditRunId: runId } = await deps.fulfillPaidAudit({
@@ -430,7 +480,7 @@ async function handlePaidAuditCheckout(
   });
   return {
     kind: "processed",
-    eventType: "checkout.session.completed",
+    eventType,
     details: { kind: "paid_audit", auditRunId: runId },
   };
 }
