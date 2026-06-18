@@ -483,6 +483,70 @@ describe("runScan", () => {
     expect(finding.dollarImpactCents).toBe(1900);
   });
 
+  it("D5 fan-out: one failed per-customer lookup degrades that customer, not the whole audit", async () => {
+    // An AsyncIterable whose first .next() rejects — simulates a per-customer
+    // /v1/subscriptions lookup that exhausts retries.
+    const throwingSubs = (): AsyncIterable<StripeSubscription> => ({
+      [Symbol.asyncIterator]() {
+        return {
+          next: () =>
+            Promise.reject(new Error("stripe 503 on customer subscriptions")),
+        };
+      },
+    });
+    const ghostInvoices = [
+      invoice({ id: "in_a", customer: "cus_ok", email: "ok@x.io", amount: 5000 }),
+      invoice({ id: "in_b", customer: "cus_boom", email: "boom@x.io", amount: 3000 }),
+    ];
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const failed = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [row({ email: "in-csv@example.com" })],
+      buildStripeClient: vi.fn().mockReturnValue(
+        buildMockStripeClient({
+          listWebhookEndpoints: () =>
+            iterate<StripeWebhookEndpoint>([endpoint("we_1")]),
+          listPaidInvoicesSince: () => iterate<StripeInvoice>(ghostInvoices),
+          listSubscriptionsForCustomer: (id: string) =>
+            id === "cus_boom"
+              ? throwingSubs()
+              : iterate<StripeSubscription>([
+                  {
+                    id: "sub_ok",
+                    status: "active",
+                    customer: "cus_ok",
+                    created: 1735689600,
+                  },
+                ]),
+        }),
+      ),
+      persistFindings: persist,
+      markFailed: failed,
+    });
+
+    const out = await runScan(RUN, deps);
+    // The audit COMPLETES despite the one throwing lookup (pre-fix: Promise.all
+    // rejected → markFailed → every finding discarded).
+    expect(out.ok).toBe(true);
+    expect(failed).not.toHaveBeenCalled();
+    const d5 = persist.mock.calls[0]?.[0].findings.filter(
+      (f: { category: string }) => f.category === "D5",
+    );
+    expect(d5).toHaveLength(2);
+    // The failed lookup degrades that ghost to the one-time-only default (high).
+    const boom = d5.find(
+      (f: { stripeObjectId: string }) => f.stripeObjectId === "cus_boom",
+    );
+    expect(boom.severity).toBe("high");
+    // And the partial failure is surfaced, not swallowed.
+    expect(
+      out.partialErrors?.some((e: string) =>
+        /ghost-status lookups failed/.test(e),
+      ),
+    ).toBe(true);
+  });
+
   // ── D3-specific cases ────────────────────────────────────────────────────
 
   it("runs D3 end-to-end: Stripe-active + CSV-canceled → critical finding", async () => {
@@ -513,6 +577,41 @@ describe("runScan", () => {
     expect(d3).toBeDefined();
     expect(d3.severity).toBe("critical");
     expect(d3.stripeObjectId).toBe("sub_d3");
+  });
+
+  it("D3 leaked_service catches an active sub created BEFORE the 90d window (reads the active-subs pull, not just created-since)", async () => {
+    const persist = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      csvBlobRef: "csv-uploads/ws/run.csv.enc",
+      csvRows: [
+        row({
+          externalCustomerId: "cus_old",
+          email: "old@x.io",
+          status: "canceled",
+        }),
+      ],
+      // Sub is older than 90d → absent from listSubscriptionsCreatedSince,
+      // present ONLY in the unwindowed active-subs pull. Pre-fix, D3 read only
+      // the created-since pull and missed this critical refund-liability leak.
+      subscriptionsCreated: [],
+      activeSubscriptions: [
+        {
+          id: "sub_old_active",
+          status: "active",
+          customer: { id: "cus_old", email: "old@x.io" },
+          created: 1600000000,
+        },
+      ],
+      persistFindings: persist,
+    });
+    const out = await runScan(RUN, deps);
+    expect(out.ok).toBe(true);
+    const d3 = persist.mock.calls[0]?.[0].findings.find(
+      (f: { category: string }) => f.category === "D3",
+    );
+    expect(d3).toBeDefined();
+    expect(d3.severity).toBe("critical");
+    expect(d3.stripeObjectId).toBe("sub_old_active");
   });
 
   it("skips D3 entirely when csvBlobRef is null (D2 still runs; subs paginator not called)", async () => {

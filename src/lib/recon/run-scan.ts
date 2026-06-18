@@ -254,29 +254,59 @@ export async function runScan(
         for (const agg of aggregates.values()) {
           if (!indexedCsv.byEmail.has(agg.email)) ghostIds.push(agg.customerId);
         }
-        const ghostSubStatus = await fetchSubStatusForCustomers(
-          client,
-          ghostIds,
-        );
+        const ghost = await fetchSubStatusForCustomers(client, ghostIds);
+        if (ghost.failedCount > 0) {
+          // Degraded, not fatal: a per-customer lookup that exhausted retries
+          // falls back to "one_time_only" (D5's default for a missing id)
+          // instead of aborting the whole audit. Surfaced like the other
+          // partial-pull failures.
+          const msg = `listSubscriptionsForCustomer: ${ghost.failedCount} of ${ghostIds.length} ghost-status lookups failed (degraded to one-time)`;
+          partialErrors.push(msg);
+          // eslint-disable-next-line no-console
+          console.warn(
+            "[runScan] partial ghost-status failure",
+            loggerSafe({
+              auditRunId,
+              failedCount: ghost.failedCount,
+              total: ghostIds.length,
+            }),
+          );
+        }
         const d5 = detectD5({
           workspaceId,
           auditRunId,
           aggregates,
           indexedCsv,
-          ghostSubStatus,
+          ghostSubStatus: ghost.statuses,
         });
         findings.push(...d5.findings);
       }
 
-      // D3 needs the created-since pull: its "phantom" direction (Stripe
-      // canceled + CSV active) requires CANCELED subs, which the active-subs
-      // pull excludes. So D3 stays windowed (status=all, created≥90d) and is
-      // the ONLY consumer of that pull.
-      if (subsSettled.status === "fulfilled") {
+      // D3 has TWO directions needing DIFFERENT pulls:
+      //  - "phantom" (Stripe canceled + CSV active) needs CANCELED subs, which
+      //    only the windowed created-since pull carries (the active pull omits
+      //    canceled subs).
+      //  - "leaked_service" (Stripe active + CSV canceled — the CRITICAL
+      //    refund-liability direction) needs ACTIVE subs INCLUDING those created
+      //    before the 90d window, which only the unwindowed active pull carries.
+      //    Feeding D3 the windowed pull alone made it blind to every active sub
+      //    older than 90 days (the majority for any mature SaaS).
+      // Feed D3 the union of both, deduped by id. Both pulls expand
+      // data.customer, so the CSV match works on either source. Run if EITHER
+      // pull is available so a single failed pull only narrows coverage.
+      if (
+        subsSettled.status === "fulfilled" ||
+        activeSubsSettled.status === "fulfilled"
+      ) {
+        const d3SubsById = new Map<string, StripeSubscription>();
+        for (const s of subscriptions) d3SubsById.set(s.id, s);
+        for (const s of activeSubscriptions) {
+          if (!d3SubsById.has(s.id)) d3SubsById.set(s.id, s);
+        }
         const d3 = detectD3({
           workspaceId,
           auditRunId,
-          subscriptions,
+          subscriptions: [...d3SubsById.values()],
           indexedCsv,
         });
         findings.push(...d3.findings);
@@ -398,20 +428,32 @@ async function fetchSubStatusForCustomers(
     ) => AsyncIterable<StripeSubscription>;
   },
   customerIds: readonly string[],
-): Promise<Map<string, GhostSubStatus>> {
-  const result = new Map<string, GhostSubStatus>();
+): Promise<{ statuses: Map<string, GhostSubStatus>; failedCount: number }> {
+  const statuses = new Map<string, GhostSubStatus>();
+  let failedCount = 0;
   for (const batch of chunk(customerIds, GHOST_FANOUT_CONCURRENCY)) {
-    await Promise.all(
+    // allSettled, NOT all: this is a CSV-secondary fan-out, so one customer's
+    // lookup that exhausts retries must degrade ONLY that customer (D5 defaults
+    // a missing id to "one_time_only") rather than reject and abort the whole
+    // audit — which would discard every already-computed finding.
+    const settled = await Promise.allSettled(
       batch.map(async (id) => {
-        const statuses: StripeSubscription["status"][] = [];
+        const seen: StripeSubscription["status"][] = [];
         for await (const sub of client.listSubscriptionsForCustomer(id)) {
-          statuses.push(sub.status);
+          seen.push(sub.status);
         }
-        result.set(id, classifyGhostStatus(statuses));
+        return [id, classifyGhostStatus(seen)] as const;
       }),
     );
+    for (const r of settled) {
+      if (r.status === "fulfilled") {
+        statuses.set(r.value[0], r.value[1]);
+      } else {
+        failedCount += 1;
+      }
+    }
   }
-  return result;
+  return { statuses, failedCount };
 }
 
 async function collect<T>(iter: AsyncIterable<T>): Promise<T[]> {
