@@ -239,22 +239,6 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
       </>
     ),
   },
-  {
-    q: "How is Driftcheck different from Baremetrics or Stripe’s own alerts?",
-    a: (
-      <>
-        Those tools report what’s already inside Stripe or act to recover failed
-        payments. Driftcheck instead compares Stripe against your own database
-        and flags only where the two disagree; it never retries a charge or
-        sends dunning. See{" "}
-        <Link className="dc-inline-link" href="/compare">
-          how Driftcheck compares to Baremetrics, Churnkey, and Stripe’s native
-          tools
-        </Link>
-        .
-      </>
-    ),
-  },
 ];
 
 type SearchParams = Promise<{
