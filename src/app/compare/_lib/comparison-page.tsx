@@ -5,20 +5,9 @@
 import Link from "next/link";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { AUDIT_PRICE_USD, BRAND_DOMAIN, BRAND_NAME, DETECTOR_COUNT } from "@/lib/brand";
+import { faqPageJsonLd } from "@/lib/seo/faq-jsonld";
 import { COMPARISON_LIST } from "./data";
 import type { ComparisonData } from "./types";
-
-function faqJsonLd(data: ComparisonData): string {
-  return JSON.stringify({
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: data.faqs.map((f) => ({
-      "@type": "Question",
-      name: f.q,
-      acceptedAnswer: { "@type": "Answer", text: f.a },
-    })),
-  });
-}
 
 export function ComparisonPage({ data }: { data: ComparisonData }): React.ReactNode {
   const related = COMPARISON_LIST.filter((c) => c.slug !== data.slug);
@@ -27,7 +16,7 @@ export function ComparisonPage({ data }: { data: ComparisonData }): React.ReactN
     <div className="dc-page flex flex-1 flex-col">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: faqJsonLd(data) }}
+        dangerouslySetInnerHTML={{ __html: faqPageJsonLd(data.faqs) }}
       />
 
       <header className="dc-nav">
