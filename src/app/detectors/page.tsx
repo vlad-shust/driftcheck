@@ -2,17 +2,17 @@
 // monitor roadmap tile. Linked from the landing detector grid via anchors
 // (#d1 … #d7, #monitor). Editorial single-column read.
 
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { BRAND_NAME, BRAND_DOMAIN, DETECTOR_COUNT, DETECTOR_COUNT_WORD } from "@/lib/brand";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: `All ${DETECTOR_COUNT} detectors - ${BRAND_NAME}`,
   description:
     "How Driftcheck detects silent Stripe billing leaks: failed webhooks, ghost customers, plan and price drift, dunning gaps, expiring cards, and more.",
-  alternates: { canonical: "/detectors" },
-};
+  path: "/detectors",
+});
 
 interface Detector {
   anchor: string;
@@ -202,9 +202,28 @@ const DETECTORS: ReadonlyArray<Detector> = [
   },
 ];
 
+function detectorsItemListJsonLd(): string {
+  return JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    name: `${BRAND_NAME} Stripe drift detectors`,
+    itemListElement: DETECTORS.map((d, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: `${d.code} - ${d.title}`,
+      description: d.catches,
+    })),
+  });
+}
+
 export default function DetectorsPage(): React.ReactNode {
   return (
     <div className="dc-page flex flex-1 flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: detectorsItemListJsonLd() }}
+      />
+
       <header className="dc-nav">
         <div className="dc-nav__inner">
           <Link className="dc-wordmark" href="/" aria-label={`${BRAND_NAME} home`}>

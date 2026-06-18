@@ -5,20 +5,20 @@
 // routes the reader to the real audit for their actual figure. Targets
 // "stripe revenue leak / MRR leak calculator" long-tail intent.
 
-import type { Metadata } from "next";
 import Link from "next/link";
 import { LeakEstimator } from "@/components/dc/leak-estimator";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { AUDIT_PRICE_USD, BRAND_NAME, BRAND_DOMAIN, DETECTOR_COUNT } from "@/lib/brand";
 import { faqPageJsonLd } from "@/lib/seo/faq-jsonld";
 import type { FaqItem } from "@/lib/seo/faq.types";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: `Stripe revenue-leak calculator - ${BRAND_NAME}`,
   description:
     "Free calculator: estimate how much revenue your SaaS quietly leaks each year through failed payments and billing drift, then run the audit for your real number.",
-  alternates: { canonical: "/tools/stripe-revenue-leak-calculator" },
-};
+  path: "/tools/stripe-revenue-leak-calculator",
+});
 
 const CALC_FAQS = [
   {

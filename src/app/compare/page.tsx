@@ -3,20 +3,20 @@
 // Stripe-native), links every /compare/* page (so none is orphaned) plus the
 // calculator + detectors + sample, and emits FAQPage structured data.
 
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { AUDIT_PRICE_USD, BRAND_DOMAIN, BRAND_NAME, DETECTOR_COUNT } from "@/lib/brand";
 import { faqPageJsonLd } from "@/lib/seo/faq-jsonld";
 import type { FaqItem } from "@/lib/seo/faq.types";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { COMPARISON_LIST } from "./_lib/data";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: `How Driftcheck compares - ${BRAND_NAME}`,
   description:
     "How Driftcheck, a read-only Stripe drift detector, compares to analytics (Baremetrics), payment recovery (Churnkey, Stunning), and Stripe’s native tools.",
-  alternates: { canonical: "/compare" },
-};
+  path: "/compare",
+});
 
 const COMPARE_FAQS = [
   {

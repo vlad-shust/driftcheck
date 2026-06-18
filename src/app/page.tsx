@@ -15,6 +15,7 @@ import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { DetectorCards } from "@/components/dc/detector-cards";
 import { FaqAccordion } from "@/components/dc/faq-accordion";
 import { getCurrentUser } from "@/lib/auth/identity";
+import { faqPageJsonLd } from "@/lib/seo/faq-jsonld";
 import {
   BRAND_NAME,
   BRAND_DOMAIN,
@@ -178,9 +179,11 @@ const STEPS: ReadonlyArray<{
   },
 ];
 
-const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
+const FAQ: ReadonlyArray<{ q: string; aText: string; a: React.ReactNode }> = [
   {
     q: "Is the Stripe key safe?",
+    aText:
+      "Yes, and not because we promise it. You give us a read-only restricted key, which physically cannot create a charge, issue a refund, change a subscription, or delete anything; Stripe blocks every write at the API level. We encrypt the key the moment it arrives, never touch card data, and you can revoke it in one click. You can also paste a test-mode key first to verify exactly what we do.",
     a: (
       <>
         Yes — and not because we promise it. You give us a <strong>read-only</strong> restricted key, which physically can’t create a charge, issue a refund, change a subscription, or delete anything; Stripe blocks every write at the API level, so even a compromised Driftcheck couldn’t move a cent. We encrypt the key the moment it arrives, never touch card data, and you can revoke it in one click. Want to verify first? Paste a test-mode key and watch exactly what we do.
@@ -189,6 +192,7 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
   },
   {
     q: "Do I have to upload a CSV?",
+    aText: `No. The $${AUDIT_PRICE_USD.toFixed(2)} audit runs on your Stripe key alone (5 detectors). Add a CSV of your own customer data, the $${AUDIT_CSV_PRICE_USD} Audit + Data, and we cross-check it to unlock all ${DETECTOR_COUNT} detectors: ghost customers, plan and price drift, and charges that never landed.`,
     a: (
       <>
         No. The ${AUDIT_PRICE_USD.toFixed(2)} audit runs on your Stripe key
@@ -201,6 +205,8 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
   },
   {
     q: "How long does it take?",
+    aText:
+      "Usually under 5 minutes. Your results appear right here on the page, and we email you the PDF too.",
     a: (
       <>
         Usually under 5 minutes. Your results appear right here on the page,
@@ -210,6 +216,8 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
   },
   {
     q: "What do I get?",
+    aText:
+      "A clear report of the money you are silently losing across the last 90 days of your Stripe activity and every active subscription, ranked by estimated impact, delivered as a PDF and shown right here on the page. You can also try the revenue-leak calculator for a rough number first.",
     a: (
       <>
         A clear report of the money you’re silently losing across the last 90 days of your Stripe activity and every active subscription, ranked by estimated impact, delivered as a PDF and shown right here on the page. Want a rough number first? Try the{" "}
@@ -222,6 +230,8 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
   },
   {
     q: "Can I try it on test data first?",
+    aText:
+      "Yes. Flip Stripe to Test mode and paste an rk_test_ key to see exactly what we do against sandbox data before paying for a live run. Test-mode audits are free and unlimited.",
     a: (
       <>
         Yes. Flip Stripe to Test mode and paste a <code>rk_test_…</code> key —
@@ -233,6 +243,8 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
   },
   {
     q: "What does the Monitor actually do?",
+    aText:
+      "It re-checks your data on a schedule and emails you the moment you start losing money again, so you do not have to keep running manual audits.",
     a: (
       <>
         It re-checks your data on a schedule and emails you the moment you start losing money again, so you don’t have to keep running manual audits.
@@ -319,6 +331,12 @@ export default async function Home({
         type="application/ld+json"
         dangerouslySetInnerHTML={{
           __html: JSON.stringify(HOMEPAGE_JSONLD),
+        }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: faqPageJsonLd(FAQ.map((f) => ({ q: f.q, a: f.aText }))),
         }}
       />
       {/* Nav */}

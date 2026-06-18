@@ -6,19 +6,19 @@
 // own Stripe" CTA. Indexable (unlike the real /audits pages), so it carries a
 // real h1, explanatory prose, and FAQPage structured data around the report.
 
-import type { Metadata } from "next";
 import Link from "next/link";
 import { CompletedReport } from "@/app/audits/[runId]/audit-status";
 import { demoSnapshot } from "./demo-data";
 import { AUDIT_PRICE_USD, BRAND_NAME, BRAND_DOMAIN, DETECTOR_COUNT } from "@/lib/brand";
 import { faqPageJsonLd } from "@/lib/seo/faq-jsonld";
 import type { FaqItem } from "@/lib/seo/faq.types";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: `Sample audit - ${BRAND_NAME}`,
   description: `See exactly what a ${BRAND_NAME} Stripe leak audit surfaces: a sample report with anonymized, representative findings, each traced to the Stripe object behind it. No signup.`,
-  alternates: { canonical: "/demo" },
-};
+  path: "/demo",
+});
 
 // The sample is static, but re-rendered every 10 minutes so the report's
 // "X minutes ago" timestamp stays fresh.

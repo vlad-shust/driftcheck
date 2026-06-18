@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 const BRAND_COLOR = "#3D3D85";
 const PRIVACY_EMAIL = `privacy@${BRAND_DOMAIN}`;
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: `Privacy - ${BRAND_NAME}`,
   description: `How ${BRAND_NAME} handles your data: a read-only Stripe restricted key, sealed-box encryption at rest, and no third-party sharing.`,
-  alternates: { canonical: "/privacy" },
-};
+  path: "/privacy",
+});
 
 export default function Privacy(): React.ReactNode {
   return (

@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { BRAND_NAME, BRAND_DOMAIN } from "@/lib/brand";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 
 const BRAND_COLOR = "#3D3D85";
 const HELLO_EMAIL = `hello@${BRAND_DOMAIN}`;
 
-export const metadata = {
+export const metadata = pageMetadata({
   title: `Terms - ${BRAND_NAME}`,
   description: `${BRAND_NAME} terms of service: subscription, free trial, cancellation, and liability terms for the Stripe drift monitor and one-time audits.`,
-  alternates: { canonical: "/terms" },
-};
+  path: "/terms",
+});
 
 export default function Terms(): React.ReactNode {
   return (

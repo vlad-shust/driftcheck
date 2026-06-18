@@ -1,1 +1,1 @@
-Driftcheck — Stripe billing drift & revenue-leak detection
+Driftcheck - Stripe billing drift & revenue-leak detection
