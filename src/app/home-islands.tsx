@@ -7,6 +7,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { AuditTrigger } from "./audit-modal";
 import { useSessionEmail } from "@/components/dc/use-session-email";
 
 /** Nav account/sign-in link. Renders "Sign In" during prerender + while the
@@ -22,6 +23,58 @@ export function AuthNavLink(): React.ReactNode {
     <Link className="dc-nav__signin" href="/signin">
       Sign In
     </Link>
+  );
+}
+
+/** Renders children only for logged-out visitors (and during the first paint /
+ *  session load, matching the static SSR markup). Used for the pricing
+ *  "Requires sign-in" meta + the height-matched spacers, which a signed-in user
+ *  should not see. */
+export function LoggedOutOnly({
+  children,
+}: {
+  children: React.ReactNode;
+}): React.ReactNode {
+  const email = useSessionEmail();
+  return email ? null : <>{children}</>;
+}
+
+/** Monitor pricing CTA. Logged-out (and during session load) it navigates to
+ *  /signin?next=/?start=monitor (the modal auto-opens after sign-in); a
+ *  signed-in user opens the trial modal directly with their email, skipping the
+ *  redirect hop. The decision lives client-side so the page stays static. */
+export function MonitorCta({
+  className,
+  ariaLabel,
+  children,
+}: {
+  className: string;
+  ariaLabel: string;
+  children: React.ReactNode;
+}): React.ReactNode {
+  const email = useSessionEmail();
+  if (email) {
+    return (
+      <AuditTrigger
+        tier="data"
+        mode="monitor_trial"
+        email={email}
+        className={className}
+        ariaLabel={ariaLabel}
+      >
+        {children}
+      </AuditTrigger>
+    );
+  }
+  return (
+    <AuditTrigger
+      tier="data"
+      href="/signin?next=/?start=monitor"
+      className={className}
+      ariaLabel={ariaLabel}
+    >
+      {children}
+    </AuditTrigger>
   );
 }
 

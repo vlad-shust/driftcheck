@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { AuditModal, AuditTrigger } from "./audit-modal";
-import { AuthNavLink, UpgradeBanner } from "./home-islands";
+import { AuthNavLink, LoggedOutOnly, MonitorCta, UpgradeBanner } from "./home-islands";
 import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { DetectorCards } from "@/components/dc/detector-cards";
 import { FaqAccordion } from "@/components/dc/faq-accordion";
@@ -716,7 +716,9 @@ export default function Home(): React.ReactNode {
                 {/* No account needed for the one-time audits — just an empty
                     height-matched spacer so all three CTAs bottom-align with the
                     Monitor card's sign-in line. */}
-                <p className="dc-pricing__cta-spacer" aria-hidden="true" />
+                <LoggedOutOnly>
+                  <p className="dc-pricing__cta-spacer" aria-hidden="true" />
+                </LoggedOutOnly>
               </AuditTrigger>
 
               <AuditTrigger
@@ -754,16 +756,16 @@ export default function Home(): React.ReactNode {
                 <span className="dc-pricing__cta">
                   Run the full audit
                 </span>
-                <p className="dc-pricing__cta-spacer" aria-hidden="true" />
+                <LoggedOutOnly>
+                  <p className="dc-pricing__cta-spacer" aria-hidden="true" />
+                </LoggedOutOnly>
               </AuditTrigger>
 
               {/* Monitor — the one filled CTA (DESIGN.md). Logged-out clicks go
                   to /signin and return to /?start=monitor (the modal auto-opens
                   in trial mode); signed-in clicks open the trial modal directly.
                   Either way the first scan is FREE behind a card-required trial. */}
-              <AuditTrigger
-                tier="data"
-                href="/signin?next=/?start=monitor"
+              <MonitorCta
                 className="dc-pricing__tier dc-pricing__tier--accent"
                 ariaLabel={`Monitor — $${MONITOR_PRICE_USD}/mo continuous monitoring; sign in to run your first audit free, then nightly; ${MONITOR_TRIAL_DAYS}-day trial`}
               >
@@ -802,8 +804,10 @@ export default function Home(): React.ReactNode {
                 {/* Sign-in is required to start the monitor (the free scan +
                     trial bind to an account). Only surfaced when logged out —
                     a signed-in user goes straight to the trial modal. */}
-                <SignInMeta />
-              </AuditTrigger>
+                <LoggedOutOnly>
+                  <SignInMeta />
+                </LoggedOutOnly>
+              </MonitorCta>
             </div>
           </div>
         </section>
