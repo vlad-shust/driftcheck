@@ -73,19 +73,19 @@ const HOMEPAGE_JSONLD = {
       offers: [
         {
           "@type": "Offer",
-          name: "One-time audit — Stripe key only",
+          name: "One-time audit: Stripe key only",
           price: AUDIT_PRICE_USD.toFixed(2),
           priceCurrency: "USD",
         },
         {
           "@type": "Offer",
-          name: "One-time audit — Stripe key + CSV",
+          name: "One-time audit: Stripe key + CSV",
           price: AUDIT_CSV_PRICE_USD.toFixed(2),
           priceCurrency: "USD",
         },
         {
           "@type": "Offer",
-          name: "Monitor — monthly subscription",
+          name: "Monitor: monthly subscription",
           price: MONITOR_PRICE_USD.toFixed(2),
           priceCurrency: "USD",
         },
@@ -212,7 +212,11 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     q: "What do I get?",
     a: (
       <>
-        A clear report of the money you’re silently losing across the last 90 days of your Stripe activity and every active subscription, ranked by estimated impact — delivered as a PDF and shown right here on the page.
+        A clear report of the money you’re silently losing across the last 90 days of your Stripe activity and every active subscription, ranked by estimated impact, delivered as a PDF and shown right here on the page. Want a rough number first? Try the{" "}
+        <Link className="dc-inline-link" href="/tools/stripe-revenue-leak-calculator">
+          revenue-leak calculator
+        </Link>
+        .
       </>
     ),
   },
@@ -232,6 +236,22 @@ const FAQ: ReadonlyArray<{ q: string; a: React.ReactNode }> = [
     a: (
       <>
         It re-checks your data on a schedule and emails you the moment you start losing money again, so you don’t have to keep running manual audits.
+      </>
+    ),
+  },
+  {
+    q: "How is Driftcheck different from Baremetrics or Stripe’s own alerts?",
+    a: (
+      <>
+        Those tools report what’s already inside Stripe or act to recover failed
+        payments. Driftcheck instead compares Stripe against your own database
+        and flags only where the two disagree; it never retries a charge or
+        sends dunning. See{" "}
+        <Link className="dc-inline-link" href="/compare">
+          how Driftcheck compares to Baremetrics, Churnkey, and Stripe’s native
+          tools
+        </Link>
+        .
       </>
     ),
   },
@@ -845,7 +865,8 @@ export default async function Home({
             <span className="dc-foot__domain">{BRAND_DOMAIN}</span>
             <nav className="dc-foot__nav" aria-label="Footer">
               <Link href="/detectors">Detectors</Link>
-              <Link href="/compare">Compare</Link>
+              <Link href="/tools/stripe-revenue-leak-calculator">Calculator</Link>
+              <Link href="/compare">Compare alternatives</Link>
               <Link href="/privacy">Privacy</Link>
               <Link href="/terms">Terms</Link>
             </nav>

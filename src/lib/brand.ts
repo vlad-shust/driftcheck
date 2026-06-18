@@ -46,7 +46,7 @@ export const BRAND_TAGLINE = "Stripe billing drift & revenue-leak detection";
 /** Default meta description (~160 chars) used as the site-wide SEO description
  *  and the OpenGraph/Twitter/structured-data description. */
 export const BRAND_DESCRIPTION =
-  "Driftcheck finds silent Stripe revenue leaks: failed webhooks, ghost customers, plan drift, dunning misses, caught by read-only reconciliation against your own database. We detect; you decide.";
+  "Driftcheck finds silent Stripe revenue leaks (failed webhooks, ghost customers, plan and dunning drift) via read-only reconciliation against your database.";
 
 /** Reply-to address for audit emails + general support. */
 export const SUPPORT_EMAIL = `support@${BRAND_DOMAIN}`;

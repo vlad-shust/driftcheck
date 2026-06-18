@@ -15,7 +15,7 @@ import { faqPageJsonLd } from "@/lib/seo/faq-jsonld";
 import type { FaqItem } from "@/lib/seo/faq.types";
 
 export const metadata: Metadata = {
-  title: `Sample audit — ${BRAND_NAME}`,
+  title: `Sample audit - ${BRAND_NAME}`,
   description: `See exactly what a ${BRAND_NAME} Stripe leak audit surfaces: a sample report with anonymized, representative findings, each traced to the Stripe object behind it. No signup.`,
   alternates: { canonical: "/demo" },
 };

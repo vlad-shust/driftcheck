@@ -14,7 +14,7 @@ import { faqPageJsonLd } from "@/lib/seo/faq-jsonld";
 import type { FaqItem } from "@/lib/seo/faq.types";
 
 export const metadata: Metadata = {
-  title: `Stripe revenue-leak calculator — ${BRAND_NAME}`,
+  title: `Stripe revenue-leak calculator - ${BRAND_NAME}`,
   description:
     "Free calculator: estimate how much revenue your SaaS quietly leaks each year through failed payments and billing drift, then run the audit for your real number.",
   alternates: { canonical: "/tools/stripe-revenue-leak-calculator" },

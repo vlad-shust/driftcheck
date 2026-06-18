@@ -389,7 +389,7 @@ export function CompletedReport({
       <header className="dc-rpt__stmt-head">
         <div>
           <p className="dc-rpt__stmt-kicker">Stripe revenue leak audit</p>
-          <h1 className="dc-rpt__stmt-title">Statement of revenue at risk</h1>
+          <h2 className="dc-rpt__stmt-title">Statement of revenue at risk</h2>
         </div>
         <dl className="dc-rpt__stmt-meta">
           <div>

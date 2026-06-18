@@ -12,9 +12,9 @@ import type { FaqItem } from "@/lib/seo/faq.types";
 import { COMPARISON_LIST } from "./_lib/data";
 
 export const metadata: Metadata = {
-  title: `How Driftcheck compares — ${BRAND_NAME}`,
+  title: `How Driftcheck compares - ${BRAND_NAME}`,
   description:
-    "How Driftcheck, a read-only, detection-only Stripe drift detector, compares to subscription analytics (Baremetrics), recovery and dunning tools (Churnkey, Stunning), and Stripe’s own built-in billing features.",
+    "How Driftcheck, a read-only Stripe drift detector, compares to analytics (Baremetrics), payment recovery (Churnkey, Stunning), and Stripe’s native tools.",
   alternates: { canonical: "/compare" },
 };
 

@@ -8,9 +8,9 @@ import { ThemeToggle } from "@/components/dc/theme-toggle";
 import { BRAND_NAME, BRAND_DOMAIN, DETECTOR_COUNT, DETECTOR_COUNT_WORD } from "@/lib/brand";
 
 export const metadata: Metadata = {
-  title: `All ${DETECTOR_COUNT} detectors — ${BRAND_NAME}`,
+  title: `All ${DETECTOR_COUNT} detectors - ${BRAND_NAME}`,
   description:
-    "How Driftcheck detects silent Stripe billing leaks — webhook delivery & silent failures, subscription state mismatch, plan & price drift, ghost customers, dunning gaps, trial drift, expired coupons, expiring cards, and uncollected subscriptions.",
+    "How Driftcheck detects silent Stripe billing leaks: failed webhooks, ghost customers, plan and price drift, dunning gaps, expiring cards, and more.",
   alternates: { canonical: "/detectors" },
 };
 
@@ -315,6 +315,14 @@ export default function DetectorsPage(): React.ReactNode {
                   No CSV needed to start
                 </span>
               </div>
+            </div>
+
+            <div className="dc-related">
+              <Link href="/tools/stripe-revenue-leak-calculator">
+                Revenue-leak calculator
+              </Link>
+              <Link href="/compare">How Driftcheck compares</Link>
+              <Link href="/demo">Sample report</Link>
             </div>
           </div>
         </section>

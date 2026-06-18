@@ -14,7 +14,7 @@ export const COMPARISONS = {
   baremetrics: {
     slug: "baremetrics",
     competitorLabel: "Baremetrics",
-    title: "Baremetrics vs Driftcheck — drift detection vs analytics",
+    title: "Baremetrics vs Driftcheck: drift detection vs analytics",
     metaDescription:
       "Baremetrics reports your Stripe metrics and recovers failed payments. Driftcheck detects where Stripe and your own database silently disagree. How they differ.",
     eyebrow: "Compare · Baremetrics",
@@ -106,7 +106,7 @@ export const COMPARISONS = {
     competitorLabel: "Churnkey / Stunning",
     title: "Churnkey & Stunning alternative? Detection vs recovery",
     metaDescription:
-      "Churnkey and Stunning recover failed payments with smart retries and dunning. Driftcheck only detects billing drift — including leaks dunning never sees.",
+      "Churnkey and Stunning recover failed payments with smart retries and dunning. Driftcheck only detects billing drift, including leaks dunning never sees.",
     eyebrow: "Compare · Churnkey & Stunning",
     h1: "Driftcheck vs Churnkey & Stunning: detection vs recovery",
     intro: [
@@ -189,7 +189,7 @@ export const COMPARISONS = {
   "stripe-billing-alerts": {
     slug: "stripe-billing-alerts",
     competitorLabel: "Stripe native",
-    title: "Stripe Billing alerts vs Driftcheck — drift detection",
+    title: "Stripe Billing alerts vs Driftcheck: drift detection",
     metaDescription:
       "Stripe's native alerts show what's in Stripe. Driftcheck cross-checks Stripe against your app database to catch silent drift Stripe can't see.",
     eyebrow: "Compare · Stripe native tooling",
